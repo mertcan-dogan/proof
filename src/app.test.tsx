@@ -47,8 +47,9 @@ describe('setup', () => {
     expect(screen.getByText('Bitiş: 1 Şubat Pazartesi, 28 gün sonra.')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '28 günüme başla' }))
 
-    expect(await screen.findByText('Ben her gün yazan biriyim.')).toBeTruthy()
-    expect(screen.getByText('Eğer donup kalırsam, o zaman tek bir kötü cümle yazacağım.')).toBeTruthy()
+    // The plan is only on Today; the identity sentence also matches the form's own box.
+    expect(await screen.findByText('Eğer donup kalırsam, o zaman tek bir kötü cümle yazacağım.')).toBeTruthy()
+    expect(screen.getByText('Ben her gün yazan biriyim.')).toBeTruthy()
     expect(screen.getByText('28 günün 2. günü')).toBeTruthy()
   })
 
