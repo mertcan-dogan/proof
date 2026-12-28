@@ -1,0 +1,171 @@
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+
+export function Button({
+  children, onClick, kind = 'main', type = 'button', disabled,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  kind?: 'main' | 'quiet'
+  type?: 'button' | 'submit'
+  disabled?: boolean
+}) {
+  const look =
+    kind === 'main'
+      ? 'bg-pen text-on-pen px-6'
+      : 'text-pen underline decoration-1 underline-offset-4 px-2 -mx-2'
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={`min-h-12 rounded-lg py-3 font-medium disabled:opacity-50 ${look}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** A line to write on. Grows as you type. */
+export function Field({
+  label, hint, value, onChange, placeholder, error, lines = 1, singleLine, midSentence,
+}: {
+  label: string
+  hint?: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  error?: string
+  lines?: number
+  singleLine?: boolean
+  /** The text continues a sentence, so the keyboard shouldn't capitalise it. */
+  midSentence?: boolean
+}) {
+  const id = useId()
+  const box = useRef<HTMLTextAreaElement>(null)
+
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight + 1}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [value])
+
+  return (
+    <div>
+      <label htmlFor={id} className="block font-medium">{label}</label>
+      {hint && <p id={`${id}-hint`} className="text-soft">{hint}</p>}
+      <textarea
+        ref={box}
+        id={id}
+        rows={lines}
+        value={value}
+        placeholder={placeholder}
+        autoCapitalize={midSentence ? 'none' : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
+        onChange={(e) =>
+          onChange(singleLine ? e.target.value.replace(/\s*\n\s*/g, ' ') : e.target.value)
+        }
+        className={`mt-1 block w-full resize-none overflow-hidden border-b bg-transparent py-2 outline-none focus:border-pen focus:shadow-[0_1px_0_0_var(--color-pen)] font-serif text-xl leading-relaxed placeholder:text-soft placeholder:italic ${
+          error ? 'border-alert' : 'border-edge'
+        }`}
+      />
+      {error && <p id={`${id}-error`} className="mt-1 text-alert">{error}</p>}
+    </div>
+  )
+}
+
+/** A row of large buttons where one can be chosen. */
+export function Choice<T extends string | number | boolean>({
+  label, options, value, onChange, footer,
+}: {
+  label: string
+  options: { value: T; label: string; name?: string }[]
+  value: T | null
+  onChange: (value: T) => void
+  footer?: ReactNode
+}) {
+  const id = useId()
+  return (
+    <fieldset>
+      <legend className="mb-3 font-medium">{label}</legend>
+      <div className="flex gap-2">
+        {options.map((o) => (
+          <label
+            key={String(o.value)}
+            className="relative flex min-h-13 flex-1 cursor-pointer items-center justify-center rounded-lg border border-edge text-center has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
+          >
+            <input
+              type="radio"
+              name={id}
+              aria-label={o.name}
+              checked={value === o.value}
+              onChange={() => onChange(o.value)}
+              className="absolute inset-0 cursor-pointer opacity-0"
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      {footer}
+    </fieldset>
+  )
+}
+
+export function Confirm({
+  title, children, confirmLabel, cancelLabel, onConfirm, onCancel,
+}: {
+  title: string
+  children: ReactNode
+  confirmLabel: string
+  cancelLabel: string
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const id = useId()
+  const box = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (el && !el.open) el.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={box}
+      aria-labelledby={id}
+      onCancel={(e) => {
+        e.preventDefault()
+        onCancel()
+      }}
+      className="m-auto w-[calc(100%-3rem)] max-w-sm rounded-xl bg-raised p-6 text-ink backdrop:bg-black/50"
+    >
+      <h2 id={id} className="font-serif text-2xl">{title}</h2>
+      <div className="mt-3">{children}</div>
+      <div className="mt-6 flex flex-wrap items-center gap-6">
+        <Button onClick={onConfirm}>{confirmLabel}</Button>
+        <Button kind="quiet" onClick={onCancel}>{cancelLabel}</Button>
+      </div>
+    </dialog>
+  )
+}
+
+/** The arrows either side of a month or week. */
+export function StepButton({
+  label, sign, disabled, onClick,
+}: { label: string; sign: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="size-12 rounded-lg font-serif text-3xl leading-none text-pen disabled:opacity-30"
+    >
+      {sign}
+    </button>
+  )
+}

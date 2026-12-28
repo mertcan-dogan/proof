@@ -1,0 +1,4 @@
+node_modules
+dist
+*.local
+proof-backup*.json

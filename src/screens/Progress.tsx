@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Button, Field } from '../components/ui'
+import { PlanLine, SaveStatus, Unreadable } from '../components/DayFields'
+import { SummaryList } from '../components/SummaryList'
+import { getAllEntries, getFinalReview, saveFinalReview } from '../lib/db'
+import { GOAL_DAYS, addDays, formatDay, formatFullDay, goalDayNumber, goalEnd, journalDay } from '../lib/dates'
+import { pastGoals } from '../lib/goals'
+import { emptyFinalReview, type Entry, type FinalReviewFields, type Goal } from '../lib/types'
+import { useAutosave } from '../lib/useAutosave'
+import { summarise } from '../lib/weekly'
+
+const finalQuestions = [
+  ['changed', 'Bu 28 günde ne değişti?'],
+  ['proudest', 'En çok hangi kanıtımla gurur duyuyorum?'],
+  ['carry', 'Bir sonraki hedefime ne taşıyacağım?'],
+] as const
+
+export function Progress({
+  goal, goals, onNewGoal, onBackup,
+}: { goal: Goal; goals: Goal[]; onNewGoal: () => void; onBackup: () => void }) {
+  const [today] = useState(() => journalDay())
+  const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(() => {
+    setFailed(false)
+    getAllEntries().then(setEntries, () => setFailed(true))
+  }, [])
+  useEffect(load, [load])
+
+  if (failed) return <Unreadable retry={load} />
+  if (!entries) return null
+
+  const number = goalDayNumber(goal.startDate, today)
+  const proofs = entries.filter((e) => e.proof.trim()).sort((a, b) => b.date.localeCompare(a.date))
+  const past = pastGoals(goals)
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h1 className="font-serif text-4xl">İlerleme</h1>
+        <Button kind="quiet" onClick={onBackup}>Yedekleme</Button>
+      </div>
+
+      <section className="mt-8">
+        <p className="text-xl">
+          {number < 1
+            ? `28 günün ${formatDay(goal.startDate)} günü başlıyor`
+            : number > GOAL_DAYS
+              ? '28 günün tamamlandı'
+              : `${GOAL_DAYS} günün ${number}. günü`}
+        </p>
+        <div aria-hidden className="mt-3 h-1 rounded-full bg-rule">
+          <div
+            className="h-1 rounded-full bg-pen"
+            style={{ width: `${(Math.min(Math.max(number, 0), GOAL_DAYS) / GOAL_DAYS) * 100}%` }}
+          />
+        </div>
+        <p className="mt-4 font-serif text-xl">{goal.wish}</p>
+      </section>
+
+      {number >= GOAL_DAYS && (
+        <FinalReview
+          goal={goal}
+          entries={entries.filter((e) => e.goalId === goal.id)}
+          onNewGoal={onNewGoal}
+        />
+      )}
+
+      <section className="mt-14">
+        <h2 className="font-serif text-2xl">Kanıtlarım</h2>
+        {proofs.length === 0 ? (
+          <p className="mt-2 text-soft">
+            Akşam sayfasında “Bugün bunu şöyle kanıtladım” satırına yazdıkların burada birikir.
+          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-soft">Toplam {proofs.length} kanıt topladın.</p>
+            <ol className="mt-4 divide-y divide-rule border-y border-rule">
+              {proofs.map((e) => (
+                <li key={e.date} className="py-5">
+                  <p className="text-soft">{formatFullDay(e.date)}</p>
+                  <p className="mt-1 font-serif text-xl break-words whitespace-pre-wrap">{e.proof.trim()}</p>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
+
+      {past.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-serif text-2xl">Önceki hedeflerim</h2>
+          <ul className="mt-4 divide-y divide-rule border-y border-rule">
+            {past.map((g) => (
+              <li key={g.id}>
+                <PastGoal goal={g} entries={entries.filter((e) => e.goalId === g.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function FinalReview({
+  goal, entries, onNewGoal,
+}: { goal: Goal; entries: Entry[]; onNewGoal: () => void }) {
+  const { value, change, status, retry } = useAutosave<FinalReviewFields>(
+    emptyFinalReview,
+    useCallback(() => getFinalReview(goal.id), [goal.id]),
+    useCallback((changes: Partial<FinalReviewFields>) => saveFinalReview(goal.id, changes), [goal.id]),
+  )
+  return (
+    <section className="mt-12">
+      <h2 className="font-serif text-3xl">Son değerlendirme</h2>
+      <p className="mt-2 text-soft">28 güne dönüp bak. Yazdıkların bu hedefle birlikte saklanır.</p>
+      <SummaryList summary={summarise(entries)} />
+      {status === 'unreadable' && <Unreadable retry={retry} />}
+      {value && (
+        <div className="mt-12 space-y-9">
+          {finalQuestions.map(([key, label]) => (
+            <Field key={key} label={label} lines={2} value={value[key]} onChange={(text) => change({ [key]: text })} />
+          ))}
+          <SaveStatus status={status} retry={retry} />
+        </div>
+      )}
+      <div className="mt-4 rounded-xl bg-wash p-6">
+        <h3 className="font-serif text-2xl">Sırada ne var?</h3>
+        <p className="mt-2 mb-4">Hazır olduğunda yeni bir 28 güne başla. Bu hedefin ve kanıtların arşivde kalır.</p>
+        <Button onClick={onNewGoal}>Yeni hedef belirle</Button>
+      </div>
+    </section>
+  )
+}
+
+function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
+  const lastDay = addDays(goalEnd(goal.startDate), -1)
+  const proofs = entries.filter((e) => e.proof.trim()).length
+  const facts = [
+    ['Kimliğim', `Ben her gün ${goal.identity} biriyim.`],
+    ['Sonuç', goal.outcome],
+    ['Engel', goal.obstacle],
+    ...finalQuestions.map(([key, label]) => [label, goal.finalReview?.[key].trim() ?? '']),
+  ].filter(([, text]) => text)
+  return (
+    <details>
+      <summary className="cursor-pointer py-5">
+        <span className="font-serif text-xl">{goal.wish}</span>
+        <span className="mt-1 block text-soft">
+          {formatDay(goal.startDate)} – {formatFullDay(lastDay)}, {proofs} kanıt
+        </span>
+      </summary>
+      <dl className="space-y-5 pb-4">
+        <div>
+          <dt className="text-soft">Planım</dt>
+          <dd className="font-serif text-lg"><PlanLine plan={goal.plan} /></dd>
+        </div>
+        {facts.map(([label, text]) => (
+          <div key={label}>
+            <dt className="text-soft">{label}</dt>
+            <dd className="font-serif text-lg break-words whitespace-pre-wrap">{text}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="pb-8"><SummaryList summary={summarise(entries)} /></div>
+    </details>
+  )
+}

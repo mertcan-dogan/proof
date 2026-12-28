@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: light-dark(#f6f6f2, #181b22);
+  --color-raised: light-dark(#fdfdfb, #20242d);
+  --color-ink: light-dark(#23293a, #e5e4de);
+  --color-soft: light-dark(#5d6373, #a3a8b5);
+  --color-rule: light-dark(#d3d6dc, #383e4b);
+  --color-edge: light-dark(#858b99, #747b8b);
+  --color-pen: light-dark(#2c4c86, #a5bbe8);
+  --color-on-pen: light-dark(#ffffff, #181b22);
+  --color-wash: light-dark(#e6ebf5, #29334a);
+  --color-partly: light-dark(#b7c8e9, #43577f);
+  --color-no: light-dark(#dcdcd5, #3b404c);
+  --color-alert: light-dark(#9a3324, #f0a598);
+  --font-serif: ui-serif, 'New York', 'Iowan Old Style', Charter, Georgia, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  :root { color-scheme: light dark; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--color-pen); outline-offset: 3px; }
+  h1, h2 { text-wrap: balance; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
