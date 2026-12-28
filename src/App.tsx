@@ -8,15 +8,16 @@ import { Progress } from './screens/Progress'
 import { Setup } from './screens/Setup'
 import { Today } from './screens/Today'
 import { Week } from './screens/Week'
+import { Calendar, Look, Pencil, Seal } from './components/icons'
 import { Button } from './components/ui'
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; goals: Goal[] }
 
 const tabs = [
-  { id: 'today', label: 'Bugün' },
-  { id: 'history', label: 'Geçmiş' },
-  { id: 'week', label: 'Hafta' },
-  { id: 'progress', label: 'İlerleme' },
+  { id: 'today', label: 'Bugün', Icon: Pencil },
+  { id: 'history', label: 'Geçmiş', Icon: Calendar },
+  { id: 'week', label: 'Hafta', Icon: Look },
+  { id: 'progress', label: 'İlerleme', Icon: Seal },
 ] as const
 type Tab = (typeof tabs)[number]['id']
 
@@ -52,7 +53,7 @@ export function App() {
 
   return (
     <>
-      <main className="mx-auto max-w-xl px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto max-w-xl px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
         {load.state === 'failed' ? (
           <div className="space-y-6 pt-12">
             <h1 className="font-serif text-3xl">Günlüğün açılamadı</h1>
@@ -108,17 +109,18 @@ export function App() {
       {showTabs && (
         <nav
           aria-label="Sayfalar"
-          className="fixed inset-x-0 bottom-0 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)]"
+          className="fixed inset-x-0 bottom-0 border-t border-rule bg-raised pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="mx-auto flex max-w-xl px-4">
+          <div className="mx-auto flex max-w-xl px-2">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 aria-current={at.tab === t.id ? 'page' : undefined}
                 onClick={() => go(t.id)}
-                className={`min-h-14 flex-1 ${at.tab === t.id ? 'font-medium text-pen' : 'text-soft'}`}
+                className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-sm ${at.tab === t.id ? 'font-medium text-pen' : 'text-soft'}`}
               >
+                <t.Icon />
                 {t.label}
               </button>
             ))}

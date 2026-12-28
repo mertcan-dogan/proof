@@ -18,14 +18,14 @@ export function SummaryList({ summary: s }: { summary: Summary }) {
     { label: 'Planımı uyguladığım günler', value: `${s.planDays} gün` },
   ]
   return (
-    <dl className="mt-6 divide-y divide-rule border-y border-rule">
+    <dl className="mt-6 grid grid-cols-2 gap-3">
       {rows.map((r) => (
-        <div key={r.label} className="flex items-baseline justify-between gap-4 py-4">
-          <dt>
+        <div key={r.label} className="flex flex-col-reverse justify-end rounded-2xl bg-raised p-4 shadow-card">
+          <dt className="mt-1 leading-snug">
             {r.label}
-            {r.note && <span className="block text-soft">{r.note}</span>}
+            {r.note && <span className="mt-1 block text-sm text-soft">{r.note}</span>}
           </dt>
-          <dd className="shrink-0 font-serif text-xl">{r.value}</dd>
+          <dd className="font-serif text-3xl">{r.value}</dd>
         </div>
       ))}
     </dl>

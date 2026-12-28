@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, StepButton } from '../components/ui'
+import { Stamp } from '../components/Stamp'
 import { getAllEntries } from '../lib/db'
 import {
   addMonths, formatDay, formatFullDay, formatMonth, journalDay, monthGrid, monthOf, type DayKey,
 } from '../lib/dates'
 import { searchEntries } from '../lib/search'
+import { stampNumbers } from '../lib/stamps'
 import { isBlank, type Entry } from '../lib/types'
 import { PastDay } from './PastDay'
 
@@ -12,12 +14,8 @@ const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 
 type Mark = 'yes' | 'partly' | 'no' | 'open' | 'none'
 
-const marks: Record<Mark, { label: string; look: string }> = {
-  yes: { label: 'Evet', look: 'bg-pen text-on-pen' },
-  partly: { label: 'Kısmen', look: 'bg-partly' },
-  no: { label: 'Hayır', look: 'bg-no' },
-  open: { label: 'Akşamı boş', look: 'border border-edge' },
-  none: { label: 'Kayıt yok', look: '' },
+const marks: Record<Mark, string> = {
+  yes: 'Evet', partly: 'Kısmen', no: 'Hayır', open: 'Akşamı boş', none: 'Kayıt yok',
 }
 
 const markFor = (entry?: Entry): Mark => (entry ? (entry.did ?? 'open') : 'none')
@@ -55,6 +53,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   }, [openDay])
 
   const byDay = useMemo(() => new Map(entries?.map((e) => [e.date, e])), [entries])
+  const numbers = useMemo(() => stampNumbers(entries ?? []), [entries])
   const results = useMemo(() => searchEntries(entries ?? [], query), [entries, query])
 
   if (openDay) {
@@ -82,15 +81,16 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
     <div>
       <h1 className="font-serif text-4xl">Geçmiş</h1>
 
-      <div className="mt-8">
-        <label htmlFor={searchId} className="block font-medium">Günlüğünde ara</label>
+      <div className="mt-5">
+        <label htmlFor={searchId} className="sr-only">Günlüğünde ara</label>
         <input
           id={searchId}
           type="search"
           value={query}
+          placeholder="Günlüğünde ara"
           autoComplete="off"
           onChange={(e) => setQuery(e.target.value)}
-          className="mt-2 block min-h-12 w-full appearance-none rounded-lg border border-edge bg-transparent px-3 text-lg"
+          className="block min-h-12 w-full appearance-none rounded-xl border border-edge bg-raised px-4 text-lg placeholder:text-soft"
         />
       </div>
 
@@ -131,7 +131,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
       )}
 
       {entries && !searching && (
-        <section className="mt-10">
+        <section className="mt-6 rounded-2xl bg-raised p-3 shadow-card">
           <div className="flex items-center justify-between">
             <StepButton label="Önceki ay" sign="‹" disabled={month <= monthOf(earliest)} onClick={() => setMonth(addMonths(month, -1))} />
             <h2 aria-live="polite" className="font-serif text-2xl">{formatMonth(month)}</h2>
@@ -142,35 +142,32 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
             {WEEKDAYS.map((d) => <span key={d} className="pb-1 text-sm text-soft">{d}</span>)}
             {monthGrid(month).map((day, i) => {
               if (!day) return <span key={`blank-${i}`} />
-              const mark = marks[markFor(byDay.get(day))]
+              const mark = markFor(byDay.get(day))
+              const number = numbers.get(day)
               return (
                 <button
                   key={day}
                   type="button"
                   disabled={day > today}
                   aria-current={day === today ? 'date' : undefined}
-                  aria-label={`${formatDay(day)}: ${day > today ? 'henüz gelmedi' : mark.label}`}
+                  aria-label={`${formatDay(day)}: ${day > today ? 'henüz gelmedi' : marks[mark]}`}
                   onClick={() => open(day)}
-                  className={`h-12 rounded-lg disabled:text-soft disabled:opacity-60 ${mark.look} ${
-                    day === today ? 'font-bold underline decoration-2 underline-offset-4' : ''
+                  className={`flex h-16 flex-col items-center gap-0.5 rounded-lg pt-1 text-sm disabled:text-soft disabled:opacity-60 ${
+                    day === today ? 'bg-wash font-bold text-pen' : ''
                   }`}
                 >
                   {Number(day.slice(8))}
+                  {number !== undefined
+                    ? <Stamp number={number} className="size-8" />
+                    : mark !== 'none' && <span className="mt-2.5 size-2 rounded-full bg-edge" />}
                 </button>
               )
             })}
           </div>
 
-          <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-soft">
-            {(['yes', 'partly', 'no', 'open'] as const).map((m) => (
-              <li key={m} className="flex items-center gap-2">
-                <span aria-hidden className={`size-5 rounded ${marks[m].look}`} />
-                {marks[m].label}
-              </li>
-            ))}
-            <li>Renksiz günlerde kayıt yok</li>
-          </ul>
-          <p className="mt-6 text-soft">Okumak ya da düzenlemek için bir güne dokun.</p>
+          <p className="mt-3 border-t border-rule px-2 pt-3 pb-1 text-soft">
+            Mühür adım attığın, nokta kayıt tuttuğun gündür. Okumak için bir güne dokun.
+          </p>
         </section>
       )}
     </div>

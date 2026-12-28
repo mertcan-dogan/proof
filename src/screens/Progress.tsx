@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Field } from '../components/ui'
 import { PlanLine, SaveStatus, Unreadable } from '../components/DayFields'
+import { Stamp, StampCard } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
 import { getAllEntries, getFinalReview, saveFinalReview } from '../lib/db'
 import { GOAL_DAYS, addDays, formatDay, formatFullDay, goalDayNumber, goalEnd, journalDay } from '../lib/dates'
 import { pastGoals } from '../lib/goals'
+import { stampNumbers, stampsFor } from '../lib/stamps'
 import { emptyFinalReview, type Entry, type FinalReviewFields, type Goal } from '../lib/types'
 import { useAutosave } from '../lib/useAutosave'
 import { summarise } from '../lib/weekly'
@@ -34,6 +36,7 @@ export function Progress({
   const number = goalDayNumber(goal.startDate, today)
   const proofs = entries.filter((e) => e.proof.trim()).sort((a, b) => b.date.localeCompare(a.date))
   const past = pastGoals(goals)
+  const numbers = stampNumbers(entries)
 
   return (
     <div>
@@ -50,14 +53,16 @@ export function Progress({
               ? '28 günün tamamlandı'
               : `${GOAL_DAYS} günün ${number}. günü`}
         </p>
-        <div aria-hidden className="mt-3 h-1 rounded-full bg-rule">
+        <div aria-hidden className="mt-3 h-2 rounded-full bg-rule">
           <div
-            className="h-1 rounded-full bg-pen"
+            className="h-2 rounded-full bg-pen"
             style={{ width: `${(Math.min(Math.max(number, 0), GOAL_DAYS) / GOAL_DAYS) * 100}%` }}
           />
         </div>
         <p className="mt-4 font-serif text-xl">{goal.wish}</p>
       </section>
+
+      <div className="mt-8"><StampCard stamps={stampsFor(entries, goal.id)} /></div>
 
       {number >= GOAL_DAYS && (
         <FinalReview
@@ -78,9 +83,12 @@ export function Progress({
             <p className="mt-1 text-soft">Toplam {proofs.length} kanıt topladın.</p>
             <ol className="mt-4 divide-y divide-rule border-y border-rule">
               {proofs.map((e) => (
-                <li key={e.date} className="py-5">
-                  <p className="text-soft">{formatFullDay(e.date)}</p>
-                  <p className="mt-1 font-serif text-xl break-words whitespace-pre-wrap">{e.proof.trim()}</p>
+                <li key={e.date} className="flex items-start gap-4 py-5">
+                  <Stamp number={numbers.get(e.date) ?? 0} className="size-11 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-soft">{formatFullDay(e.date)}</p>
+                    <p className="font-serif text-xl break-words whitespace-pre-wrap">{e.proof.trim()}</p>
+                  </div>
                 </li>
               ))}
             </ol>

@@ -1,24 +1,25 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 export function Button({
-  children, onClick, kind = 'main', type = 'button', disabled,
+  children, onClick, kind = 'main', type = 'button', disabled, wide,
 }: {
   children: ReactNode
   onClick?: () => void
   kind?: 'main' | 'quiet'
   type?: 'button' | 'submit'
   disabled?: boolean
+  wide?: boolean
 }) {
   const look =
     kind === 'main'
-      ? 'bg-pen text-on-pen px-6'
+      ? 'bg-pen text-on-pen px-6 transition-transform active:scale-[0.97]'
       : 'text-pen underline decoration-1 underline-offset-4 px-2 -mx-2'
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`min-h-12 rounded-lg py-3 font-medium disabled:opacity-50 ${look}`}
+      className={`min-h-12 rounded-xl py-3 font-medium disabled:opacity-50 ${wide ? 'w-full text-lg' : ''} ${look}`}
     >
       {children}
     </button>
@@ -71,7 +72,7 @@ export function Field({
         onChange={(e) =>
           onChange(singleLine ? e.target.value.replace(/\s*\n\s*/g, ' ') : e.target.value)
         }
-        className={`mt-1 block w-full resize-none overflow-hidden border-b bg-transparent py-2 outline-none focus:border-pen focus:shadow-[0_1px_0_0_var(--color-pen)] font-serif text-xl leading-relaxed placeholder:text-soft placeholder:italic ${
+        className={`mt-2 block w-full resize-none overflow-hidden rounded-xl border bg-paper px-4 py-3 outline-none focus:border-pen focus:shadow-[0_0_0_1px_var(--color-pen)] font-serif text-xl leading-relaxed placeholder:text-soft placeholder:italic ${
           error ? 'border-alert' : 'border-edge'
         }`}
       />
@@ -85,7 +86,7 @@ export function Choice<T extends string | number | boolean>({
   label, options, value, onChange, footer,
 }: {
   label: string
-  options: { value: T; label: string; name?: string }[]
+  options: { value: T; label: ReactNode; name?: string }[]
   value: T | null
   onChange: (value: T) => void
   footer?: ReactNode
@@ -98,7 +99,7 @@ export function Choice<T extends string | number | boolean>({
         {options.map((o) => (
           <label
             key={String(o.value)}
-            className="relative flex min-h-13 flex-1 cursor-pointer items-center justify-center rounded-lg border border-edge text-center has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
+            className="relative flex min-h-13 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper text-center has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
           >
             <input
               type="radio"
@@ -150,6 +151,27 @@ export function Confirm({
         <Button kind="quiet" onClick={onCancel}>{cancelLabel}</Button>
       </div>
     </dialog>
+  )
+}
+
+/** Short answers that fill the box above them with one tap. */
+export function Chips({
+  label, options, onPick,
+}: { label: string; options: string[]; onPick: (text: string) => void }) {
+  if (!options.length) return null
+  return (
+    <div role="group" aria-label={label} className="mt-3 flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          onClick={() => onPick(o)}
+          className="min-h-11 max-w-full truncate rounded-full bg-wash px-4 text-pen transition-transform active:scale-95"
+        >
+          {o}
+        </button>
+      ))}
+    </div>
   )
 }
 

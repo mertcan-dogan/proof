@@ -53,24 +53,33 @@ export function PictureTimer({
           ? 'Şimdi zor gelen kısım. Sende bırakma isteği uyandıran şeyi fark et.'
           : `Yine de devam ettiğini gör. Hatırla: Eğer ${plan.ifText}, o zaman ${plan.thenText}.`
     return (
-      <section className="rounded-xl bg-wash p-6">
-        <p role="timer" className="font-serif text-6xl tabular-nums">{left}</p>
-        <p aria-live="polite" className="mt-4 min-h-24 font-serif text-xl">{step}</p>
+      <section className="rounded-2xl bg-wash p-6 text-center">
+        <div className="relative mx-auto grid size-40 place-items-center">
+          <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 -rotate-90" fill="none" strokeWidth="5">
+            <circle cx="50" cy="50" r="46" className="stroke-rule" />
+            <circle
+              cx="50" cy="50" r="46" pathLength={SECONDS} strokeDasharray={`${left} ${SECONDS}`} strokeLinecap="round"
+              className="stroke-pen transition-[stroke-dasharray] duration-1000 ease-linear"
+            />
+          </svg>
+          <p role="timer" className="font-serif text-6xl tabular-nums">{left}</p>
+        </div>
+        <p aria-live="polite" className="mt-5 min-h-24 font-serif text-xl">{step}</p>
         <Button kind="quiet" onClick={() => setEndsAt(null)}>Durdur</Button>
       </section>
     )
   }
 
   return (
-    <section className="rounded-xl bg-wash p-6">
-      <h2 className="font-serif text-2xl">Yaparken kendini gözünde canlandır</h2>
-      <p className="mt-2">
+    <section className="rounded-2xl bg-wash p-5">
+      <h2 className="font-serif text-xl">60 saniyelik prova</h2>
+      <p className="mt-1">
         {done
-          ? 'Provasını yaptın. Asıl önemli olan yapmak, o yüzden söylediğin zamanda başla.'
-          : '60 saniye boyunca, zor gelen kısmı da dahil, adımı attığını zihninde prova et.'}
+          ? 'Provan tamam. Asıl önemli olan yapmak, söylediğin zamanda başla.'
+          : 'Adımı, zor gelen kısmıyla birlikte zihninde bir kez dene.'}
       </p>
-      <div className="mt-4">
-        <Button kind={done ? 'quiet' : 'main'} onClick={start}>
+      <div className="mt-1">
+        <Button kind="quiet" onClick={start}>
           {done ? 'Bir daha prova et' : '60 saniyeyi başlat'}
         </Button>
       </div>

@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import type { DayKey } from '../lib/dates'
+import { recentAnswers } from '../lib/stamps'
+import type { Entry, EntryFields, Goal } from '../lib/types'
+import { PlanLine } from './DayFields'
+import { PictureTimer } from './PictureTimer'
+import { Button, Chips, Field } from './ui'
+
+/** Choose one small step; after that, the step itself with a button to say it's done. */
+export function MorningPlan({
+  day, goal, entry, change, others, onEditGoal, onDid,
+}: {
+  day: DayKey
+  goal: Goal
+  entry: EntryFields
+  change: (changes: Partial<EntryFields>) => void
+  others: Entry[]
+  onEditGoal: () => void
+  onDid: () => void
+}) {
+  const [writing, setWriting] = useState(!entry.action.trim())
+  return (
+    <div className="space-y-4">
+      <section className="rounded-2xl bg-raised p-5 shadow-card">
+        <p className="font-serif text-lg text-pen">Ben her gün {goal.identity} biriyim.</p>
+
+        {writing ? (
+          <div className="mt-4 space-y-6">
+            <div>
+              <Field
+                label="Bugünkü tek adımım"
+                hint="10 dakikadan kısa sürecek bir şey."
+                placeholder="Bugün küçük bir adım seç."
+                value={entry.action}
+                onChange={(action) => change({ action })}
+              />
+              {!entry.action.trim() && (
+                <Chips label="Son adımların" options={recentAnswers(others, 'action', day)} onPick={(action) => change({ action })} />
+              )}
+            </div>
+            {entry.action.trim() && (
+              <div className="animate-rise">
+                <Field
+                  label="Ne zaman ve nerede yapacağım"
+                  placeholder="Kahvaltıdan sonra, masada"
+                  value={entry.whenWhere}
+                  onChange={(whenWhere) => change({ whenWhere })}
+                />
+                {!entry.whenWhere.trim() && (
+                  <Chips label="Son seçtiklerin" options={recentAnswers(others, 'whenWhere', day)} onPick={(whenWhere) => change({ whenWhere })} />
+                )}
+              </div>
+            )}
+            <Button wide disabled={!entry.action.trim()} onClick={() => setWriting(false)}>Adımım bu</Button>
+          </div>
+        ) : (
+          <div className="mt-4 animate-rise">
+            <h2 className="text-soft">Bugünkü adımın</h2>
+            <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{entry.action.trim()}</p>
+            {entry.whenWhere.trim() && <p className="mt-2 break-words whitespace-pre-wrap">{entry.whenWhere.trim()}</p>}
+            <div className="mt-5 space-y-1">
+              <Button wide onClick={onDid}>{entry.did === null ? 'Yaptım!' : 'Bugünün kaydını gör'}</Button>
+              <p className="text-center"><Button kind="quiet" onClick={() => setWriting(true)}>Adımı değiştir</Button></p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {!writing && entry.did === null && (
+        <PictureTimer
+          action={entry.action}
+          plan={goal.plan}
+          done={entry.pictured}
+          onDone={() => change({ pictured: true })}
+        />
+      )}
+
+      <details className="rounded-2xl bg-raised px-5 shadow-card">
+        <summary className="min-h-12 cursor-pointer py-3 font-medium text-pen">Hedefim ve planım</summary>
+        <dl className="space-y-3">
+          <div>
+            <dt className="text-soft">Dileğim</dt>
+            <dd className="font-serif text-xl break-words">{goal.wish}</dd>
+          </div>
+          <div>
+            <dt className="text-soft">Planım</dt>
+            <dd className="font-serif text-xl break-words"><PlanLine plan={goal.plan} /></dd>
+          </div>
+        </dl>
+        <div className="pb-2">
+          {goal.status === 'active' && <Button kind="quiet" onClick={onEditGoal}>Hedefi düzenle</Button>}
+        </div>
+      </details>
+    </div>
+  )
+}

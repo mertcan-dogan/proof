@@ -1,0 +1,34 @@
+import type { DayKey } from './dates'
+import type { Entry, EntryFields } from './types'
+
+/** A day earns a stamp for any step taken, whole or partial, or any proof written. */
+export const isStamped = (e: EntryFields) => e.did === 'yes' || e.did === 'partly' || e.proof.trim() !== ''
+
+/**
+ * A goal's stamped days in order. Stamps are numbered by how many there are,
+ * not by date, so a missed day never leaves a hole.
+ */
+export function stampsFor(entries: Entry[], goalId: string): Entry[] {
+  return entries
+    .filter((e) => e.goalId === goalId && isStamped(e))
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** Which stamp each day holds, across all goals. */
+export function stampNumbers(entries: Entry[]): Map<DayKey, number> {
+  const found = new Map<DayKey, number>()
+  for (const id of new Set(entries.map((e) => e.goalId))) {
+    stampsFor(entries, id).forEach((e, i) => found.set(e.date, i))
+  }
+  return found
+}
+
+/** The latest different answers to one question, to reuse with a tap. */
+export function recentAnswers(entries: Entry[], field: 'action' | 'whenWhere', before: DayKey, count = 3): string[] {
+  const answers = entries
+    .filter((e) => e.date < before)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((e) => e[field].trim())
+    .filter(Boolean)
+  return [...new Set(answers)].slice(0, count)
+}

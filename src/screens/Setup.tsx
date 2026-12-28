@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Button, Confirm, Field } from '../components/ui'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button, Chips, Confirm, Field } from '../components/ui'
 import {
   createGoal, getSetupDraft, requestPersistentStorage, saveSetupDraft, updateGoal,
 } from '../lib/db'
@@ -36,6 +36,19 @@ function check(f: GoalFields, earliest: DayKey | null): Errors {
   return e
 }
 
+/** Starting a goal asks one thing at a time; editing shows everything at once. */
+const steps: { title: string; asks: (keyof Errors)[] }[] = [
+  { title: 'Nasıl biri olmak istiyorsun?', asks: ['identity'] },
+  { title: '4 haftada ne başarmak istiyorsun?', asks: ['wish'] },
+  { title: 'Başarırsan en güzel yanı ne olur?', asks: ['outcome'] },
+  { title: 'Sende buna ne engel oluyor?', asks: ['obstacle'] },
+  { title: 'O an gelince ne yapacaksın?', asks: ['ifText', 'thenText'] },
+  { title: 'Ne zaman başlıyorsun?', asks: ['startDate'] },
+]
+const LAST = steps.length - 1
+
+const stepOf = (e: Errors) => steps.findIndex((s) => s.asks.some((a) => e[a]))
+
 const same = (a: GoalFields, b: GoalFields) =>
   a.identity === b.identity && a.wish === b.wish && a.outcome === b.outcome &&
   a.obstacle === b.obstacle && a.startDate === b.startDate &&
@@ -58,7 +71,9 @@ export function Setup({
   const [asking, setAsking] = useState<'save' | 'discard' | 'replace' | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState(0)
   const form = useRef<HTMLFormElement>(null)
+  const moved = useRef(false)
   const dateId = useId()
 
   useEffect(() => {
@@ -69,7 +84,13 @@ export function Setup({
     }
     let live = true
     getSetupDraft().catch(() => null).then((draft) => {
-      if (live) setFields(draft ?? blank)
+      if (!live) return
+      setFields(draft ?? blank)
+      // Carry on from the first unanswered question.
+      if (draft) {
+        const next = stepOf(check(tidy(draft), earliest))
+        setStep(next < 0 ? LAST : next)
+      }
     })
     return () => { live = false }
   }, [goal, previous, earliest])
@@ -80,7 +101,19 @@ export function Setup({
     }
   }, [errors])
 
+  useEffect(() => {
+    if (!moved.current) return
+    void window.scrollTo(0, 0)
+    form.current?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true })
+  }, [step])
+
   if (!fields) return null
+
+  const goTo = (next: number) => {
+    moved.current = true
+    setErrors({})
+    setStep(next)
+  }
 
   const change = (changes: Partial<GoalFields>) => {
     const next = { ...fields, ...changes }
@@ -107,35 +140,22 @@ export function Setup({
     e.preventDefault()
     const clean = tidy(fields)
     const found = check(clean, earliest)
+    const wrong = stepOf(found)
+    if (!goal && step < LAST && (wrong < 0 || wrong > step)) return goTo(step + 1)
+    if (!goal && wrong >= 0) setStep(wrong)
     setErrors(found)
-    if (Object.keys(found).length) return
+    if (wrong >= 0) return
     if (previous) setAsking('replace')
     else if (!goal) void save()
     else if (same(clean, goal)) onCancel()
     else setAsking('save')
   }
 
-  return (
-    <form ref={form} onSubmit={submit} noValidate className="space-y-14">
-      <header>
-        <h1 className="font-serif text-4xl">{goal ? 'Hedefini düzenle' : previous ? 'Yeni hedef' : 'Proof'}</h1>
-        {previous && (
-          <p className="mt-3 text-soft">Önceki hedefin, planların ve kanıtların arşivde kalır.</p>
-        )}
-        {!goal && !previous && (
-          <p className="mt-3 text-soft">
-            Kim olmak istediğine karar ver, her gün küçük bir adım at ve kanıtını yaz. Yazdığın her
-            şey bu cihazda kalır.
-          </p>
-        )}
-        {!goal && !previous && (
-          <Button kind="quiet" onClick={onRestore}>Yedeğim var, geri yükle</Button>
-        )}
-      </header>
-
+  const parts: ReactNode[] = [
+    <div key="identity">
       <Field
         label="Ben her gün ___ biriyim."
-        hint="Boşluğa sahip olmak istediğin bir şeyi değil, yaptığın bir şeyi yaz."
+        hint="Sahip olmak istediğin bir şeyi değil, yaptığın bir şeyi yaz."
         placeholder="yazan"
         singleLine
         midSentence
@@ -143,93 +163,152 @@ export function Setup({
         error={errors.identity}
         onChange={(identity) => change({ identity })}
       />
+      {!goal && !fields.identity.trim() && (
+        <Chips
+          label="Örnekler"
+          options={['yazan', 'okuyan', 'hareket eden', 'öğrenen', 'üreten']}
+          onPick={(identity) => change({ identity })}
+        />
+      )}
+    </div>,
+    <Field
+      key="wish"
+      label="Dilek"
+      hint="Tek bir şey seç. Zor ama mümkün olsun."
+      placeholder="Kısa öykümün ilk taslağını bitirmek"
+      value={fields.wish}
+      error={errors.wish}
+      onChange={(wish) => change({ wish })}
+    />,
+    <Field
+      key="outcome"
+      label="Sonuç"
+      hint="Seni en çok heyecanlandıran tek şey."
+      placeholder="Paylaşabileceğim bitmiş bir işim olur"
+      value={fields.outcome}
+      error={errors.outcome}
+      onChange={(outcome) => change({ outcome })}
+    />,
+    <Field
+      key="obstacle"
+      label="Engel"
+      hint="Bir alışkanlık, duygu ya da bahane."
+      placeholder="Her cümle kusursuz olsun istiyorum, sonra bırakıyorum"
+      value={fields.obstacle}
+      error={errors.obstacle}
+      onChange={(obstacle) => change({ obstacle })}
+    />,
+    <div key="plan" className="space-y-7">
+      {!goal && (
+        <p className="rounded-xl bg-wash p-4">
+          <span className="block text-soft">Engelin</span>
+          <span className="font-serif text-xl break-words">{fields.obstacle}</span>
+        </p>
+      )}
+      <Field
+        label="Eğer"
+        midSentence
+        placeholder="aynı cümleyi baştan yazmaya başlarsam"
+        singleLine
+        value={fields.plan.ifText}
+        error={errors.ifText}
+        onChange={(ifText) => change({ plan: { ...fields.plan, ifText } })}
+      />
+      <Field
+        label="O zaman"
+        midSentence
+        placeholder="onu bırakıp bir sonrakini yazacağım"
+        singleLine
+        value={fields.plan.thenText}
+        error={errors.thenText}
+        onChange={(thenText) => change({ plan: { ...fields.plan, thenText } })}
+      />
+    </div>,
+    <div key="start">
+      <label htmlFor={dateId} className="block font-medium">Başlangıç tarihi</label>
+      <input
+        id={dateId}
+        type="date"
+        value={fields.startDate}
+        aria-invalid={errors.startDate ? true : undefined}
+        onChange={(e) => change({ startDate: e.target.value })}
+        className="mt-2 block min-h-12 w-full appearance-none rounded-xl border border-edge bg-paper px-4 text-lg"
+      />
+      {errors.startDate && <p className="mt-1 text-alert">{errors.startDate}</p>}
+      {isDayKey(fields.startDate) && (
+        <p className="mt-2 text-soft">Bitiş: {formatDay(goalEnd(fields.startDate))}, 28 gün sonra.</p>
+      )}
+    </div>,
+  ]
 
-      <section className="space-y-9">
-        <h2 className="font-serif text-2xl">4 hafta için tek hedef</h2>
-        <Field
-          label="Dilek"
-          hint="Ne yapmak istiyorsun? Zor ama mümkün olsun."
-          placeholder="Kısa öykümün ilk taslağını bitirmek"
-          value={fields.wish}
-          error={errors.wish}
-          onChange={(wish) => change({ wish })}
-        />
-        <Field
-          label="Sonuç"
-          hint="Bunun getireceği en güzel şey ne olur?"
-          placeholder="Paylaşabileceğim bitmiş bir işim olur"
-          value={fields.outcome}
-          error={errors.outcome}
-          onChange={(outcome) => change({ outcome })}
-        />
-        <Field
-          label="Engel"
-          hint="Sende buna ne engel oluyor? Bir alışkanlık, duygu ya da bahane."
-          placeholder="Her cümle kusursuz olsun istiyorum, sonra bırakıyorum"
-          value={fields.obstacle}
-          error={errors.obstacle}
-          onChange={(obstacle) => change({ obstacle })}
-        />
-      </section>
+  const failure = failed && (
+    <p role="alert" className="mt-4 text-alert">
+      Kaydedilemedi. Yazdıkların hâlâ ekranda, lütfen tekrar dene.
+    </p>
+  )
 
-      <section className="space-y-9">
-        <div>
-          <h2 className="font-serif text-2xl">Engel için planın</h2>
-          <p className="mt-1 text-soft">Ortaya çıktığında ne yapacağına şimdi karar ver.</p>
-        </div>
-        <Field
-          label="Eğer"
-          midSentence
-          placeholder="aynı cümleyi baştan yazmaya başlarsam"
-          singleLine
-          value={fields.plan.ifText}
-          error={errors.ifText}
-          onChange={(ifText) => change({ plan: { ...fields.plan, ifText } })}
-        />
-        <Field
-          label="O zaman"
-          midSentence
-          placeholder="onu bırakıp bir sonrakini yazacağım"
-          singleLine
-          value={fields.plan.thenText}
-          error={errors.thenText}
-          onChange={(thenText) => change({ plan: { ...fields.plan, thenText } })}
-        />
-      </section>
-
-      <div>
-        <label htmlFor={dateId} className="block font-medium">Başlangıç tarihi</label>
-        <input
-          id={dateId}
-          type="date"
-          value={fields.startDate}
-          aria-invalid={errors.startDate ? true : undefined}
-          onChange={(e) => change({ startDate: e.target.value })}
-          className="mt-2 block min-h-12 w-full appearance-none rounded-lg border border-edge bg-transparent px-3 text-lg"
-        />
-        {errors.startDate && <p className="mt-1 text-alert">{errors.startDate}</p>}
-        {isDayKey(fields.startDate) && (
-          <p className="mt-2 text-soft">Bitiş: {formatDay(goalEnd(fields.startDate))}, 28 gün sonra.</p>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-6">
-        <Button type="submit" disabled={busy}>{goal ? 'Değişiklikleri kaydet' : '28 günüme başla'}</Button>
-        {previous && <Button kind="quiet" onClick={onCancel}>Şimdi değil</Button>}
-        {goal && (
-          <Button
-            kind="quiet"
-            onClick={() => (same(tidy(fields), goal) ? onCancel() : setAsking('discard'))}
+  return (
+    <form ref={form} onSubmit={submit} noValidate>
+      {goal ? (
+        <>
+          <h1 className="font-serif text-4xl">Hedefini düzenle</h1>
+          <div className="mt-8 space-y-8">{parts}</div>
+          <div className="mt-10 flex flex-wrap items-center gap-6">
+            <Button type="submit" disabled={busy}>Değişiklikleri kaydet</Button>
+            <Button
+              kind="quiet"
+              onClick={() => (same(tidy(fields), goal) ? onCancel() : setAsking('discard'))}
+            >
+              Vazgeç
+            </Button>
+          </div>
+          {failure}
+        </>
+      ) : (
+        <>
+          <div className="flex min-h-12 items-center justify-between">
+            <p className="font-serif text-xl">{previous ? 'Yeni hedef' : 'Proof'}</p>
+            {previous && <Button kind="quiet" onClick={onCancel}>Şimdi değil</Button>}
+          </div>
+          <div
+            role="progressbar" aria-label="Sorular" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}
+            className="mt-2 flex gap-1.5"
           >
-            Vazgeç
-          </Button>
-        )}
-        {failed && (
-          <p role="alert" className="w-full text-alert">
-            Kaydedilemedi. Yazdıkların hâlâ ekranda, lütfen tekrar dene.
-          </p>
-        )}
-      </div>
+            {steps.map((s, i) => (
+              <span key={s.title} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= step ? 'bg-pen' : 'bg-rule'}`} />
+            ))}
+          </div>
+
+          <div key={step} className="mt-8 animate-rise">
+            {step === 0 && (
+              <p className="mb-3 text-soft">
+                {previous
+                  ? 'Önceki hedefin, planların ve kanıtların arşivde kalır.'
+                  : 'Altı kısa soru. Yazdığın her şey bu cihazda kalır.'}
+              </p>
+            )}
+            <h1 className="mb-6 font-serif text-4xl">{steps[step]!.title}</h1>
+            {step === LAST && (
+              <div className="mb-7 rounded-2xl bg-wash p-5">
+                <p className="font-serif text-2xl leading-snug break-words">Ben her gün {tidy(fields).identity} biriyim.</p>
+                <p className="mt-3 break-words text-soft">{fields.wish}</p>
+              </div>
+            )}
+            {parts[step]}
+          </div>
+
+          <div className="mt-8 space-y-2">
+            <Button wide type="submit" disabled={busy}>{step === LAST ? '28 günüme başla' : 'Devam'}</Button>
+            {step > 0 && (
+              <p className="text-center"><Button kind="quiet" onClick={() => goTo(step - 1)}>Geri</Button></p>
+            )}
+            {step === 0 && !previous && (
+              <p className="text-center"><Button kind="quiet" onClick={onRestore}>Yedeğim var, geri yükle</Button></p>
+            )}
+          </div>
+          {failure}
+        </>
+      )}
 
       {asking === 'replace' && previous && (
         <Confirm

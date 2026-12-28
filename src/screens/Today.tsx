@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
-import {
-  ActionFields, EveningFields, PlanLine, SaveStatus, Unreadable,
-} from '../components/DayFields'
-import { PictureTimer } from '../components/PictureTimer'
+import { SaveStatus, Unreadable } from '../components/DayFields'
+import { EveningFlow } from '../components/EveningFlow'
+import { Moon, Sun } from '../components/icons'
+import { MorningPlan } from '../components/MorningPlan'
+import { StampCard } from '../components/Stamp'
 import { backupDue } from '../lib/backup'
-import { getLastBackup, getReview } from '../lib/db'
+import { getAllEntries, getLastBackup, getReview } from '../lib/db'
 import { goalFor } from '../lib/goals'
+import { stampsFor } from '../lib/stamps'
 import { useEntry } from '../lib/useEntry'
 import {
   GOAL_DAYS, formatDay, goalDayNumber, isSunday, journalDay, phaseFor, weekOf, type DayKey, type Phase,
 } from '../lib/dates'
-import { isBlankReview, type Goal } from '../lib/types'
+import { isBlankReview, type Entry, type Goal } from '../lib/types'
 
 const IDLE_BEFORE_MOVING_ON = 30 * 60_000
 
@@ -68,19 +70,19 @@ export function Today({
   return (
     <div onInput={() => (lastTouched.current = Date.now())} onClick={() => (lastTouched.current = Date.now())}>
       <header>
-        <h1 className="font-serif text-4xl">{formatDay(day)}</h1>
-        <p className="mt-1 text-soft">{progress}</p>
+        <h1 className="font-serif text-3xl">{formatDay(day)}</h1>
+        <p className="text-soft">{progress}</p>
       </header>
 
       {current !== day && (
-        <div className="mt-6 rounded-lg bg-wash p-4">
+        <div className="mt-6 rounded-2xl bg-wash p-4">
           <p>Artık {formatDay(current)}. Hâlâ {formatDay(day)} sayfasına yazıyorsun.</p>
           <Button kind="quiet" onClick={openCurrentDay}>Bugünü aç</Button>
         </div>
       )}
 
       {number >= GOAL_DAYS && goal.status === 'active' && (
-        <div className="mt-6 rounded-lg bg-wash p-4">
+        <div className="mt-6 rounded-2xl bg-wash p-4">
           <p>
             {number === GOAL_DAYS ? 'Bugün 28 gününün son günü.' : 'Yeni bir hedefe hazır olduğunda başlayabilirsin.'}
           </p>
@@ -88,27 +90,29 @@ export function Today({
         </div>
       )}
 
-      {isSunday(day) && <SundayNote key={day} day={day} onReview={onReview} />}
-
-      <BackupNote key={current} goals={goals} onBackup={onBackup} />
-
-      <div role="group" aria-label="Günün bölümü" className="mt-8 flex border-b border-rule">
+      <div role="group" aria-label="Günün bölümü" className="mt-5 flex rounded-xl bg-wash p-1">
         {(['morning', 'evening'] as const).map((p) => (
           <button
             key={p}
             type="button"
             aria-pressed={phase === p}
             onClick={() => setPhase(p)}
-            className={`-mb-px min-h-12 flex-1 border-b-2 ${
-              phase === p ? 'border-pen font-medium text-pen' : 'border-transparent text-soft'
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg ${
+              phase === p ? 'bg-raised font-medium text-pen shadow-card' : 'text-soft'
             }`}
           >
-            {p === 'morning' ? 'Sabah' : 'Akşam'}
+            {p === 'morning' ? <><Sun />Sabah</> : <><Moon />Akşam</>}
           </button>
         ))}
       </div>
 
-      <DayPages key={`${day} ${goal.id}`} day={day} goal={goal} phase={phase} onEditGoal={onEditGoal} />
+      <DayPages
+        key={`${day} ${goal.id}`}
+        day={day} goal={goal} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal}
+      />
+
+      {isSunday(day) && <SundayNote key={day} day={day} onReview={onReview} />}
+      <BackupNote key={current} goals={goals} onBackup={onBackup} />
     </div>
   )
 }
@@ -122,7 +126,7 @@ function BackupNote({ goals, onBackup }: { goals: Goal[]; onBackup: () => void }
   }, [])
   if (!last || !backupDue(last.at, goals)) return null
   return (
-    <div className="mt-6 rounded-lg bg-wash p-4">
+    <div className="mt-6 rounded-2xl bg-wash p-4">
       <p>{last.at ? 'Son yedeğinin üzerinden 7 günden fazla geçti.' : 'Günlüğünün henüz bir yedeği yok.'}</p>
       <Button kind="quiet" onClick={onBackup}>Yedek al</Button>
     </div>
@@ -142,7 +146,7 @@ function SundayNote({ day, onReview }: { day: DayKey; onReview: () => void }) {
   }, [day])
   if (!show) return null
   return (
-    <div className="mt-6 rounded-lg bg-wash p-4">
+    <div className="mt-6 rounded-2xl bg-wash p-4">
       <p>Bugün pazar. Haftana kısaca bakmak için iyi bir gün.</p>
       <Button kind="quiet" onClick={onReview}>Haftama bak</Button>
     </div>
@@ -150,53 +154,50 @@ function SundayNote({ day, onReview }: { day: DayKey; onReview: () => void }) {
 }
 
 function DayPages({
-  day, goal, phase, onEditGoal,
-}: { day: DayKey; goal: Goal; phase: Phase; onEditGoal: () => void }) {
+  day, goal, phase, onPhase, onEditGoal,
+}: { day: DayKey; goal: Goal; phase: Phase; onPhase: (p: Phase) => void; onEditGoal: () => void }) {
   const { entry, change, status, retry } = useEntry(day, goal.id)
+  const [others, setOthers] = useState<Entry[]>([])
+  // "Yaptım" in the daytime skips the first evening question.
+  const [justDid, setJustDid] = useState(false)
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    // Only for stamps and suggestions, so the page still works without them.
+    getAllEntries().then((all) => { if (live) setOthers(all.filter((e) => e.date !== day)) }, () => {})
+    return () => { live = false }
+  }, [day])
 
   if (status === 'unreadable') return <Unreadable retry={retry} />
   if (!entry) return null
 
+  const stamps = stampsFor([...others, { ...entry, date: day, goalId: goal.id, updatedAt: '' }], goal.id)
+
   return (
-    <div className="mt-10">
+    <div className="mt-5">
       {phase === 'morning' ? (
-        <div className="space-y-12">
-          <section className="border-l-2 border-pen pl-5">
-            <p className="font-serif text-3xl leading-snug">Ben her gün {goal.identity} biriyim.</p>
-            <dl className="mt-6 space-y-4">
-              <div>
-                <dt className="text-soft">Dileğim</dt>
-                <dd className="font-serif text-xl">{goal.wish}</dd>
-              </div>
-              <div>
-                <dt className="text-soft">Planım</dt>
-                <dd className="font-serif text-xl"><PlanLine plan={goal.plan} /></dd>
-              </div>
-            </dl>
-            {goal.status === 'active' && (
-              <Button kind="quiet" onClick={onEditGoal}>Hedefi düzenle</Button>
-            )}
-          </section>
-          <ActionFields entry={entry} change={change} />
-          <PictureTimer
-            action={entry.action}
-            plan={goal.plan}
-            done={entry.pictured}
-            onDone={() => change({ pictured: true })}
-          />
-        </div>
+        <MorningPlan
+          day={day} goal={goal} entry={entry} change={change} others={others}
+          onEditGoal={onEditGoal}
+          onDid={() => {
+            if (entry.did === null) {
+              change({ did: 'yes' })
+              setJustDid(true)
+            }
+            onPhase('evening')
+          }}
+        />
       ) : (
-        <div className="space-y-12">
-          <section>
-            <p className="text-soft">Bugünkü tek adımım</p>
-            <p className="font-serif text-2xl leading-snug whitespace-pre-wrap">
-              {entry.action.trim() || 'Bugün bir adım yazmadın, sorun değil. Ne yaptıysan onu yaz.'}
-            </p>
-          </section>
-          <EveningFields entry={entry} change={change} obstacle={goal.obstacle} plan={goal.plan} />
-        </div>
+        <EveningFlow
+          goal={goal} entry={entry} change={change} skipFirst={justDid}
+          stampNumber={stamps.findIndex((e) => e.date === day)}
+          onStep={setClosing}
+          onClosed={() => setJustDid(false)}
+        />
       )}
       <SaveStatus status={status} retry={retry} />
+      {(phase === 'morning' || !closing) && <StampCard stamps={stamps} />}
     </div>
   )
 }

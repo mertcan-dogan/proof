@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Field, StepButton } from '../components/ui'
 import { PlanLine, SaveStatus, Unreadable } from '../components/DayFields'
+import { Stamp } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
 import {
   getAllEntries, getPlanDraft, getReview, savePlanDraft, saveReview, updateGoal,
 } from '../lib/db'
 import { addDays, formatDay, formatWeek, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
+import { stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
-import { emptyReview, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
+import { isBlank, emptyReview, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
 import { useAutosave } from '../lib/useAutosave'
 import { summariseWeek } from '../lib/weekly'
 
@@ -40,8 +42,8 @@ export function Week({
 
   return (
     <div>
-      <h1 className="font-serif text-4xl">Haftalık değerlendirme</h1>
-      <div className="mt-8 flex items-center justify-between">
+      <h1 className="font-serif text-4xl">Haftan</h1>
+      <div className="mt-4 flex items-center justify-between">
         <StepButton label="Önceki hafta" sign="‹" disabled={week <= firstWeek} onClick={() => setWeek(addDays(week, -7))} />
         <div aria-live="polite" className="text-center">
           <h2 className="font-serif text-2xl">{formatWeek(week)}</h2>
@@ -50,10 +52,36 @@ export function Week({
         <StepButton label="Sonraki hafta" sign="›" disabled={week >= thisWeek} onClick={() => setWeek(addDays(week, 7))} />
       </div>
 
+      <Days week={week} entries={entries} />
       <SummaryList summary={summariseWeek(entries, week)} />
       <Questions key={week} week={week} goalId={goal.id} />
       <PlanSection goal={goal} onGoalChange={onGoalChange} />
     </div>
+  )
+}
+
+/** The week at a glance: a stamp for each step, and nothing said about the rest. */
+function Days({ week, entries }: { week: DayKey; entries: Entry[] }) {
+  const numbers = stampNumbers(entries)
+  return (
+    <ul className="mt-4 grid grid-cols-7 gap-1 rounded-2xl bg-raised p-4 shadow-card">
+      {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((name, i) => {
+        const day = addDays(week, i)
+        const number = numbers.get(day)
+        const noted = entries.some((e) => e.date === day && !isBlank(e))
+        return (
+          <li key={day} className="text-center text-sm text-soft">
+            <span aria-hidden>{name}</span>
+            <span className="mt-1 grid aspect-square place-items-center">
+              {number !== undefined
+                ? <Stamp number={number} className="size-full" />
+                : <span className={`size-2 rounded-full ${noted ? 'bg-edge' : 'bg-rule'}`} />}
+            </span>
+            <span className="sr-only">{formatDay(day)}: {number !== undefined ? 'mühür' : noted ? 'kayıt var' : 'kayıt yok'}</span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -66,7 +94,8 @@ function Questions({ week, goalId }: { week: DayKey; goalId: string }) {
   if (status === 'unreadable') return <Unreadable retry={retry} />
   if (!value) return null
   return (
-    <section className="mt-12 space-y-9">
+    <section className="mt-10 space-y-7">
+      <h2 className="font-serif text-2xl">Üç kısa soru</h2>
       <Field label="Ne ilerledi?" lines={2} value={value.moved} onChange={(moved) => change({ moved })} />
       <Field label="Ne engel oldu?" lines={2} value={value.blocked} onChange={(blocked) => change({ blocked })} />
       <Field label="Gelecek hafta neyi değiştireceğim?" lines={2} value={value.change} onChange={(next) => change({ change: next })} />
@@ -112,7 +141,7 @@ function PlanSection({ goal, onGoalChange }: { goal: Goal; onGoalChange: (goal: 
   }
 
   return (
-    <section className="mt-6 rounded-xl bg-wash p-6">
+    <section className="mt-6 rounded-2xl bg-wash p-5">
       <h2 className="font-serif text-2xl">Engel için planım</h2>
       <p className="mt-3 font-serif text-xl"><PlanLine plan={goal.plan} /></p>
 

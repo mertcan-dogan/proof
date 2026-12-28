@@ -1,3 +1,4 @@
+import { Face } from './icons'
 import { Button, Choice, Field } from './ui'
 import type { EntryFields, IfThenPlan } from '../lib/types'
 import type { useEntry } from '../lib/useEntry'
@@ -8,24 +9,12 @@ export function PlanLine({ plan }: { plan: IfThenPlan }) {
   return <>Eğer {plan.ifText}, o zaman {plan.thenText}.</>
 }
 
-export function ActionFields({
-  entry, change, past,
-}: { entry: EntryFields; change: Change; past?: boolean }) {
+/** Everything about an earlier day, on one page. */
+export function ActionFields({ entry, change }: { entry: EntryFields; change: Change }) {
   return (
-    <section className="space-y-9">
-      <Field
-        label={past ? 'O günün tek adımı' : 'Bugünkü tek adımım'}
-        hint={past ? undefined : '10 dakikadan kısa sürecek bir şey.'}
-        placeholder={past ? undefined : 'Bugün küçük bir adım seç.'}
-        value={entry.action}
-        onChange={(action) => change({ action })}
-      />
-      <Field
-        label={past ? 'Ne zaman ve nerede' : 'Ne zaman ve nerede yapacağım'}
-        placeholder={past ? undefined : 'Kahvaltıdan sonra, mutfak masasında'}
-        value={entry.whenWhere}
-        onChange={(whenWhere) => change({ whenWhere })}
-      />
+    <section className="space-y-8">
+      <Field label="O günün tek adımı" value={entry.action} onChange={(action) => change({ action })} />
+      <Field label="Ne zaman ve nerede" value={entry.whenWhere} onChange={(whenWhere) => change({ whenWhere })} />
     </section>
   )
 }
@@ -36,8 +25,8 @@ const yesNo = [
 ]
 
 export function EveningFields({
-  entry, change, obstacle, plan, past,
-}: { entry: EntryFields; change: Change; obstacle: string; plan: IfThenPlan; past?: boolean }) {
+  entry, change, obstacle, plan,
+}: { entry: EntryFields; change: Change; obstacle: string; plan: IfThenPlan }) {
   return (
     <div className="space-y-12">
       <Choice
@@ -52,9 +41,8 @@ export function EveningFields({
       />
 
       <Field
-        label={past ? 'O gün bunu şöyle kanıtladım' : 'Bugün bunu şöyle kanıtladım'}
+        label="O gün bunu şöyle kanıtladım"
         hint={entry.did === 'no' ? 'Ekleyecek bir şey yoksa boş bırakabilirsin.' : undefined}
-        placeholder={past ? undefined : 'Dağınık da olsa bir paragraf yazdım'}
         value={entry.proof}
         onChange={(proof) => change({ proof })}
       />
@@ -81,7 +69,7 @@ export function EveningFields({
       <Choice
         label="Ruh halim"
         value={entry.mood}
-        options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n), name: `5 üzerinden ${n}` }))}
+        options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: <Face mood={n} />, name: `5 üzerinden ${n}` }))}
         onChange={(mood) => change({ mood })}
         footer={<p className="mt-2 flex justify-between text-soft"><span>Kötü</span><span>İyi</span></p>}
       />
@@ -100,14 +88,14 @@ export function SaveStatus({
   status, retry,
 }: Pick<ReturnType<typeof useEntry>, 'status' | 'retry'>) {
   return (
-    <div className="mt-10 min-h-12">
+    <div className="mt-6 min-h-12">
       {status === 'failed' ? (
         <div role="alert">
           <p className="text-alert">Son değişikliğin kaydedilmedi. Bu sayfayı açık tut.</p>
           <Button kind="quiet" onClick={retry}>Tekrar kaydet</Button>
         </div>
       ) : (
-        <p role="status" className="text-soft">
+        <p role="status" className="text-center text-soft">
           {status === 'saved' ? 'Kaydedildi' : status === 'saving' ? 'Kaydediliyor' : 'Yazdıkça kaydedilir'}
         </p>
       )}

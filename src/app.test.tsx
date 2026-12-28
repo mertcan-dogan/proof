@@ -26,28 +26,39 @@ afterEach(() => {
 })
 
 describe('setup', () => {
-  it('asks for missing answers, survives being closed, then saves', async () => {
+  it('asks one question at a time, survives being closed, then saves', async () => {
     const user = userEvent.setup()
+    const next = () => user.click(screen.getByRole('button', { name: 'Devam' }))
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: '28 günüme başla' }))
+    await user.click(await screen.findByRole('button', { name: 'Devam' }))
     expect(screen.getByText('Cümleyi tamamla, örneğin “yazan”.')).toBeTruthy()
 
     type('Ben her gün ___ biriyim.', 'Ben her gün yazan biriyim.')
-    await waitFor(async () => expect((await getSetupDraft())?.identity).toMatch('yazan'))
+    await next()
+    type('Dilek', goal.wish)
+    await waitFor(async () => expect((await getSetupDraft())?.wish).toBe(goal.wish))
     cleanup()
 
+    // Reopens at the first unanswered question, and earlier answers are still there.
     render(<App />)
-    expect(await screen.findByDisplayValue('Ben her gün yazan biriyim.')).toBeTruthy()
-    type('Dilek', goal.wish)
+    expect(await screen.findByLabelText('Sonuç')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Geri' }))
+    expect(screen.getByDisplayValue(goal.wish)).toBeTruthy()
+    await next()
     type('Sonuç', goal.outcome)
+    await next()
     type('Engel', goal.obstacle)
+    await next()
     type('Eğer', 'Eğer donup kalırsam,')
+    await next()
+    expect(screen.getByText('O anda yapacağın küçük şeyi yaz.')).toBeTruthy()
     type('O zaman', 'O zaman tek bir kötü cümle yazacağım.')
+    await next()
     type('Başlangıç tarihi', goal.startDate)
     expect(screen.getByText('Bitiş: 1 Şubat Pazartesi, 28 gün sonra.')).toBeTruthy()
+    expect(await getGoals()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: '28 günüme başla' }))
 
-    // The plan is only on Today; the identity sentence also matches the form's own box.
     expect(await screen.findByText('Eğer donup kalırsam, o zaman tek bir kötü cümle yazacağım.')).toBeTruthy()
     expect(screen.getByText('Ben her gün yazan biriyim.')).toBeTruthy()
     expect(screen.getByText('28 günün 2. günü')).toBeTruthy()
@@ -72,33 +83,69 @@ describe('today', () => {
     await createGoal(goal)
   })
 
-  it('autosaves morning and evening, and shows them after reopening', async () => {
+  it('autosaves morning and evening, presses a stamp, and shows the day after reopening', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.type(await screen.findByLabelText('Bugünkü tek adımım'), 'Write a line')
     await user.click(screen.getByRole('button', { name: 'Akşam' }))
     expect(screen.getByText('Write a line')).toBeTruthy()
-    expect(screen.queryByText('Planımı uyguladım mı?')).toBeNull()
-    await user.click(screen.getByRole('radio', { name: 'Kısmen' }))
+    await user.click(screen.getByRole('button', { name: /^Kısmen/ }))
     await user.type(screen.getByLabelText('Bugün bunu şöyle kanıtladım'), 'opening the file')
-    await user.click(screen.getAllByRole('radio', { name: 'Evet' })[1]!)
-    expect(screen.getByText('Planımı uyguladım mı?')).toBeTruthy()
-    await user.click(screen.getByRole('radio', { name: '5 üzerinden 4' }))
+    await user.click(screen.getByRole('button', { name: 'Devam' }))
+    expect(screen.queryByText('Planını uyguladın mı?')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Evet' }))
+    await user.click(screen.getByRole('button', { name: 'Uyguladım' }))
+    await user.click(screen.getByRole('button', { name: '5 üzerinden 4' }))
+    await user.click(screen.getByRole('button', { name: 'Mührümü bas' }))
+    expect(screen.getByRole('heading', { name: 'Bugün yazan biriydin.' })).toBeTruthy()
+    expect(screen.getByText(/^Bu 1\. mührün/)).toBeTruthy()
     await screen.findByText('Kaydedildi')
     cleanup()
 
     expect(await getEntry('2027-01-05')).toMatchObject({
-      action: 'Write a line', did: 'partly', proof: 'opening the file', obstacleShowed: true, mood: 4,
+      action: 'Write a line', did: 'partly', proof: 'opening the file', obstacleShowed: true, usedPlan: true, mood: 4,
     })
     setClock('2027-01-05T19:00:00Z')
     render(<App />)
-    expect(await screen.findByDisplayValue('opening the file')).toBeTruthy()
+    // Touching a line changes just that answer.
+    await user.click(await screen.findByRole('button', { name: /^Kanıtım/ }))
+    expect(screen.getByDisplayValue('opening the file')).toBeTruthy()
+    type('Bugün bunu şöyle kanıtladım', 'one line')
+    await user.click(screen.getByRole('button', { name: 'Tamam' }))
+    expect(screen.getByRole('button', { name: /^Kanıtım/ }).textContent).toContain('one line')
+    await waitFor(async () => expect((await getEntry('2027-01-05'))?.proof).toBe('one line'))
+  })
+
+  it('can be marked done in the daytime, reusing an earlier step', async () => {
+    const user = userEvent.setup()
+    const id = (await getActiveGoal())!.id
+    await saveEntry('2027-01-04', id, { action: 'Bir paragraf', did: 'yes' })
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Bir paragraf' }))
+    await user.click(screen.getByRole('button', { name: 'Adımım bu' }))
+    await user.click(screen.getByRole('button', { name: 'Yaptım!' }))
+    expect(screen.getByRole('heading', { name: 'Kanıtın ne?' })).toBeTruthy()
+    await waitFor(async () => expect(await getEntry('2027-01-05')).toMatchObject({ action: 'Bir paragraf', did: 'yes' }))
+  })
+
+  it('closes a day without a step kindly, and without a stamp', async () => {
+    const user = userEvent.setup()
+    setClock('2027-01-05T19:00:00Z')
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: /^Hayır/ }))
+    await user.click(screen.getByRole('button', { name: 'Devam' }))
+    await user.click(screen.getByRole('button', { name: 'Geç' }))
+    await user.click(screen.getByRole('button', { name: 'Günü kapat' }))
+    expect(screen.getByRole('heading', { name: 'Günü olduğu gibi yazdın.' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Mühür sayfan' })).toBeTruthy()
   })
 
   it('finishes the 60 seconds by the clock, even if the phone slept', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: '60 saniyeyi başlat' }))
+    await user.type(await screen.findByLabelText('Bugünkü tek adımım'), 'Yaz')
+    await user.click(screen.getByRole('button', { name: 'Adımım bu' }))
+    await user.click(screen.getByRole('button', { name: '60 saniyeyi başlat' }))
     setClock('2027-01-05T09:00:30Z')
     expect(await screen.findByText(/zor gelen kısım/)).toBeTruthy()
     expect(screen.getByRole('timer').textContent).toBe('30')
@@ -117,12 +164,13 @@ describe('today', () => {
     setClock('2027-01-06T00:30:00Z')
     render(<App />)
     expect(await screen.findByRole('heading', { name: '5 Ocak Salı' })).toBeTruthy()
-    expect(await screen.findByText('Yaptım mı?')).toBeTruthy()
+    expect(await screen.findByText('Bugün adımını attın mı?')).toBeTruthy()
   })
 
   it('stays on the open day past 3am, then moves on after a long break', async () => {
     setClock('2027-01-06T02:55:00Z')
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Evet/ }))
     fireEvent.input(await screen.findByLabelText('Bugün bunu şöyle kanıtladım'), { target: { value: 'x' } })
     setClock('2027-01-06T03:05:00Z')
     act(() => void document.dispatchEvent(new Event('visibilitychange')))
@@ -229,7 +277,7 @@ describe('weekly review', () => {
     expect((await getReview('2027-01-04'))?.moved).toBe('İki sayfa')
 
     await user.click(screen.getByRole('button', { name: 'Bugün' }))
-    await screen.findByText('Yaptım mı?')
+    await screen.findByText('Bugün adımını attın mı?')
     expect(screen.queryByText(sundayNote)).toBeNull()
   })
 
@@ -296,13 +344,19 @@ describe('progress', () => {
     expect((await getFinalReview(id))?.changed).toBe('Daha sakinim')
 
     await user.click(screen.getByRole('button', { name: 'Yeni hedef belirle' }))
-    const start = await screen.findByLabelText<HTMLInputElement>('Başlangıç tarihi')
-    expect(start.value).toBe('2027-02-01')
+    const next = async () => user.click(await screen.findByRole('button', { name: 'Devam' }))
+    await next()
     type('Dilek', 'Yeni dilek')
+    await next()
     type('Sonuç', 's')
+    await next()
     type('Engel', 'yeni engel')
+    await next()
     type('Eğer', 'e')
     type('O zaman', 'z')
+    await next()
+    const start = await screen.findByLabelText<HTMLInputElement>('Başlangıç tarihi')
+    expect(start.value).toBe('2027-02-01')
     type('Başlangıç tarihi', '2027-01-31')
     await user.click(screen.getByRole('button', { name: '28 günüme başla' }))
     expect(screen.getByText(/en erken 1 Şubat Pazartesi/)).toBeTruthy()
@@ -313,8 +367,9 @@ describe('progress', () => {
 
     // The rest of tonight still belongs to the goal that is ending.
     expect(await screen.findByText('28 günün 28. günü')).toBeTruthy()
-    expect(await screen.findByText('Mükemmeliyetçilik')).toBeTruthy()
-    await user.click(screen.getByRole('radio', { name: 'Kısmen' }))
+    await user.click(await screen.findByRole('button', { name: /^Kısmen/ }))
+    await user.click(screen.getByRole('button', { name: 'Devam' }))
+    expect(screen.getByText('Mükemmeliyetçilik')).toBeTruthy()
     await screen.findByText('Kaydedildi')
     expect((await getEntry('2027-01-31'))?.goalId).toBe(id)
     cleanup()

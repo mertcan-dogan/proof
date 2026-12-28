@@ -47,8 +47,8 @@ function Page({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => vo
 
   return (
     <div className="mt-10 space-y-12">
-      <ActionFields past entry={entry} change={change} />
-      <EveningFields past entry={entry} change={change} obstacle={goal.obstacle} plan={planOn(goal, day)} />
+      <ActionFields entry={entry} change={change} />
+      <EveningFields entry={entry} change={change} obstacle={goal.obstacle} plan={planOn(goal, day)} />
       <SaveStatus status={status} retry={retry} />
       {!isBlank(entry) && <Button kind="quiet" onClick={() => setAsking(true)}>Bu günü sil</Button>}
       {notDeleted && <p role="alert" className="text-alert">Silinemedi. Lütfen tekrar dene.</p>}
