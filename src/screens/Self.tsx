@@ -4,7 +4,7 @@ import { Card, More, Page, Picks, toggled } from '../components/Page'
 import { Button, Field } from '../components/ui'
 import { areas, values } from '../content/compass'
 import { questionFor } from '../content/questions'
-import { daysBetween, formatDay, formatFullDay } from '../lib/dates'
+import { addDays, daysBetween, formatDay, formatFullDay } from '../lib/dates'
 import type { Fields } from '../lib/records'
 import { useStore } from '../lib/store'
 import { useDraft } from '../lib/useDraft'
@@ -81,6 +81,14 @@ export function CompassPage() {
     const c: Fields<'compass'> = draft ?? { scores: {}, area: '', step: '', done: false }
     const change = (changes: Partial<Fields<'compass'> & { date: string }>) =>
       draft ? store.patch(draft, changes) : store.add('compass', { ...c, ...changes })
+    if (draft && draft.date < addDays(today, -7)) {
+      return (
+        <Page title="Yarım kalan pusulan" lead={`${formatFullDay(draft.date)} günü başlamıştın. O günden beri puanların değişmiş olabilir.`}>
+          <Button wide onClick={() => change({ scores: {}, area: '', step: '', date: today })}>Baştan başla</Button>
+          <p className="text-center"><Button kind="quiet" onClick={() => change({ date: today })}>Kaldığım yerden devam et</Button></p>
+        </Page>
+      )
+    }
     // Leaves out the last score given, so its question comes back.
     const undo = () => {
       const last = areas.findLast(([id]) => c.scores[id])
@@ -93,7 +101,7 @@ export function CompassPage() {
       return (
         <Page
           title={name}
-          lead="1 çok zor, 10 çok iyi. İlk aklına gelen sayı yeter."
+          lead="1 çok kötü, 10 çok iyi. İlk aklına gelen sayı yeter."
           action={at > 0 && (
             <Button kind="quiet" onClick={undo}>Öncekine dön</Button>
           )}

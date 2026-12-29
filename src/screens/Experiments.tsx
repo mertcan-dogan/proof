@@ -56,6 +56,8 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   const e: Fields<'experiment'> = saved ?? {
     belief: '', prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
   }
+  // A day that passed while this lay unfinished moves on.
+  const due = e.due < today ? addDays(today, 1) : e.due
   const lessonOf = (x: Fields<'experiment'>) => x.learned.trim() || x.result.trim()
   const lesson = lessonOf(e)
   const change = (changes: Partial<Fields<'experiment'> & { date: string }>) => {
@@ -83,7 +85,7 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
     return (
       <Steps
         name="Yeni deney" doneLabel="Deneyi başlat" foot={saved && <>{remove}{confirm}</>}
-        onDone={() => { change({ started: true }); back() }}
+        onDone={() => { change({ started: true, due }); back() }}
         steps={[
           {
             title: 'Neye inanıyorsun?', ready: !!e.belief.trim(), note: 'Seni geri tutan bir cümle.',
@@ -104,7 +106,7 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
               <>
                 <Field label="Yapacağım deney" lines={2} placeholder="Yarınki toplantıda hazırlanmadan bir soru soracağım" value={e.test} onChange={(test) => change({ test })} />
                 <div>
-                  <p className="font-medium">Sonuca ne zaman bakalım? <span className="font-normal text-soft">{formatDay(e.due)}</span></p>
+                  <p className="font-medium">Sonuca ne zaman bakalım? <span className="font-normal text-soft">{formatDay(due)}</span></p>
                   <Chips label="Ne zaman" options={when.map(([l]) => l)} onPick={(l) => change({ due: addDays(today, when.find((w) => w[0] === l)![1]) })} />
                 </div>
               </>
@@ -139,8 +141,8 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
             title: 'Tahminine göre nasıldı?', ready: e.verdict !== null,
             body: (
               <Choice
-                label="Sonuç" value={e.verdict} onChange={(verdict) => change({ verdict })}
-                options={(['better', 'same', 'worse'] as const).map((value) => ({ value, label: <span className="px-1 py-2 leading-tight">{verdicts[value]}</span> }))}
+                stacked label="Sonuç" value={e.verdict} onChange={(verdict) => change({ verdict })}
+                options={(['better', 'same', 'worse'] as const).map((value) => ({ value, label: verdicts[value] }))}
               />
             ),
           },

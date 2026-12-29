@@ -164,6 +164,7 @@ function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
   const test = () => open('experiment', store.add('experiment', {
     belief: r.thought.trim(), prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
   }).id)
+  const tested = store.of('experiment').find((e) => e.belief === r.thought.trim())
   const eased = (r.before ?? 0) - (r.after ?? 0)
   return (
     <Page title="Tartılmış düşünce" lead={formatDay(r.date)} action={<Button kind="quiet" onClick={onEdit}>Düzenle</Button>}>
@@ -176,7 +177,7 @@ function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
           <Bar value={r.after ?? 0} max={100} />
         </div>
         <p className="mt-4 text-soft">
-          {eased >= 10 ? 'İlk düşüncenin ağırlığı azaldı.' : 'Ağırlığı pek değişmedi. Olur, bazen kanıt toplamak için küçük bir deney gerekir.'}
+          {eased >= 10 ? 'İlk düşüncenin ağırlığı azaldı.' : 'Ağırlığı pek değişmedi, bu da olur. Bazen kanıt toplamak için küçük bir deney gerekir.'}
         </p>
       </Card>
       <Card>
@@ -189,7 +190,9 @@ function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
           ))}
         </dl>
       </Card>
-      {!store.of('experiment').some((e) => e.belief === r.thought.trim()) && <Button wide={eased < 10} kind={eased < 10 ? 'main' : 'quiet'} onClick={test}>Bunu bir deneyle sına</Button>}
+      <Button wide={eased < 10} kind={eased < 10 ? 'main' : 'quiet'} onClick={tested ? () => open('experiment', tested.id) : test}>
+        {!tested ? 'Bunu bir deneyle sına' : tested.done ? 'Deneyinin sonucuna bak' : tested.started ? 'Deneyine bak' : 'Yarım kalan deneye devam et'}
+      </Button>
       <div><Button kind="quiet" onClick={onDelete}>Bu kaydı sil</Button></div>
       {asking && <Confirm title="Bu kayıt silinsin mi?" confirmLabel="Kaydı sil" cancelLabel="Vazgeç" onConfirm={onConfirm} onCancel={onCancel}>Bu düşünce kaydı silinir. Bu geri alınamaz.</Confirm>}
     </Page>

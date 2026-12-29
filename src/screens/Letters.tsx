@@ -105,6 +105,7 @@ export function LetterPage({ id: opened }: { id?: string }) {
             className="mt-2 block min-h-12 w-full appearance-none rounded-xl border border-edge bg-paper px-4 text-lg font-normal"
           />
         </label>
+        {letter.openOn <= today && <p role="status" className="mt-2 text-alert">Bu tarih geçti. Yeni bir gün seç.</p>}
         <Chips label="Süreler" options={times.map(([l]) => l)} onPick={(l) => change({ openOn: times.find((t) => t[0] === l)![1] })} />
       </div>
       <Button wide disabled={!letter.text.trim() || letter.openOn <= today} onClick={() => setAsking('seal')}>Mühürle</Button>

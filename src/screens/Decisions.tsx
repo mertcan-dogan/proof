@@ -131,8 +131,8 @@ export function DecisionPage({ id: opened }: { id?: string }) {
                 <Card tone="wash"><p className="text-soft">Beklediğin, %{d.sure} emindin</p><p className="font-serif text-xl break-words">{d.expect}</p></Card>
                 <Field label="Olan" lines={2} value={d.result} onChange={(result) => change({ result })} />
                 <Choice
-                  label="Sonuç" value={d.outcome} onChange={(outcome) => change({ outcome })}
-                  options={(['better', 'same', 'worse'] as const).map((value) => ({ value, label: <span className="px-1 py-2 leading-tight">{outcomes[value]}</span> }))}
+                  stacked label="Sonuç" value={d.outcome} onChange={(outcome) => change({ outcome })}
+                  options={(['better', 'same', 'worse'] as const).map((value) => ({ value, label: outcomes[value] }))}
                 />
               </>
             ),

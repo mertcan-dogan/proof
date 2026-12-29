@@ -5,7 +5,7 @@ import { useCelebrate } from '../components/Celebrate'
 import { Card, More, Page, Row, Slider } from '../components/Page'
 import { Stamp } from '../components/Stamp'
 import { TraitIcon } from '../components/TraitIcon'
-import { Button, Chips, Field } from '../components/ui'
+import { Button, Chips, Confirm, Field } from '../components/ui'
 import { CHAPTER, levels, traitOf, traits } from '../content/traits'
 import { addDays, formatDay } from '../lib/dates'
 import { chapterFull, currentFocus, dealMissions, doneMissions, openMission, type Focus } from '../lib/growth'
@@ -64,7 +64,7 @@ export function TraitPage({ id }: { id?: string }) {
   const store = useStore()
   const { open } = useNav()
   const [why, setWhy] = useDraft(`why:${id}`, '')
-  const [before, setBefore] = useState<number | null>(null)
+  const [before, setBefore] = useDraft<number | null>(`before:${id}`, null)
   const [again, setAgain] = useState(false)
   const trait = traitOf(id ?? '')
   if (!trait) return <Page title="Bu özellik bulunamadı" />
@@ -106,6 +106,7 @@ export function TraitPage({ id }: { id?: string }) {
               onClick={() => {
                 const f = store.add('focus', { trait: trait.id, why: why.trim(), before: before!, after: null, learned: '', endedAt: null })
                 setWhy('')
+                setBefore(null)
                 open('mission', f.id)
               }}
             >
@@ -161,7 +162,8 @@ export function MissionPage({ id, goal }: { id?: string; goal: Goal }) {
   const today = useToday()
   const celebrate = useCelebrate()
   const [turn, setTurn] = useState(0)
-  const [own, setOwn] = useDraft<string | null>('mission', null)
+  const [own, setOwn] = useDraft<string | null>(`mission:${id}`, null)
+  const [dropping, setDropping] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const focus = store.of('focus').find((f) => f.id === id)
   const trait = traitOf(focus?.trait ?? '')
@@ -174,6 +176,12 @@ export function MissionPage({ id, goal }: { id?: string; goal: Goal }) {
   if (!mission && chapterFull(missions, focus.id) && !focus.endedAt) return <Finish focus={focus} />
 
   if (mission) {
+    // One written by hand goes back to where it was written.
+    const drop = () => {
+      if (!trait.missions.flat().includes(mission.text)) setOwn(mission.text)
+      setDropping(false)
+      store.remove(mission.id)
+    }
     return (
       <Page title={finishing ? 'Nasıl geçti?' : 'Görevin'}>
         <Card>
@@ -208,8 +216,13 @@ export function MissionPage({ id, goal }: { id?: string; goal: Goal }) {
             <Button wide onClick={() => setFinishing(true)}>Yaptım!</Button>
             {mission.date <= addDays(today, -3) && <p className="text-center text-soft">Bu görev birkaç gündür burada. Sana uymuyorsa daha kolayını seçebilirsin.</p>}
             <p className="text-center">
-              <Button kind="quiet" onClick={() => store.remove(mission.id)}>Başka bir görev seç</Button>
+              <Button kind="quiet" onClick={() => (mission.note.trim() || mission.when?.trim() ? setDropping(true) : drop())}>Başka bir görev seç</Button>
             </p>
+            {dropping && (
+              <Confirm title="Bu görev bırakılsın mı?" confirmLabel="Başka görev seç" cancelLabel="Vazgeç" onCancel={() => setDropping(false)} onConfirm={drop}>
+                Göreve yazdığın zaman, yer ve notlar silinir.
+              </Confirm>
+            )}
           </>
         )}
       </Page>
@@ -252,7 +265,7 @@ function Finish({ focus }: { focus: Focus }) {
   const store = useStore()
   const { swap } = useNav()
   const trait = traitOf(focus.trait)!
-  const [after, setAfter] = useState<number | null>(null)
+  const [after, setAfter] = useDraft<number | null>(`after:${focus.id}`, null)
   const missions = doneMissions(store.of('mission'), focus.id).sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt.localeCompare(b.updatedAt))
   return (
     <Page title="Bölümü tamamladın" lead={`${CHAPTER} kez ${trait.identity} biri gibi davrandın. Bu artık bir dilek değil, bir kayıt.`}>
@@ -271,6 +284,7 @@ function Finish({ focus }: { focus: Focus }) {
         wide disabled={after === null}
         onClick={() => {
           store.patch(focus, { after, endedAt: new Date().toISOString() })
+          setAfter(null)
           swap('trait', focus.trait)
         }}
       >

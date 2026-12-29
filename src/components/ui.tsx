@@ -1,3 +1,4 @@
+import { useBackStep } from '../lib/nav'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 export function Button({
@@ -94,8 +95,10 @@ export function Field({
 
 /** A row of large buttons where one can be chosen. */
 export function Choice<T extends string | number | boolean>({
-  label, options, value, onChange, footer,
+  label, options, value, onChange, footer, stacked,
 }: {
+  /** One under the other, for longer answers. */
+  stacked?: boolean
   label: string
   options: { value: T; label: ReactNode; name?: string }[]
   value: T | null
@@ -106,11 +109,11 @@ export function Choice<T extends string | number | boolean>({
   return (
     <fieldset>
       <legend className="mb-3 font-medium">{label}</legend>
-      <div className="flex gap-2">
+      <div className={`flex gap-2 ${stacked ? 'flex-col' : ''}`}>
         {options.map((o) => (
           <label
             key={String(o.value)}
-            className="relative flex min-h-13 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper text-center max-[359px]:text-[0.9375rem] has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
+            className="relative flex min-h-13 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper text-center max-[359px]:text-[0.9375rem] has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
           >
             <input
               type="radio"
@@ -141,6 +144,7 @@ export function Confirm({
 }) {
   const id = useId()
   const box = useRef<HTMLDialogElement>(null)
+  useBackStep(true, onCancel)
   useEffect(() => {
     const el = box.current
     if (el && !el.open) el.showModal()

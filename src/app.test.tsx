@@ -15,6 +15,7 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
 beforeEach(() => {
+  localStorage.clear()
   // Only the clock is faked; the database still needs real timers.
   vi.useFakeTimers({ toFake: ['Date'] })
   setClock('2027-01-05T09:00:00Z')
@@ -39,11 +40,9 @@ describe('setup', () => {
     await waitFor(async () => expect((await getSetupDraft())?.wish).toBe(goal.wish))
     cleanup()
 
-    // Reopens at the first unanswered question, and earlier answers are still there.
+    // Reopens on the page that was left, with what was written there.
     render(<App />)
-    expect(await screen.findByLabelText('Sonuç')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Geri' }))
-    expect(screen.getByDisplayValue(goal.wish)).toBeTruthy()
+    expect(await screen.findByDisplayValue(goal.wish)).toBeTruthy()
     await next()
     type('Sonuç', goal.outcome)
     await next()

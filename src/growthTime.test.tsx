@@ -146,6 +146,21 @@ describe('swiping back from a form', () => {
   }, 10_000)
 })
 
+describe('swiping back from what lies on top', () => {
+  it('closes a question or a form first, and the page after that', async () => {
+    render(<App />)
+    await tab('Gelişim')
+    await press(/^Eğer, o zaman/)
+    await press('Yeni plan')
+    type('Eğer', 'yorulursam')
+    history.back()
+    expect(await screen.findByRole('button', { name: 'Yarım kalan plana devam et' })).toBeTruthy()
+    history.back()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Yarım kalan plana devam et' })).toBeNull())
+    expect(screen.getByRole('heading', { name: 'Gelişim' })).toBeTruthy()
+  }, 10_000)
+})
+
 describe('a hard day', () => {
   it('makes the step smaller for one day only', async () => {
     const { id } = (await getAllData()).goals[0]!

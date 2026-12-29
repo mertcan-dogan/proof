@@ -42,6 +42,7 @@ export function CoursePage({ id }: { id?: string }) {
   const store = useStore()
   const today = useToday()
   const celebrate = useCelebrate()
+  const { open } = useNav()
   const [note, setNote] = useDraft(`course:${id}`, '')
   const [ahead, setAhead] = useState(false)
   const course = courseOf(id ?? '')
@@ -97,6 +98,7 @@ export function CoursePage({ id }: { id?: string }) {
         <Card tone="wash">
           <h2 className="font-serif text-2xl">Yolun sonu, alışkanlığın başı</h2>
           <p className="mt-1">Yazdıkların aşağıda. Sana en çok iyi gelen durağı bir alışkanlığa çevirebilirsin.</p>
+          <Button kind="quiet" onClick={() => open('habitForm')}>Bir alışkanlık ek</Button>
         </Card>
       )}
       {done.length > 0 && (

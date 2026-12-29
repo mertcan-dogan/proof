@@ -115,7 +115,7 @@ export const courses: Course[] = [
       { title: 'Günün enerjisi', idea: 'Enerji gün boyunca aynı kalmaz. Zor işi enerjinin yüksek olduğu saate koymak onu kolaylaştırabilir.', act: 'Bugün üç kez enerjine 1 ile 10 arasında puan ver.', ask: 'En iyi saatin hangisiydi?' },
       { title: 'Gerçek bir mola', idea: 'Ekrandan ekrana geçmek zihne pek ara vermez. Kısa bir yürüyüş ya da pencereden dışarı bakmak daha iyi gelebilir.', act: 'Bugün on dakikalık bir molayı ekransız geçir.', ask: 'Dönünce ne fark ettin?' },
       { title: 'Günün kapanışı', idea: 'Açık kalan işler akşam da zihinde çalışır. Yazıp yarına bir yer vermek onları susturmaya yardım eder.', act: 'İşin bitince yarının ilk adımını yaz ve “bugünlük bu kadar” de.', ask: 'Aklında ne kaldı, ne gitti?' },
-      { title: 'Uykuya hazırlık', idea: 'Uyku zorlanmaz, ona ortam hazırlanır. Loş ışık, serin oda ve benzer saatler yardımcı olabilir.', act: 'Bu gece yatmadan önceki yarım saati ekransız ve sakin geçir.', ask: 'Gecen nasıldı?' },
+      { title: 'Uykuya hazırlık', idea: 'Uyku zorlanmaz, ona ortam hazırlanır. Loş ışık, serin oda ve benzer saatler yardımcı olabilir.', act: 'Bu gece yatmadan önceki yarım saati ekransız ve sakin geçir.', ask: 'Saat kaçta, ne yaparak geçireceksin?' },
       { title: 'Suçluluk duymadan', idea: 'Dinlenirken kendini suçlamak, dinlenmeyi zorlaştırır.', act: 'Yarım saat, hiçbir işe yaraması gerekmeyen bir şey yap.', ask: 'Suçluluk geldi mi? Ona ne dedin?' },
       { title: 'Haftanın durağı', idea: 'Önceden ayrılmayan dinlenme zamanı çoğu zaman başka işlerle dolar.', act: 'Bu hafta için, yarım saat bile olsa, bir dinlenme zamanı seç ve takvime yaz.', ask: 'Ne zaman, nasıl dinleneceksin?' },
     ],

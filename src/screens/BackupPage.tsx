@@ -13,7 +13,7 @@ import { isBlank, isBlankReview } from '../lib/types'
 const problems = {
   'not-proof': 'Bu bir Proof yedeği değil. “proof-yedek” ile başlayan dosyayı seç.',
   newer: 'Bu yedek uygulamanın daha yeni bir sürümünden. Önce uygulamayı güncelle, sonra tekrar dene.',
-  damaged: 'Bu yedek dosyası bozuk görünüyor. Hiçbir şey değiştirilmedi. Başka bir yedek dene.',
+  damaged: 'Bu yedek dosyası eksik ya da bozuk görünüyor. Hiçbir şey değiştirilmedi. Başka bir yedek dene.',
 }
 
 const dateOf = (iso: string) => formatFullDay(journalDay(new Date(iso)))
@@ -30,7 +30,7 @@ const holdsAnything = (d: JournalData) => d.goals.length + d.entries.length + d.
 
 type Page = { data: JournalData; last: string | null; undo: JournalData | null; safe: boolean }
 
-export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onReplaced: () => void }) {
+export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onReplaced: (what: string) => void }) {
   const [page, setPage] = useState<Page | null>(null)
   const [failed, setFailed] = useState(false)
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null)
@@ -84,10 +84,11 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
     }
   }
 
-  const replace = (work: Promise<void>) => {
+  const replace = (work: Promise<void>, data: JournalData) => {
+    setNote({ text: 'Yükleniyor…' })
     setIncoming(null)
     setUndoing(false)
-    work.then(onReplaced, () =>
+    work.then(() => onReplaced(contents(data)), () =>
       setNote({ text: 'Geri yüklenemedi. Günlüğün olduğu gibi duruyor.', bad: true }),
     )
   }
@@ -113,8 +114,8 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
             {page.last ? `Son yedek: ${dateOf(page.last)}.` : 'Henüz yedek almadın.'} Şu an {contents(page.data)} var.
           </p>
           <p className="mt-2 mb-5 text-soft">
-            iPhone’da açılan menüden “Dosyalar’a Kaydet”i seç. iCloud Drive’a kaydedersen telefonun
-            kaybolsa da yedeğin kalır. Dosyayı açan herkes yazdıklarını okuyabilir.
+            iPhone’da açılan menüden “Save to Files” (Dosyalar’a Kaydet) satırına dokun. iCloud Drive’a kaydedersen telefonun
+            kaybolsa da yedeğin kalır. Dosyayı açan herkes yazdıklarını okuyabilir. Henüz kaydetmediğin yarım yazılar yedeğe girmez.
           </p>
           <Button onClick={() => void exportNow()}>Yedek dosyası oluştur</Button>
           <p className="mt-6 text-soft">Okumak ya da yazdırmak için düz metin hâlini de alabilirsin. Bu dosya yedeğin yerini tutmaz, geri yüklenemez.</p>
@@ -145,7 +146,7 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
       <p className="mt-12 text-soft">
         {page.safe
           ? 'Tarayıcı bu günlüğü kalıcı olarak saklıyor.'
-          : 'Tarayıcı kalıcı saklama sözü vermedi. Düzenli yedek almak bu yüzden önemli.'}
+          : 'Tarayıcı günlüğünü kalıcı olarak saklayacağını garanti etmiyor. Düzenli yedek almak bu yüzden önemli.'}
       </p>
 
       {incoming && (
@@ -153,7 +154,7 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
           title="Bu yedek yüklensin mi?"
           confirmLabel="Yedeği yükle"
           cancelLabel="Vazgeç"
-          onConfirm={() => replace(replaceAllData(incoming, incoming.exportedAt))}
+          onConfirm={() => replace(replaceAllData(incoming, incoming.exportedAt), incoming)}
           onCancel={() => setIncoming(null)}
         >
           <p>Dosyada {contents(incoming)} var. Tarihi: {dateOf(incoming.exportedAt)}.</p>
@@ -167,7 +168,7 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
           title="Geri yükleme geri alınsın mı?"
           confirmLabel="Önceki günlüğe dön"
           cancelLabel="Vazgeç"
-          onConfirm={() => replace(undoImport())}
+          onConfirm={() => replace(undoImport(), page.undo!)}
           onCancel={() => setUndoing(false)}
         >
           Geri yüklemeden sonra yazdıkların silinir ve önceki günlüğün geri gelir.

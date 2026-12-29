@@ -8,7 +8,7 @@ import type { PageName } from './nav'
 import { ofKind, type AnyRecord } from './records'
 import { planTried, type Entry, type Goal } from './types'
 
-export interface Nudge { id: string; title: string; text: string; button: string; page: PageName; target?: string }
+export interface Nudge { id: string; title: string; text: string; button: string; page: PageName; target?: string; due?: DayKey }
 
 /**
  * At most one suggestion for the day, the most useful first. Anything put away
@@ -29,13 +29,13 @@ export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, 
 
 function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goal?: Goal): Generator<Nudge> {
   const letter = ofKind(records, 'letter').find((l) => l.sealed && !l.opened && l.openOn <= today)
-  if (letter) yield { id: `letter-${letter.id}`, title: 'Geçmişten bir mektubun var', text: 'Kendine yazdığın mektubun günü geldi.', button: 'Mektubu gör', page: 'letter', target: letter.id }
+  if (letter) yield { id: `letter-${letter.id}`, title: 'Geçmişten bir mektubun var', text: 'Kendine yazdığın mektubun günü geldi.', button: 'Mektubu gör', page: 'letter', target: letter.id, due: letter.openOn }
 
   const decision = ofKind(records, 'decision').find((d) => d.made && !d.done && d.due <= today)
-  if (decision) yield { id: `decision-${decision.id}`, title: 'Bir kararına dönüp bakma zamanı', text: decision.question, button: 'Karara bak', page: 'decision', target: decision.id }
+  if (decision) yield { id: `decision-${decision.id}`, title: 'Bir kararına dönüp bakma zamanı', text: decision.question, button: 'Karara bak', page: 'decision', target: decision.id, due: decision.due }
 
   const test = ofKind(records, 'experiment').find((e) => e.started && !e.done && e.due <= today)
-  if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id }
+  if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id, due: test.due }
 
   const recent = entries.filter((e) => e.date < today && e.date >= addDays(today, -7))
   // The plan belongs to this goal, and only the days since it was last changed can judge it.

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CelebrateProvider } from './components/Celebrate'
+import { CelebrateProvider, useCelebrate } from './components/Celebrate'
 import { Calendar, Pencil, Rise, Seal, Sprout } from './components/icons'
 import { Button } from './components/ui'
 import { getGoals, requestPersistentStorage } from './lib/db'
 import { activeGoal, earliestStart, pastGoals } from './lib/goals'
-import { NavContext, type Nav, type Page } from './lib/nav'
+import { layers, NavContext, type Nav, type Page } from './lib/nav'
 import { StoreProvider } from './lib/store'
 import type { Goal } from './lib/types'
 import { BackupPage } from './screens/BackupPage'
@@ -74,10 +74,14 @@ const Shell = ({ children }: { children: ReactNode }) => (
 export function App() {
   // Changes when a backup replaces everything, so all of it is read again.
   const [journal, setJournal] = useState(0)
-  const reopen = () => setJournal((n) => n + 1)
+  const [news, setNews] = useState('')
+  const reopen = (what = '') => {
+    setNews(what)
+    setJournal((n) => n + 1)
+  }
   return (
-    <StoreProvider key={journal} onUnreadable={<Shell><CantOpen retry={reopen} /></Shell>}>
-      <Journal onReplaced={reopen} />
+    <StoreProvider key={journal} onUnreadable={<Shell><CantOpen retry={() => reopen()} /></Shell>}>
+      <Journal news={news} onReplaced={reopen} />
     </StoreProvider>
   )
 }
@@ -86,7 +90,14 @@ type Form = 'edit' | 'new' | 'backup' | null
 /** What is kept in the phone's own history. */
 type Step = { pages?: number; at?: number }
 
-function Journal({ onReplaced }: { onReplaced: () => void }) {
+/** Says once that a backup has been put in place. */
+function News({ text }: { text: string }) {
+  const celebrate = useCelebrate()
+  useEffect(() => { if (text) celebrate({ art: <span className="scale-150 text-leaf"><Seal /></span>, title: 'Günlüğün yüklendi', text }) }, [text, celebrate])
+  return null
+}
+
+function Journal({ news, onReplaced }: { news: string; onReplaced: (what: string) => void }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [form, setForm] = useState<Form>(null)
   // "visit" changes on every tap, so tapping the open tab returns to its start.
@@ -132,10 +143,11 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
       const backwards = at < place.current
       place.current = at
       if (backwards && depth.current) {
-        if (opened.current === 'edit' && !closing.current) {
+        const layer = layers.at(-1) ?? (opened.current === 'edit' ? () => setLeaving((n) => n + 1) : null)
+        if (layer && !closing.current) {
           place.current = at + 1
           window.history.pushState({ pages: depth.current, at: place.current }, '')
-          return setLeaving((n) => n + 1)
+          return layer()
         }
         drop(Math.min(to, depth.current - 1))
       }
@@ -168,13 +180,20 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
     setAt((a) => ({ tab, visit: a.visit + 1, week }))
   }, [])
 
+  const showing = useRef(pages)
+  showing.current = pages
   const nav = useMemo<Nav>(() => ({
     open: (name, id) => {
       if (name === 'week') return go('history', true)
       push()
       setPages((p) => [...p, { name, id }])
     },
-    swap: (name, id) => setPages((p) => [...p.slice(0, -1), { name, id }]),
+    swap: (name, id) => {
+      // The page just underneath is gone back to rather than laid on top of itself.
+      const under = showing.current.at(-2)
+      if (under && under.name === name && under.id === id) return back()
+      setPages((p) => [...p.slice(0, -1), { name, id }])
+    },
     back,
     today: () => go('today'),
   }), [go, push, back])
@@ -264,6 +283,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
               {page && <div className="animate-page" key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} onNewGoal={() => openForm('new')} onGoalChange={refresh} /></div>}
             </>,
           )}
+          <News text={news} />
           <Watcher goals={goals} />
         </NavContext>
       </CelebrateProvider>

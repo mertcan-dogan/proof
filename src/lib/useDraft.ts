@@ -10,6 +10,10 @@ export function readDraft<T>(name: string | null, start: T): T {
   } catch { return start }
 }
 
+export function clearDraft(name: string) {
+  try { localStorage.removeItem(keyFor(name)) } catch { /* Nothing was kept. */ }
+}
+
 /**
  * State for something half-written, kept on the phone so that going back or
  * closing the app does not lose it. Setting it back to its start clears it.

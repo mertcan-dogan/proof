@@ -1,4 +1,4 @@
-import { addDays, goalEnd, journalDay, weekOf, type DayKey } from '../lib/dates'
+import { addDays, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
 import { tally } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
@@ -26,7 +26,10 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
   const thisWeek = weekOf(journalDay())
   const now = targetFor(store.of('target'), goal.id, thisWeek)
   const past = week < thisWeek
-  const movable = addDays(week, 7) === thisWeek && !now && thisWeek < goalEnd(goal.startDate)
+  // On Sunday it can already move to the week that begins tomorrow.
+  const to = addDays(week, 7)
+  const aimed = targetFor(store.of('target'), goal.id, to)
+  const movable = (to === thisWeek || (week === thisWeek && isSunday(journalDay()))) && !aimed && to < goalEnd(goal.startDate)
   const others = counts.filter(([, n]) => n > 0)
   if (!habits.length && !missions.length && !others.length && !target) return null
   return (
@@ -35,11 +38,11 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
         <div className="mb-5">
           <h3 className="text-soft">Haftanın hedefi</h3>
           <p className="font-serif text-xl break-words">{target.text}</p>
-          <p className={target.done ? 'text-leaf-ink' : 'text-soft'}>{target.done ? 'Tamam' : !past ? 'Hâlâ açık' : now?.text === target.text ? 'Bu hafta sürüyor' : 'Açık kaldı, sorun değil.'}</p>
+          <p className={target.done ? 'text-leaf-ink' : 'text-soft'}>{target.done ? 'Tamam' : !past ? (aimed?.text === target.text ? 'Gelecek hafta sürecek' : 'Hâlâ açık') : now?.text === target.text ? 'Bu hafta sürüyor' : 'Açık kaldı, sorun değil.'}</p>
           {!target.done && (
             <div className="flex flex-wrap gap-x-6">
               <Button kind="quiet" onClick={() => store.patch(target, { done: true })}>{past ? 'Aslında oldu' : 'Oldu'}</Button>
-              {movable && <Button kind="quiet" onClick={() => store.add('target', { goalId: goal.id, text: target.text, done: false }, { id: targetId(goal.id, thisWeek), date: thisWeek })}>Bu haftaya taşı</Button>}
+              {movable && <Button kind="quiet" onClick={() => store.add('target', { goalId: goal.id, text: target.text, done: false }, { id: targetId(goal.id, to), date: to })}>{past ? 'Bu haftaya taşı' : 'Gelecek haftaya taşı'}</Button>}
             </div>
           )}
         </div>

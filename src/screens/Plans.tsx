@@ -22,6 +22,14 @@ const ideas: Record<string, string[]> = {
   'geceleri aklım susmazsa': ['aklımdakileri kâğıda yazıp ışığı kapatacağım'],
 }
 
+/** The most used first. Marking one doesn't move it while the page is open, so the next tap finds what was seen. */
+export function usePlans(): Plan[] {
+  const all = useStore().of('plan').sort((a, b) => b.used.length - a.used.length || a.createdAt.localeCompare(b.createdAt))
+  const [order] = useState(() => all.map((p) => p.id))
+  const place = (p: Plan) => (order.includes(p.id) ? order.indexOf(p.id) : order.length)
+  return all.sort((a, b) => place(a) - place(b))
+}
+
 /** The plans to lean on in the moment, each marked with one tap when used. */
 export function PlanList({ plans, onChange }: { plans: Plan[]; onChange?: (p: Plan) => void }) {
   const store = useStore()
@@ -101,8 +109,7 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
 }
 
 export function Plans({ goal, id }: { goal: Goal; id?: string }) {
-  const store = useStore()
-  const all = store.of('plan').sort((a, b) => b.used.length - a.used.length || a.createdAt.localeCompare(b.createdAt))
+  const all = usePlans()
   const [form, setForm] = useState<Plan | 'new' | null>(id === 'new' ? 'new' : null)
   const half = form === null && !!readDraft('plan', blank).ifText.trim()
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNav } from '../lib/nav'
+import { useBackStep, useNav } from '../lib/nav'
 import { Button } from './ui'
 
 export function Page({ title, lead, children, action, onBack }: {
@@ -8,6 +8,7 @@ export function Page({ title, lead, children, action, onBack }: {
   onBack?: () => void
 }) {
   const { back } = useNav()
+  useBackStep(!!onBack, () => onBack?.())
   const heading = useRef<HTMLHeadingElement>(null)
   // So a screen reader starts at the new page's name.
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
@@ -82,6 +83,8 @@ export function Steps({
     moved.current = true
     setAt(to)
   }
+
+  useBackStep(at > 0 || !!onBack, () => (at ? go(at - 1) : onBack?.()))
 
   return (
     <div>

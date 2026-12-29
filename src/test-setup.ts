@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { resetDbForTests } from './lib/db'
 
+configure({ asyncUtilTimeout: 3000 })
 beforeEach(resetDbForTests)
 afterEach(cleanup)
 

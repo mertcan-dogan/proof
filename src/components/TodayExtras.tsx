@@ -136,9 +136,10 @@ function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: G
   )
   // A reminder is offered once and an insight shown once, whichever way it is answered.
   const offer = nudge && ask(nudge.id, nudge.title, nudge.text, nudge.button, () => { if (nudge.id === 'new-reminder' || nudge.id.startsWith('insight-')) hide(nudge.id, day); open(nudge.page, nudge.target) })
-  // What was promised for today comes before what can wait.
-  if (nudge && /^(letter|test|decision)-/.test(nudge.id)) return offer
-  if (r.sunday && !away('sunday', 1)) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
+  // What was promised for today comes before what can wait. An older promise lets Sunday go first.
+  const looksBack = r.sunday && !away('sunday', 1)
+  if (nudge?.due && (nudge.due === day || !looksBack)) return offer
+  if (looksBack) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
   if (lastNews() !== null && !hasNewestCode() && !away('widget-code', 365)) return ask('widget-code', 'Widget’ın artık hatırlatabiliyor', 'Yeni kodu bir kez yapıştır, sabah ve akşam sana kendi adımını hatırlatsın.', 'Nasıl yapılır', () => open('widget'))
   if (r.backup && !away('backup', 7)) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
   return offer

@@ -88,7 +88,8 @@ export function readBackup(contents: string): Backup {
   try {
     raw = JSON.parse(contents.replace(/^\uFEFF/, ''))
   } catch {
-    throw new BackupError('not-proof')
+    // A Proof backup that broke off half way, or an empty file.
+    throw new BackupError(!contents.trim() || /"app":\s*"proof"/.test(contents.slice(0, 200)) ? 'damaged' : 'not-proof')
   }
   if (typeof raw !== 'object' || raw === null || (raw as Loose).app !== 'proof') {
     throw new BackupError('not-proof')

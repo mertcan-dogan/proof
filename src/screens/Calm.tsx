@@ -12,7 +12,7 @@ import { allProofs, somePastProofs, type Proof } from '../lib/proofs'
 import { whole } from '../lib/small'
 import { useStore } from '../lib/store'
 import type { Entry, Goal } from '../lib/types'
-import { PlanList } from './Plans'
+import { PlanList, usePlans } from './Plans'
 import { clock, useCountdown } from '../lib/useCountdown'
 import { useToday } from '../lib/useToday'
 
@@ -164,12 +164,12 @@ export function FocusPage({ id: start }: { id?: string }) {
 }
 
 const hards = [
-  { id: 'baslayamamak', title: 'Başlayamıyorum', note: 'İki dakikalık bir kapı aç' },
+  { id: 'baslayamamak', title: 'Başlayamıyorum', note: 'İki dakikayla başla' },
   { id: 'birakmak', title: 'Vazgeçesim var', note: 'Karar vermeden önce şunlara bak' },
   { id: 'istek', title: 'Güçlü bir istek geldi', note: 'Dalga gibi yükselir ve iner' },
   { id: 'kaygi', title: 'Kaygılıyım ya da gerginim', note: 'Önce bedeni, sonra düşünceyi yavaşlat' },
   { id: 'suphe', title: 'Kendime inanmıyorum', note: 'Kanıtlarına bak' },
-  { id: 'kizgin', title: 'Kendime kızgınım', note: 'Üç cümleyle yumuşa' },
+  { id: 'kizgin', title: 'Kendime kızgınım', note: 'Kendine üç yumuşak cümle' },
   { id: 'aksadi', title: 'Ara verdim, dönmek zor', note: 'En kısa dönüş yolu' },
 ] as const
 
@@ -211,7 +211,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
   const helpful = (tool: string) => moments.filter((m) => m.tool === tool && m.helped).length
   const proofs = allProofs(entries, store.all)
   const note = store.of('profile')[0]?.note.trim()
-  const plans = store.of('plan').sort((a, b) => b.used.length - a.used.length).slice(0, 4)
+  const plans = usePlans().slice(0, 4)
   const hard = hards.find((h) => h.id === id)
   /** Starts at once: at a hard moment a form to fill in is one thing too many. */
   const begin = (minutes: number) => {
@@ -248,7 +248,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
             Proof bir terapi değildir. Kendine zarar verme düşüncen varsa bunu tek başına taşıma. Hayatın tehlikedeyse ya da kendini güvende tutamıyorsan hemen 999’u, Türkiye’deysen 112’yi ara.
           </p>
           <ul className="mt-3 space-y-2">
-            {([['999', 'Birleşik Krallık acil'], ['111', 'NHS, ruh sağlığı desteği. Acil ama hayati tehlike yoksa'], ['116123', 'Samaritans, dertleşmek için. Birleşik Krallık, gece gündüz ücretsiz, İngilizce'], ['112', 'Türkiye acil']] as const).map(([n, name]) => (
+            {([['999', 'Birleşik Krallık acil'], ['111', 'NHS ruh sağlığı desteği. Durum acil ama hayati tehlike yoksa'], ['116123', 'Samaritans, dertleşmek için. Birleşik Krallık, gece gündüz ücretsiz, İngilizce'], ['112', 'Türkiye acil']] as const).map(([n, name]) => (
               <li key={n}><a href={`tel:${n}`} className="flex min-h-11 items-center justify-between gap-4 text-pen"><span>{name}</span><span className="shrink-0 font-medium underline underline-offset-4">{n === '116123' ? '116 123' : n}</span></a></li>
             ))}
           </ul>

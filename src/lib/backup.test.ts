@@ -63,11 +63,14 @@ describe('export and import', () => {
 
 describe('checking a backup file', () => {
   it('refuses files that are not Proof backups', () => {
-    for (const c of ['', 'merhaba', '[]', 'null', '{"app":"other"}']) expect(problemWith(c), c).toBe('not-proof')
+    for (const c of ['merhaba', '[]', 'null', '{"app":"other"}']) expect(problemWith(c), c).toBe('not-proof')
   })
 
   it('refuses newer and damaged files', async () => {
     const good = toBackup(await fillJournal())
+    const whole = JSON.stringify(good, null, 2)
+    expect(problemWith(whole.slice(0, whole.length / 2))).toBe('damaged')
+    expect(problemWith('')).toBe('damaged')
     const change = (edit: (b: any) => void) => {
       const copy = JSON.parse(JSON.stringify(good))
       edit(copy)

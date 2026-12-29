@@ -25,6 +25,8 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
   const [writing, setWriting] = useState(!!text && text !== saved?.text)
 
   const wanted = useReviewChange(thisWeek)
+  const before = targetFor(store.of('target'), goal.id, addDays(thisWeek, -7))
+  const open = before && !before.done && before.text !== wanted ? before.text : ''
 
   const close = () => {
     setText('')
@@ -52,6 +54,12 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
             <Chips label="Geçen hafta değiştirmek istediğin" options={[wanted]} onPick={setText} />
           </div>
         )}
+        {open && !saved && !text.trim() && (
+          <div className="mt-3">
+            <p aria-hidden className="text-soft">Geçen haftadan açık kalan</p>
+            <Chips label="Geçen haftadan açık kalan" options={[open]} onPick={setText} />
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-6">
           <Button disabled={!text.trim()} onClick={save}>Hedefim bu</Button>
           <Button kind="quiet" onClick={close}>Vazgeç</Button>
@@ -66,6 +74,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wash text-pen"><Rise /></span>
           <span className="min-w-0 flex-1 py-3">
             <span className="block font-medium">Bu haftaya tek bir hedef koy</span>
+            {!wanted && open && <span className="mt-0.5 block text-sm break-words text-soft">Geçen haftadan açık kalan: {open}</span>}
             {wanted && <span className="mt-0.5 block text-sm break-words text-soft">Geçen hafta değiştirmek istediğin: {wanted}</span>}
           </span>
           <span aria-hidden className="font-serif text-2xl text-soft">+</span>

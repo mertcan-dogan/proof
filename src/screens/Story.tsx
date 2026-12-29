@@ -49,7 +49,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
       body: (
         <>
           <ul aria-hidden className="grid grid-cols-7 gap-1">{s.stamps.map((e, i) => <li key={e.date} className="animate-press" style={{ animationDelay: `${i * 45}ms` }}><Stamp number={i} className="w-full" /></li>)}</ul>
-          {s.returns > 0 && <p className="mt-6 font-serif text-xl">Aradan sonra {s.returns} kez geri döndün. Dönebilmek başlı başına bir beceri.</p>}
+          {s.returns > 0 && <p className="mt-6 font-serif text-xl">Ara verdikten sonra {s.returns} kez geri döndün. Dönebilmek başlı başına bir beceri.</p>}
         </>
       ),
     }] : []),
@@ -63,7 +63,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
               <div className="min-w-0">
                 <p className="font-serif text-2xl leading-tight break-words">{habit.name}</p>
                 <p className="text-soft">{tally(habit, n)}</p>
-                <p className="text-leaf-ink">{now > before ? `Önce ${stages[before]!.name}, şimdi ${stages[now]!.name}` : stages[now]!.name}</p>
+                <p className="text-leaf-ink">{now > before ? `Önce ${stages[before]!.name.toLocaleLowerCase('tr')}, şimdi ${stages[now]!.name.toLocaleLowerCase('tr')}` : stages[now]!.name}</p>
               </div>
             </li>
           ))}
@@ -92,7 +92,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
           ] as const).filter(([n]) => n > 0).map(([n, label]) => (
             <div key={label} className="flex items-baseline gap-4"><dt className="order-2 text-lg">{label}</dt><dd className="font-serif text-6xl text-pen">{n}</dd></div>
           ))}
-          {s.mood !== null && <div className="flex items-baseline gap-4"><dt className="order-2 text-lg">beş üzerinden ortalama ruh hâlin</dt><dd className="font-serif text-6xl text-pen">{one.format(s.mood)}</dd></div>}
+          {s.mood !== null && <div className="flex items-baseline gap-4"><dt className="order-2 text-lg">ortalama ruh hâlin, 5 üzerinden</dt><dd className="font-serif text-6xl text-pen">{one.format(s.mood)}</dd></div>}
         </dl>
       ),
     }] : []),

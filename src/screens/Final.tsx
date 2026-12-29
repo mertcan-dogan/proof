@@ -4,6 +4,8 @@ import { Card, Page } from '../components/Page'
 import { Button, Choice, Confirm, Field, Fold } from '../components/ui'
 import { goalEnd, journalDay } from '../lib/dates'
 import { getFinalReview, getSetupDraft, saveFinalReview, saveSetupDraft } from '../lib/db'
+import { SETUP_STEP } from './Setup'
+import { clearDraft } from '../lib/useDraft'
 import { useNav } from '../lib/nav'
 import { emptyFinalReview, type FinalReviewFields, type Goal } from '../lib/types'
 import { useAutosave } from '../lib/useAutosave'
@@ -18,14 +20,14 @@ export const reachedNames = { yes: 'Oldu', partly: 'Kısmen', no: 'Henüz değil
 
 const replies = {
   yes: 'Bunu sen yaptın. Tadını çıkar, sonra sıradakini seç.',
-  partly: 'Bir kısmı artık senin. Kalanı için bir 28 gün daha olabilir.',
+  partly: 'Bir kısmı artık senin. Kalanı için kendine 28 gün daha verebilirsin.',
   no: 'Şimdi neyin zor olduğunu daha iyi biliyorsun. Planını buna göre değiştirebilirsin.',
 } as const
 
 /** The end of the 28 days on one page: what became of the wish, then where to go next. */
 export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNewGoal: () => void; onGoalChange: () => void }) {
   const { open } = useNav()
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'again' | 'fresh' | null>(null)
   const { value, change, status, retry } = useAutosave<FinalReviewFields>(
     emptyFinalReview,
     useCallback(() => getFinalReview(goal.id), [goal.id]),
@@ -36,22 +38,25 @@ export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNew
 
   // The same goal again, with everything filled in but what to do when it gets hard.
   const again = async (sure?: boolean) => {
-    setAsking(false)
+    setAsking(null)
     const draft = await getSetupDraft().catch(() => null)
     // Begun before and left half way: carry on with it.
     if (draft && draft.wish === goal.wish) return onNewGoal()
-    if (!sure && draft?.wish.trim()) return setAsking(true)
+    if (!sure && draft?.wish.trim()) return setAsking('again')
     const today = journalDay(), free = goalEnd(goal.startDate)
+    clearDraft(SETUP_STEP)
     const { identity, wish, outcome, obstacle } = goal
     await saveSetupDraft({
       identity, wish, outcome, obstacle, plan: { ifText: goal.plan.ifText, thenText: '' }, startDate: free > today ? free : today,
     }).catch(() => {})
     onNewGoal()
   }
-  const fresh = async () => {
+  const fresh = async (sure?: boolean) => {
+    setAsking(null)
     const draft = await getSetupDraft().catch(() => null)
-    // "The same wish" was chosen first and nothing was written for it yet.
-    if (draft && draft.wish === goal.wish && !draft.plan.thenText.trim()) {
+    // "The same wish" was chosen first; a new goal begins on an empty page.
+    if (draft && draft.wish === goal.wish) {
+      if (!sure && draft.plan.thenText.trim()) return setAsking('fresh')
       await saveSetupDraft({ ...draft, wish: '', outcome: '', obstacle: '', plan: { ifText: '', thenText: '' } }).catch(() => {})
     }
     onNewGoal()
@@ -88,8 +93,13 @@ export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNew
         ) : <Button wide onClick={() => void fresh()}>Yeni hedef belirle</Button>}
       </Card>
       <p className="text-center"><Button kind="quiet" onClick={() => open('story', goal.id)}>Bu hedefin hikâyesini izle</Button></p>
-      {asking && (
-        <Confirm title="Yarım kalan hedef silinsin mi?" confirmLabel="Aynı dilekle devam et" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => void again(true)}>
+      {asking === 'fresh' && (
+        <Confirm title="Boş bir sayfayla başlansın mı?" confirmLabel="Yeni hedefe başla" cancelLabel="Vazgeç" onCancel={() => setAsking(null)} onConfirm={() => void fresh(true)}>
+          Aynı dilekle devam etmek için yazmaya başladığın plan silinir.
+        </Confirm>
+      )}
+      {asking === 'again' && (
+        <Confirm title="Yarım kalan hedef silinsin mi?" confirmLabel="Aynı dilekle devam et" cancelLabel="Vazgeç" onCancel={() => setAsking(null)} onConfirm={() => void again(true)}>
           Yeni hedef sayfasında yazmaya başladığın bir metin var. Aynı dilekle devam edersen onun yerine geçer.
         </Confirm>
       )}

@@ -50,7 +50,19 @@ export function CelebrateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!now) return
     const t = setTimeout(close, 5000)
-    return () => clearTimeout(t)
+    // Moving on to something else puts all of it away, so it is never in the way of a button.
+    const moveOn = () => setQueue([])
+    // Not at once: the tap that earned it may still be scrolling the page.
+    const listen = setTimeout(() => {
+      window.addEventListener('scroll', moveOn, { passive: true })
+      window.addEventListener('pointerdown', moveOn)
+    }, 500)
+    return () => {
+      clearTimeout(t)
+      clearTimeout(listen)
+      window.removeEventListener('scroll', moveOn)
+      window.removeEventListener('pointerdown', moveOn)
+    }
   }, [now])
   return (
     <Context.Provider value={add}>
@@ -59,7 +71,7 @@ export function CelebrateProvider({ children }: { children: ReactNode }) {
         {now && (
           <div key={now.id} className="pointer-events-auto relative animate-toast">
             <Confetti />
-            <button type="button" onClick={close} className="relative flex w-full items-center gap-4 rounded-2xl bg-raised p-4 text-left shadow-[0_8px_40px_rgb(20_28_50/0.28)] ring-1 ring-rule">
+            <button type="button" onPointerDown={(e) => e.nativeEvent.stopImmediatePropagation()} onClick={close} className="relative flex w-full items-center gap-4 rounded-2xl bg-raised p-4 text-left shadow-[0_8px_40px_rgb(20_28_50/0.28)] ring-1 ring-rule">
               <span className="grid size-16 shrink-0 place-items-center">{now.art}</span>
               <span className="min-w-0">
                 <span className="block font-serif text-xl leading-tight break-words">{now.title}</span>

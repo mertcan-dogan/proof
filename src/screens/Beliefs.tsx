@@ -100,7 +100,7 @@ export function BeliefPage({ id }: { id?: string }) {
   const today = useToday()
   const celebrate = useCelebrate()
   const [text, setText] = useDraft(`evidence:${id}`, '')
-  const [rating, setRating] = useState<number | null>(null)
+  const [rating, setRating] = useDraft<number | null>(`rating:${id}`, null)
   const [asking, setAsking] = useState(false)
   if (!id) return <NewBelief />
   const b = store.of('belief').find((r) => r.id === id)
@@ -165,7 +165,7 @@ export function BeliefPage({ id }: { id?: string }) {
       </div>
       {asking && (
         <Confirm title="Bu hikâye silinsin mi?" confirmLabel="Hikâyeyi sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(b.id); back() }}>
-          “{b.fresh}” ve {b.evidence.length} kanıtı silinir. Bu geri alınamaz.
+          “{b.fresh}”{b.evidence.length > 0 && ` ve ${b.evidence.length} kanıtı`} silinir. Bu geri alınamaz.
         </Confirm>
       )}
     </Page>

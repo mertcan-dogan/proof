@@ -59,7 +59,7 @@ export function MorningPlan({
                 onChange={(action) => { setOther(true); change({ action }) }}
               />
               {!entry.action.trim() && (
-                <Chips label="Son adımların" options={recentAnswers(others, 'action', day, 4).filter((a) => a !== declined).slice(0, 3)} onPick={(action) => change({ action })} />
+                <Chips label="Son adımların" options={recentAnswers(others.filter((e) => e.goalId === goal.id), 'action', day, 4).filter((a) => a !== declined).slice(0, 3)} onPick={(action) => change({ action })} />
               )}
             </div>
             {entry.action.trim() && (

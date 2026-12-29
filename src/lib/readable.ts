@@ -1,3 +1,4 @@
+import { areas } from '../content/compass'
 import { trapOf } from '../content/traps'
 import { traitOf } from '../content/traits'
 import type { JournalData } from './backup'
@@ -74,7 +75,9 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
     line('Dengeli düşünce', `${t.balanced} (ilk düşünceye inancım: %${t.after ?? 0})`)
     line('Adımım', t.step)
   })
-  section('DÜŞÜNCE DENEYLERİ', byDate(ofKind(records, 'experiment').filter((e) => e.done)), (e) => {
+  section('DÜŞÜNCE DENEYLERİ', byDate(ofKind(records, 'experiment').filter((e) => e.prediction.trim() || e.test.trim())), (e) => {
+    out.push(formatFullDay(e.date))
+    line('İnancım', e.belief)
     line('Tahminim', e.prediction)
     line(e.done ? 'Yaptığım deney' : 'Yapacağım deney', e.test)
     line('Olan', e.result)
@@ -86,8 +89,10 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
   })
   section('KARARLARIM', byDate(ofKind(records, 'decision').filter((d) => d.made)), (d) => {
     out.push(`${formatFullDay(d.date)}: ${d.question}`)
+    line('Seçeneklerim', d.options)
     line('Seçimim', d.choice)
     line('Nedenim', d.why)
+    line('Bedeli', d.cost)
     line('Beklediğim', d.expect)
     line('Olan', d.result)
     line('Öğrendiğim', d.learned)
@@ -96,14 +101,24 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
   section('İYİ GİDEN ŞEYLER', byDate(ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim()))), (g) => out.push(`${formatFullDay(g.date)}: ${g.items.map((t) => t.trim()).filter(Boolean).join(' / ')}`))
   section('CEVAPLARIM', byDate(ofKind(records, 'answer').filter((a) => a.text.trim())), (a) => out.push(`${formatFullDay(a.date)}, ${a.question}`, a.text))
   section('YOLCULUK NOTLARIM', ofKind(records, 'course'), (c) => { for (const d of c.days) out.push(`- ${formatFullDay(d.date)}: ${d.text}`) })
+  section('PUSULAM', byDate(ofKind(records, 'compass').filter((c) => c.done)), (c) => {
+    out.push(formatFullDay(c.date), areas.map(([id, name]) => `${name}: ${c.scores[id] ?? '-'}`).join(', '))
+    line('İlgi isteyen', areas.find(([id]) => id === c.area)?.[1])
+    line('Küçük adımım', c.step)
+  })
+  section('SIRADAKİ HEDEFLER', ofKind(records, 'dream'), (d) => {
+    out.push(`${d.text}${d.done ? ' (tamam)' : ''}`)
+    line('Neden', d.why)
+  })
   // A sealed letter stays sealed here too.
   section('AÇTIĞIM MEKTUPLAR', byDate(ofKind(records, 'letter').filter((l) => l.opened)), (l) => out.push(formatFullDay(l.date), l.text))
   const me = ofKind(records, 'profile')[0]
-  if (me && (me.vision.trim() || me.values.length || me.rules.length)) {
+  if (me && (me.vision.trim() || me.values.length || me.rules.length || me.note.trim())) {
     heading('OLMAK İSTEDİĞİM KİŞİ')
     line('Bir yıl sonraki günüm', me.vision)
     line('Değerlerim', me.values.join(', '))
     line('Kurallarım', me.rules.join(' / '))
+    line('Zor bir andaki bana not', me.note)
   }
   return `${out.join('\n').trim()}\n`
 }

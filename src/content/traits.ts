@@ -65,7 +65,7 @@ export const traits: Trait[] = [
         'Mola süreni baştan belirle ve süre dolunca işine dön.',
       ],
       [
-        'Planladığın saatte tam zamanında başla, hazır hissetmesen de.',
+        'Hazır hissetmesen de işine tam planladığın saatte başla.',
         'Akşam boyunca seni en çok oyalayan uygulamayı hiç açma.',
         'Haftalardır ertelediğin işe kesintisiz 45 dakika ver.',
         'Sabah alarmı bir kez bile ertelemeden kalk.',
@@ -101,7 +101,7 @@ export const traits: Trait[] = [
         'Ev içinde telefonsuz iki saat geçir.',
         'Yarım gün boyunca sosyal medyayı kapalı tut.',
         'Yarım saat kulaklıksız yürü, telefonun sessizde ve cebinde kalsın.',
-        'Günün ilk bir saatini telefonsuz geçir.',
+        'Günün ilk saatini telefonsuz geçir.',
         'Bölünmeden iki odak süresi tamamla, aradaki molada ekrana bakma.',
       ],
     ],
@@ -161,7 +161,7 @@ export const traits: Trait[] = [
         'Yorgun olduğunu birine açıkça söyle ve biraz yavaşla.',
       ],
       [
-        'Kendini uzun süredir suçladığın bir konuda kendine kısa bir bağışlama mektubu yaz.',
+        'Uzun süredir kendini suçladığın bir konu için kendine kısa bir bağışlama mektubu yaz.',
         'Seni yoran bir isteğe, açıklama yığmadan hayır de.',
         'Güvendiğin birine zorlandığın bir şeyi anlat.',
         'Yalnızca keyif için iki saat ayır ve onu koru.',
@@ -355,7 +355,7 @@ export const traits: Trait[] = [
       [
         'Seni sürekli tetikleyen bir durum için önceden sakin bir cümle hazırla ve kullan.',
         'Bir işini güvendiğin birine göster, eleştirisini savunmaya geçmeden dinle ve teşekkür et.',
-        'Akşamın son bir saatini ekransız geçir.',
+        'Akşamın son saatini ekransız geçir.',
         'Belirsiz bir konuda bugün cevap aramadan durmayı dene.',
         'Daha önce seni öfkelendiren bir konuyu, yanında güvende hissettiğin biriyle bugün sakince konuş.',
         'Yarım saat boyunca hiçbir ekran, ses ya da iş olmadan otur ya da yürü.',

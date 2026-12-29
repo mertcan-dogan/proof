@@ -136,7 +136,7 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
         </div>
       )}
       <div>
-        <Field label="Gelecek hafta neyi farklı yapacaksın?" hint="Tek bir şey yeter." lines={2} value={value.change} onChange={(next) => change({ change: next })} />
+        <Field label={running ? 'Bu hafta neyi farklı yapacaksın?' : 'Gelecek hafta neyi farklı yapacaksın?'} hint="Tek bir şey yeter." lines={2} value={value.change} onChange={(next) => change({ change: next })} />
         {value.change.trim() && (
           <div className="mt-1 flex flex-wrap gap-x-6">
             {(week === thisWeek || running) && canAim && (aim

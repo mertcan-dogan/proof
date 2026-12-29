@@ -1,3 +1,4 @@
+import { useBackStep } from '../lib/nav'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plant } from '../components/Plant'
 import { Button, Chips, Confirm, Field } from '../components/ui'
@@ -8,7 +9,7 @@ import { addDays, formatDay, goalEnd, isDayKey, journalDay, type DayKey } from '
 import { useStore } from '../lib/store'
 import { tidyPlan, trimEnd } from '../lib/tidy'
 import type { Goal, GoalFields } from '../lib/types'
-import { readDraft, useDraft } from '../lib/useDraft'
+import { clearDraft, readDraft, useDraft } from '../lib/useDraft'
 
 type Errors = Partial<Record<'identity' | 'wish' | 'outcome' | 'obstacle' | 'ifText' | 'thenText' | 'startDate', string>>
 
@@ -50,6 +51,9 @@ const steps: { title: string; asks: (keyof Errors)[] }[] = [
 ]
 const LAST = steps.length - 1
 
+/** The page a new goal was left on. */
+export const SETUP_STEP = 'setup-step'
+
 const stepOf = (e: Errors) => steps.findIndex((s) => s.asks.some((a) => e[a]))
 
 const same = (a: GoalFields, b: GoalFields) =>
@@ -77,6 +81,7 @@ export function Setup({
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState(0)
+  const [, keepStep] = useDraft(SETUP_STEP, LAST)
   const form = useRef<HTMLFormElement>(null)
   const moved = useRef(false)
   const dateId = useId()
@@ -99,11 +104,13 @@ export function Setup({
       // Carry on from the first unanswered question.
       if (draft) {
         const next = stepOf(check(tidy(draft), earliest))
-        setStep(next < 0 ? LAST : next)
+        setStep(Math.min(next < 0 ? LAST : next, readDraft(SETUP_STEP, LAST)))
       }
     })
     return () => { live = false }
   }, [goal, previous, earliest])
+
+  useBackStep(!goal && !!previous && step > 0 && !asking, () => goTo(step - 1))
 
   // A first day that already has a step begins with that step, to be kept or changed.
   const firstDay = goal || !fields ? null : !otherDay && fields.startDate <= journalDay() ? journalDay() : isDayKey(fields.startDate) ? fields.startDate : null
@@ -150,6 +157,7 @@ export function Setup({
     moved.current = true
     setErrors({})
     setStep(next)
+    keepStep(next)
   }
 
   const change = (changes: Partial<GoalFields>) => {
@@ -172,6 +180,7 @@ export function Setup({
         const wanted = clean.startDate >= journalDay() && (action || (planned.current && clean.startDate > journalDay()))
         const kept = wanted ? await saveEntry(clean.startDate, made.id, { action }).then(() => true, () => false) : true
         if (kept) setFirst('')
+        clearDraft(SETUP_STEP)
       }
       if (!goal) void requestPersistentStorage()
       onDone()
