@@ -89,7 +89,7 @@ export function Steps({
   return (
     <div>
       <div className="flex min-h-12 items-center justify-between">
-        <Button kind="quiet" onClick={() => (at ? go(at - 1) : (onBack ?? back)())}>‹ Geri</Button>
+        <Button kind="back" onClick={() => (at ? go(at - 1) : (onBack ?? back)())}>‹ Geri</Button>
         <p className="text-soft">{name}</p>
       </div>
       <div

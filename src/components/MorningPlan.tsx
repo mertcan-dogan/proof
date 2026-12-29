@@ -146,7 +146,8 @@ function PastProof({ entries, day }: { entries: Entry[]; day: DayKey }) {
   return (
     <section className="border-l-4 border-leaf py-1 pl-4">
       <h2 className="text-soft">{before.ago ?? (before.lesson ? 'Öğrendiğin bir şey' : 'Eski bir kanıtın')}</h2>
-      <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{before.text}</p>
+      <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{before.own || before.text}</p>
+      {before.own && before.own !== before.text && <p className="text-sm break-words text-soft">{before.text.slice(0, -before.own.length).trim()}</p>}
       {!before.ago && <p className="text-sm text-soft">{formatDay(before.date)}</p>}
     </section>
   )

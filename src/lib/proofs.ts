@@ -34,18 +34,18 @@ export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
  * One thing already done, to read just before today's step. Things that took
  * courage or taught something come first, and each day shows another.
  */
-export function proofForToday(entries: Entry[], records: AnyRecord[], day: DayKey): { text: string; date: DayKey; ago: string | null; lesson: boolean } | null {
+export function proofForToday(entries: Entry[], records: AnyRecord[], day: DayKey): { text: string; own?: string; date: DayKey; ago: string | null; lesson: boolean } | null {
   const all = allProofs(entries, records).filter((p) => p.date < day && !p.id.startsWith('target:'))
   if (all.length < 3) return null
   for (const [days, ago] of [[365, 'Bir yıl önce bugün'], [180, 'Altı ay önce'], [90, 'Üç ay önce'], [28, 'Dört hafta önce bugün']] as const) {
     const then = all.find((p) => p.date === addDays(day, -days))
-    if (then) return { text: then.text, date: then.date, ago, lesson: !!then.lesson }
+    if (then) return { text: then.text, own: then.own, date: then.date, ago, lesson: !!then.lesson }
   }
   const brave = all.filter((p) => p.from && (p.text.includes('\n') || p.lesson))
   const pool = brave.length >= 5 ? brave : all
   const turn = Math.floor(Date.parse(day) / 86_400_000)
   const pick = pool[turn % pool.length]!
-  return { text: pick.text, date: pick.date, ago: null, lesson: !!pick.lesson }
+  return { text: pick.text, own: pick.own, date: pick.date, ago: null, lesson: !!pick.lesson }
 }
 
 /** A few proofs to look at again. Each turn shows the next ones, spread over time. */

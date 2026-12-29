@@ -106,7 +106,7 @@ export function EveningFlow({
   return (
     <section className="rounded-2xl bg-raised p-5 shadow-card">
       <div className={`flex items-center justify-between ${step > 0 ? 'min-h-11' : '-mb-1'}`}>
-        {step > 0 && !fixing ? <Button kind="quiet" onClick={() => goTo(step === SOFT ? 0 : step - 1)}>Geri</Button> : <span />}
+        {step > 0 && !fixing ? <Button kind="back" onClick={() => goTo(step === SOFT ? 0 : step - 1)}>‹ Geri</Button> : <span />}
         {!fixing && !quick && step !== SOFT && <p className="text-soft">{step + 1} / {LAST + 1}</p>}
       </div>
 
