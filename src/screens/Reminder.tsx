@@ -29,13 +29,14 @@ export function ReminderPage({ goals }: { goals: Goal[] }) {
   const ready = lastNews() !== null && hasNewestCode()
   const news = (on: boolean) => widgetNews(
     goal!, today, entries!.find((e) => e.date === today) ?? null, stampsFor(entries!, goal!.id).length,
-    entries!.find((e) => e.date === addDays(today, 1)), on ? { morning, evening } : null,
+    entries!.find((e) => e.date === addDays(today, 1)), on ? { morning, evening } : null, goalFor(goals, addDays(today, 1)),
   )
   const send = (on: boolean) => {
     const times = on ? { morning, evening } : null
     keepTimes(times)
     setKept(times)
-    keepNews(news(on))
+    // Turning it off must not bring back a widget they asked Today to stop mentioning.
+    if (on || lastNews() !== null) keepNews(news(on))
     setNote(on ? 'Saatlerin gönderildi. Scriptable bildirim izni isterse “Allow”a (İzin Ver) dokun.' : 'Kapattığın Scriptable’a gönderildi.')
   }
 
@@ -75,7 +76,6 @@ export function ReminderPage({ goals }: { goals: Goal[] }) {
             >
               {kept ? 'Saatleri güncelle' : 'Hatırlatmaları aç'}
             </a>}
-            {kept && <p className="mt-2 text-center"><a href={widgetLink(news(false))} onClick={() => send(false)} className="inline-flex min-h-11 items-center text-pen underline underline-offset-4">Hatırlatmaları kapat</a></p>}
             <p className="mt-3 text-sm text-soft">Daha önce takvimine Proof uyarısı eklediysen onu sil, yoksa iki kez uyarılırsın. Uyarıya dokununca Scriptable açılır. Yazmak için Proof’u ana ekranından aç.</p>
           </>
         ) : (
@@ -84,6 +84,7 @@ export function ReminderPage({ goals }: { goals: Goal[] }) {
             <div className="mt-4"><Button wide onClick={() => open('widget')}>Widget sayfasını aç</Button></div>
           </>
         )}
+        {kept && goal && entries && <p className="mt-2 text-center"><a href={widgetLink(news(false))} onClick={() => send(false)} className="inline-flex min-h-11 items-center text-pen underline underline-offset-4">Hatırlatmaları kapat</a></p>}
       </Card>
 
       <details className="rounded-2xl bg-raised px-5 shadow-card">

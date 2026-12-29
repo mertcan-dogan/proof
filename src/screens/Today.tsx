@@ -243,7 +243,7 @@ function DayPages({
       )}
       <SaveStatus status={status} retry={retry} />
       {(entry.action.trim() || entry.did !== null) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
-        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry)} />
+        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal)} />
       )}
       {closed && late && nextGoal && next.entry && next.entry.did === null && (
         <div className="mt-4">

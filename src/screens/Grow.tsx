@@ -3,6 +3,7 @@ import { Bar } from '../components/charts'
 import { Bubble, Compass, Envelope, Flask, Fork, Look, Path, Person, Rise, Ring, Scales, Shield, Swap, Three, Timer, Wind } from '../components/icons'
 import { TraitIcon } from '../components/TraitIcon'
 import { Card, Row } from '../components/Page'
+import { onInk } from '../components/Stamp'
 import { Button } from '../components/ui'
 import { courseOf } from '../content/courses'
 import { CHAPTER, traitOf } from '../content/traits'
@@ -66,7 +67,7 @@ export function Grow() {
     <div className="space-y-7">
       <h1 className="font-serif text-4xl">Gelişim</h1>
       {focus && trait ? (
-        <Card>
+        <section className="rounded-2xl p-5 shadow-card" style={onInk(3)}>
           <p className="text-soft">Üzerinde çalıştığın özellik</p>
           <h2 className="flex items-center justify-between font-serif text-3xl">{trait.name}<span className="text-pen"><TraitIcon id={trait.id} /></span></h2>
           <p className="mt-1 text-pen">Ben {trait.identity} biriyim.</p>
@@ -75,7 +76,7 @@ export function Grow() {
           {mission && <p className="mt-4 font-serif text-xl break-words">{mission.text}</p>}
           <div className="mt-4"><Button wide onClick={() => open('mission', focus.id)}>{mission ? 'Göreve bak' : count >= CHAPTER ? 'Bölümü tamamla' : 'Görev seç'}</Button></div>
           <p className="mt-2 text-center"><Button kind="quiet" onClick={() => open('traits')}>Bütün özellikler</Button></p>
-        </Card>
+        </section>
       ) : (
         <Card>
           <ul aria-hidden className="flex gap-4 text-pen">{['cesaret', 'sabir', 'odak', 'sefkat', 'merak'].map((t) => <li key={t}><TraitIcon id={t} /></li>)}</ul>

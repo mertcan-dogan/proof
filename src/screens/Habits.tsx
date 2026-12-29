@@ -60,7 +60,8 @@ export function Habits() {
                     <button type="button" onClick={() => open('habit', h.id)} className="w-full text-center">
                       <Plant key={stageOf(n)} kind={h.plant} stage={stageOf(n)} low={small} className={`mx-auto w-full animate-grow ${small ? 'h-20' : 'h-28'}`} />
                       <span className="mt-1 line-clamp-2 text-sm leading-tight break-words">{h.name}</span>
-                      <span className="block text-sm text-soft">{stages[stageOf(n)]!.name}, {tally(h, n)}</span>
+                      <span className="block text-sm text-soft">{stages[stageOf(n)]!.name}</span>
+                      <span className="block text-sm text-soft">{tally(h, n)}</span>
                     </button>
                   </li>
                 )

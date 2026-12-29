@@ -43,7 +43,7 @@ export const grounds = [
 export const onInk = (row: number) => {
   const ink = ['#2c4c86', '#a03224', '#246049', '#6b3471'][row % 4]!
   const white = Object.fromEntries(['ink', 'pen', 'leaf-ink', 'stamp-1', 'stamp-2', 'stamp-3', 'stamp-4'].map((c) => [`--color-${c}`, '#fff']))
-  return { background: grounds[row % 4], color: '#fff', ...white, '--color-soft': '#ffffffe0', '--color-rule': '#ffffff4d', '--color-edge': '#ffffffb3', '--color-raised': ink, '--color-on-pen': ink } as CSSProperties
+  return { background: grounds[row % 4], color: '#fff', ...white, '--color-soft': '#fffffff7', '--color-rule': '#ffffff4d', '--color-edge': '#ffffffb3', '--color-raised': ink, '--color-on-pen': ink } as CSSProperties
 }
 
 export function Stamp({ number, className = '' }: { number: number; className?: string }) {

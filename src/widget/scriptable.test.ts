@@ -116,4 +116,17 @@ describe('the home screen widget', () => {
     expect(saysAlready(evening, say('2027-01-06', 'Oku', '', 'yes', 2))).toBe(false)
     expect(saysAlready(evening, say('2027-01-07', 'Oku'))).toBe(false)
   })
+  it('begins a new goal by itself, with its own days, seals and reminders', async () => {
+    const next = { id: 'b', identity: 'yürüyen', startDate: '2027-02-01' } as Goal
+    const link = (action: string) => widgetNews({ ...goal, id: 'a' }, '2027-01-31', { ...emptyEntry, did: 'yes' }, 20, { ...emptyEntry, action }, { morning: '08:00', evening: '' }, next)
+    await run('2027-01-31T21:00:00Z', { link: widgetLink(link('Kapıya çık')) })
+    expect(waiting.map((n) => n.body)[0]).toBe('Kapıya çık')
+    expect(waiting).toHaveLength(6)
+    const morning = await run('2027-02-01T09:00:00Z')
+    expect(morning).toEqual(['1. gün', 'Bugünkü adımın', 'Kapıya çık'])
+    const today = widgetNews(next, '2027-02-01', { ...emptyEntry, action: 'Kapıya çık' }, 0, null, { morning: '08:00', evening: '' })
+    expect(saysAlready(link('Kapıya çık'), today)).toBe(true)
+    await run('2027-01-31T21:00:00Z', { link: widgetLink(link('')) })
+    expect(await run('2027-02-01T09:00:00Z')).toContain('Ben her gün yürüyen biriyim.')
+  })
 })

@@ -42,6 +42,16 @@ describe('goals', () => {
     expect(updated.oldPlans).toEqual([])
   })
 
+  it('gives a step that is only planned to the next goal, but never a day already lived', async () => {
+    const old = await createGoal({ ...fields, startDate: '2020-01-01' })
+    const ahead = '2999-01-02'
+    await saveEntry('2020-01-02', old.id, { did: 'yes' })
+    await saveEntry(ahead, old.id, { action: 'Walk' })
+    const next = await createGoal({ ...fields, startDate: '2999-01-10' }, old.id)
+    expect((await getEntry(ahead))?.goalId).toBe(next.id)
+    expect((await getEntry('2020-01-02'))?.goalId).toBe(old.id)
+  })
+
   it('keeps an unfinished setup, and clears it once finished', async () => {
     await saveSetupDraft(fields)
     expect(await getSetupDraft()).toEqual(fields)

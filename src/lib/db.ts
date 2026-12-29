@@ -1,6 +1,6 @@
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { JournalData } from './backup'
-import type { DayKey } from './dates'
+import { journalDay, type DayKey } from './dates'
 import { activeGoal, goalFor } from './goals'
 import type { AnyRecord } from './records'
 import {
@@ -88,9 +88,12 @@ export async function createGoal(fields: GoalFields, previousId?: string): Promi
     await tx.done
     throw new Error('A different goal is already active.')
   }
-  // Days already written on or after the new start belong to the new goal.
+  // Days already written on or after the new start belong to the new goal, and so does a step
+  // that is only planned: it will be taken after the old goal has ended.
   const entries = tx.objectStore('entries')
-  const moved = active ? await entries.getAll(IDBKeyRange.lowerBound(fields.startDate)) : []
+  const moved = active
+    ? (await entries.getAll()).filter((e) => e.date >= fields.startDate || (e.date > journalDay() && e.did === null && !e.proof.trim()))
+    : []
   await Promise.all([
     active && goals.put({ ...active, status: 'archived', updatedAt: now }),
     goals.put(goal),

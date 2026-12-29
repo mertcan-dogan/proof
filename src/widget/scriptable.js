@@ -40,12 +40,16 @@ const stepOn = (day) => {
   if (kept && kept.next && dayNumber(kept.next.day) === day) return { action: kept.next.action, planned: true }
   return { action: '' }
 }
+/** A new goal may begin tomorrow, with its own days and its own seals. */
+const goalOn = (day) => (kept.next && kept.next.start && day >= dayNumber(kept.next.day)
+  ? { start: kept.next.start, who: kept.next.who || '', count: 0 }
+  : kept)
 
 const say = () => {
   if (!kept) return { count: 0, sealed: false, day: '', who: '', label: 'Hoş geldin', short: 'Hoş geldin', main: 'Proof’ta “Widget’ı güncelle”ye dokun' }
-  const { count, who } = kept
+  const { count, who, start } = goalOn(today)
   const { action, sealed, written } = stepOn(today)
-  const number = today - dayNumber(kept.start) + 1
+  const number = today - dayNumber(start) + 1
   const day = number < 1 ? 'Yakında' : number > 28 ? 'Tamamlandı' : `${number}. gün`
   const base = { count, who, day, sealed: false }
   if (sealed) {
@@ -293,12 +297,13 @@ const remind = async () => {
       const [hour, minute] = times[part].split(':').map(Number)
       const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hour, minute)
       const { day } = clock(at)
-      const number = day - dayNumber(kept.start) + 1
+      const number = day - dayNumber(goalOn(day).start) + 1
       if (at <= now || number < 1 || number > 28) continue
       const { action, planned, sealed, written } = stepOn(day)
       if (part === 'morning' ? action && !planned : sealed || written) continue
       const n = new Notification()
-      n.identifier = `proof-${part}-${day}`
+      // The phone's own date, so no two reminders ever share a name.
+      n.identifier = `proof-${part}-${Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86400000}`
       n.threadIdentifier = 'proof'
       n.title = part === 'evening' ? 'Mühür vakti' : action ? 'Bugünkü adımın' : 'Günaydın'
       n.body = action || (part === 'evening' ? 'Bugün nasıl geçti?' : 'Bugünkü küçük adımın ne?')

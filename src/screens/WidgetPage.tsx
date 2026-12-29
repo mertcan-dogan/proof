@@ -19,10 +19,10 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
   useEffect(() => {
     let live = true
     if (goal) getAllEntries().then((all) => {
-      if (live) setNews(widgetNews(goal, today, all.find((e) => e.date === today) ?? null, stampsFor(all, goal.id).length, all.find((e) => e.date === addDays(today, 1))))
+      if (live) setNews(widgetNews(goal, today, all.find((e) => e.date === today) ?? null, stampsFor(all, goal.id).length, all.find((e) => e.date === addDays(today, 1)), undefined, goalFor(goals, addDays(today, 1))))
     }, () => {})
     return () => { live = false }
-  }, [goal, today])
+  }, [goal, goals, today])
   const [old, setOld] = useState(() => on && !hasNewestCode())
   const done = () => { keepCode(); setOld(false); setCopied('yes') }
   const copy = () => {
@@ -48,7 +48,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
         <h2 className="font-serif text-xl">1. Kodu Scriptable’a koy</h2>
         <div className="mt-3"><Button wide kind={on && !old ? 'quiet' : 'main'} onClick={copy}>Kodu kopyala</Button></div>
         {copied && <p role="status" className="mt-3">{copied === 'yes' ? 'Kopyalandı.' : 'Kopyalanamadı. Aşağıdaki kutunun içine basılı tut, tümünü seç ve kopyala.'}</p>}
-        {copied === 'no' && <textarea readOnly value={code} aria-label="Widget kodu" rows={5} className="mt-3 w-full rounded-xl border border-edge bg-paper p-3 text-base" />}
+        {copied === 'no' && <textarea readOnly value={code} onCopy={() => { keepCode(); setOld(false) }} aria-label="Widget kodu" rows={5} className="mt-3 w-full rounded-xl border border-edge bg-paper p-3 text-base" />}
         <ol className="mt-3 list-inside list-decimal space-y-1">
           <li>Scriptable’ı aç, alttaki + işaretine dokun.</li>
           <li>Boş sayfaya basılı tut ve yapıştır.</li>

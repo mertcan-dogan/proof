@@ -3,6 +3,7 @@ import { useMark } from '../components/HabitList'
 import { BarRow } from '../components/charts'
 import { Card, Page } from '../components/Page'
 import { Plant } from '../components/Plant'
+import { skyAt, useHour } from '../components/Scene'
 import { Button, Confirm } from '../components/ui'
 import { formatDay, formatMonth, monthOf } from '../lib/dates'
 import { habitStats, stageOf, stages, times, timesDone, untilNext } from '../lib/habits'
@@ -15,6 +16,7 @@ export function HabitPage({ id }: { id?: string }) {
   const { open, back } = useNav()
   const today = useToday()
   const mark = useMark()
+  const sky = skyAt(useHour())
   const [asking, setAsking] = useState(false)
   const habit = store.of('habit').find((h) => h.id === id)
   if (!habit) return <Page title="Bu alışkanlık bulunamadı" />
@@ -29,12 +31,12 @@ export function HabitPage({ id }: { id?: string }) {
 
   return (
     <Page title={habit.name} action={<Button kind="quiet" onClick={() => open('habitForm', habit.id)}>Düzenle</Button>}>
-      <Card className="text-center">
+      <section className="scene garden rounded-2xl p-5 text-center shadow-card" data-sky={sky}>
         <Plant key={stage} kind={habit.plant} stage={stage} low={stage <= 2} className={`mx-auto animate-grow ${stage <= 2 ? 'h-32 w-40' : 'h-48'}`} />
         <p className="mt-3 font-serif text-3xl">{stages[stage]!.name}</p>
         <p className="text-soft">{timesDone(habit, count)}</p>
         {untilNext(habit, count) && <p className="mt-1 text-soft">{untilNext(habit, count)}</p>}
-      </Card>
+      </section>
 
       {hint && (
         <Card tone="wash">
