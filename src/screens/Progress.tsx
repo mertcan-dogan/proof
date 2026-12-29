@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Field } from '../components/ui'
 import { PlanLine, SaveStatus, Unreadable } from '../components/DayFields'
-import { Bell, Chart, Medal } from '../components/icons'
+import { Bell, Chart, Look, Medal } from '../components/icons'
 import { Card, Row } from '../components/Page'
 import { ProofList } from '../components/ProofList'
 import { StampCard } from '../components/Stamp'
@@ -58,6 +58,7 @@ export function Progress({
       <Votes entries={entries} />
       <Card rows className="mt-5">
         <ul className="divide-y divide-rule">
+          {stampsFor(entries, goal.id).length >= 3 && <li><Row icon={<Look />} title="Hikâyen" note={number > GOAL_DAYS ? '28 günün baştan sona' : 'Bu hedefte şimdiye kadar'} onClick={() => open('story', goal.id)} /></li>}
           <li><Row icon={<Medal />} title="Rozetler" note={`${won.length} rozet kazandın`} onClick={() => open('badges')} /></li>
           <li><Row icon={<Chart />} title="İpuçları" note="Kayıtlarında birlikte görülenler" onClick={() => open('insights')} /></li>
           <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam için takvim uyarısı" onClick={() => open('reminder')} /></li>
@@ -144,6 +145,7 @@ function Votes({ entries }: { entries: Entry[] }) {
 function FinalReview({
   goal, entries, onNewGoal,
 }: { goal: Goal; entries: Entry[]; onNewGoal: () => void }) {
+  const { open } = useNav()
   const { value, change, status, retry } = useAutosave<FinalReviewFields>(
     emptyFinalReview,
     useCallback(() => getFinalReview(goal.id), [goal.id]),
@@ -153,6 +155,7 @@ function FinalReview({
     <section className="mt-12">
       <h2 className="font-serif text-3xl">Son değerlendirme</h2>
       <p className="mt-2 text-soft">28 güne dönüp bak. Yazdıkların bu hedefle birlikte saklanır.</p>
+      <div className="mt-5"><Button wide onClick={() => open('story', goal.id)}>28 günün hikâyesini izle</Button></div>
       <SummaryList summary={summarise(entries)} />
       {status === 'unreadable' && <Unreadable retry={retry} />}
       {value && (
@@ -173,6 +176,7 @@ function FinalReview({
 }
 
 function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
+  const { open } = useNav()
   const lastDay = addDays(goalEnd(goal.startDate), -1)
   const proofs = entries.filter((e) => e.proof.trim()).length
   const facts = [
@@ -201,6 +205,7 @@ function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
           </div>
         ))}
       </dl>
+      <Button kind="quiet" onClick={() => open('story', goal.id)}>Bu 28 günün hikâyesi</Button>
       <div className="pb-8"><SummaryList summary={summarise(entries)} /></div>
     </details>
   )

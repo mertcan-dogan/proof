@@ -108,7 +108,7 @@ export function CoursePage({ id }: { id?: string }) {
               return (
                 <li key={i} className="py-4">
                   <details>
-                    <summary className="cursor-pointer font-medium text-pen">{i + 1}. {l.title}</summary>
+                    <summary className="min-h-11 cursor-pointer py-2 font-medium text-pen">{i + 1}. {l.title}</summary>
                     <p className="mt-2 text-soft">{l.idea}</p>
                     <p className="mt-2 text-soft">{l.act}</p>
                   </details>

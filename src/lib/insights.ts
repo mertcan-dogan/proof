@@ -1,6 +1,6 @@
 import { trapOf } from '../content/traps'
-import { addDays, type DayKey } from './dates'
-import { weekday, type Check, type Habit } from './habits'
+import { weekday, addDays, type DayKey } from './dates'
+import { type Check, type Habit } from './habits'
 import { ofKind, type AnyRecord } from './records'
 import type { Entry } from './types'
 

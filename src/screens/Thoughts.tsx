@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bar } from '../components/charts'
 import { Scales } from '../components/icons'
-import { Card, Empty, Page, Picks, Row, Slider, Steps, toggled } from '../components/Page'
+import { Card, Empty, More, Page, Picks, Row, Slider, Steps, toggled } from '../components/Page'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import { trapOf, traps } from '../content/traps'
 import { formatDay } from '../lib/dates'
@@ -38,14 +38,14 @@ export function Thoughts() {
       ) : (
         <Card rows>
           <ul className="divide-y divide-rule">
-            {all.map((r) => (
+            <More items={all}>{(r) => (
               <li key={r.id}>
                 <Row
                   icon={<Scales />} title={r.balanced.trim() || r.thought.trim() || r.situation.trim() || 'Yarım kalan kayıt'}
                   note={r.done ? formatDay(r.date) : 'Yarım kaldı, devam et'} onClick={() => open('thought', r.id)}
                 />
               </li>
-            ))}
+            )}</More>
           </ul>
         </Card>
       )}
@@ -87,7 +87,8 @@ export function ThoughtPage({ id: opened }: { id?: string }) {
 
   return (
     <Steps
-      name="Düşünceyi tart" start={start} doneLabel="Tartmayı bitir"
+      name="Düşünceyi tart" start={start} doneLabel="Tartmayı bitir" onBack={editing ? () => setEditing(false) : undefined}
+      foot={saved && !saved.done && <><Button kind="quiet" onClick={() => setAsking(true)}>Bu kaydı sil</Button>{asking && <Confirm title="Bu kayıt silinsin mi?" confirmLabel="Kaydı sil" cancelLabel="Vazgeç" onConfirm={() => { store.remove(saved.id); back() }} onCancel={() => setAsking(false)}>Bu düşünce kaydı silinir. Bu geri alınamaz.</Confirm>}</>}
       onDone={() => { change(r.done ? {} : { done: true, date: today }); setEditing(false) }}
       steps={[
         {

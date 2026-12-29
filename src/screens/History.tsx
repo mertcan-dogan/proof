@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, StepButton } from '../components/ui'
+import { More } from '../components/Page'
 import { Stamp } from '../components/Stamp'
 import { getAllEntries } from '../lib/db'
 import {
@@ -58,8 +59,11 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
 
   const byDay = useMemo(() => new Map(entries?.map((e) => [e.date, e])), [entries])
   const numbers = useMemo(() => stampNumbers(entries ?? []), [entries])
-  const results = useMemo(() => searchEntries(entries ?? [], query), [entries, query])
-  const others = useMemo(() => searchNotes(notesFrom(store.all), query), [store.all, query])
+  // Typing stays quick: the results follow a moment behind.
+  const wanted = useDeferredValue(query)
+  const notes = useMemo(() => notesFrom(store.all), [store.all])
+  const results = useMemo(() => searchEntries(entries ?? [], wanted), [entries, wanted])
+  const others = useMemo(() => searchNotes(notes, wanted), [notes, wanted])
 
   if (openDay) {
     return (
@@ -80,7 +84,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   }
 
   const earliest = [startDate, today, ...byDay.keys()].reduce((a, b) => (a < b ? a : b))
-  const searching = query.trim() !== ''
+  const searching = wanted.trim() !== ''
 
   return (
     <div>
@@ -126,7 +130,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
                 </button>
               </li>
             ))}
-            {others.map((n) => (
+            <More key={wanted} items={others}>{(n) => (
               <li key={n.id}>
                 <button type="button" onClick={() => openPage(n.page, n.target)} className="block w-full py-5 text-left">
                   <span className="block font-medium text-pen">{n.label}</span>
@@ -134,7 +138,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
                   <Found pieces={n.pieces} />
                 </button>
               </li>
-            ))}
+            )}</More>
           </ul>
         </section>
       )}
@@ -177,6 +181,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
           <p className="mt-3 border-t border-rule px-2 pt-3 pb-1 text-soft">
             Mühür adım attığın, nokta kayıt tuttuğun gündür. Okumak için bir güne dokun.
           </p>
+          <div className="px-2"><Button kind="quiet" onClick={() => openPage('year')}>Bir bakışta yılın</Button></div>
         </section>
       )}
     </div>

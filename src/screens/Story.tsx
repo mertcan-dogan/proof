@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Unreadable } from '../components/DayFields'
+import { Plant } from '../components/Plant'
+import { Stamp } from '../components/Stamp'
+import { Button } from '../components/ui'
+import { formatDay } from '../lib/dates'
+import { stages, times } from '../lib/habits'
+import { useNav } from '../lib/nav'
+import { useStore } from '../lib/store'
+import { storyOf } from '../lib/story'
+import type { Goal } from '../lib/types'
+import { useEntries } from '../lib/useEntries'
+import { useToday } from '../lib/useToday'
+
+const one = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
+
+/** The 28 days told back one picture at a time. */
+export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
+  const store = useStore()
+  const { back } = useNav()
+  const today = useToday()
+  const { entries, failed, load } = useEntries()
+  const [at, setAt] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    void window.scrollTo(0, 0)
+    heading.current?.focus({ preventScroll: true })
+  }, [at])
+  if (failed) return <Unreadable retry={load} />
+  const goal = goals.find((g) => g.id === id)
+  if (!entries || !goal) return null
+  const s = storyOf(goal, entries, store.all, today)
+
+  const slides: { title: string; body: ReactNode }[] = [
+    {
+      title: s.over ? '28 günün hikâyesi' : 'Hikâyen şimdiye kadar',
+      body: (
+        <>
+          <p className="text-soft">{formatDay(goal.startDate)} günü şunu diledin</p>
+          <p className="mt-2 font-serif text-3xl leading-snug break-words">{goal.wish}</p>
+          <p className="mt-8 text-soft">Ve şunu seçtin</p>
+          <p className="mt-2 font-serif text-3xl leading-snug break-words text-pen">Ben her gün {goal.identity} biriyim.</p>
+        </>
+      ),
+    },
+    ...(s.stamps.length ? [{
+      title: `${s.stamps.length} gün adım attın`,
+      body: (
+        <>
+          <ul aria-hidden className="grid grid-cols-7 gap-1">{s.stamps.map((e, i) => <li key={e.date} className="animate-press" style={{ animationDelay: `${i * 45}ms` }}><Stamp number={i} className="w-full" /></li>)}</ul>
+          {s.returns > 0 && <p className="mt-6 font-serif text-xl">Aradan sonra {s.returns} kez geri döndün. Dönebilmek başlı başına bir beceri.</p>}
+        </>
+      ),
+    }] : []),
+    ...(s.habits.length ? [{
+      title: 'Bahçende neler büyüdü',
+      body: (
+        <ul className="space-y-6">
+          {s.habits.slice(0, 3).map(({ habit, times: n, before, now }) => (
+            <li key={habit.id} className="flex items-center gap-5">
+              <Plant kind={habit.plant} stage={now} close className="size-24 shrink-0 animate-grow" />
+              <div className="min-w-0">
+                <p className="font-serif text-2xl leading-tight break-words">{habit.name}</p>
+                <p className="text-soft">{times(habit, n)}</p>
+                <p className="text-leaf-ink">{now > before ? `Önce ${stages[before]!.name}, şimdi ${stages[now]!.name}` : stages[now]!.name}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ),
+    }] : []),
+    ...(s.missions.length ? [{
+      title: 'Karakterini güçlendirdin',
+      body: (
+        <div className="space-y-6">
+          {s.missions.slice(0, 2).map((m) => (
+            <div key={m.trait}>
+              <h2 className="font-serif text-2xl text-pen">{m.trait}, {m.texts.length} görev</h2>
+              <ul className="mt-2 space-y-2 font-serif text-lg">{m.texts.slice(0, 4).map((t) => <li key={t} className="break-words">{t}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      ),
+    }] : []),
+    ...(s.plans + s.thoughts + s.minutes > 0 || s.mood !== null ? [{
+      title: s.plans + s.thoughts + s.minutes > 0 ? 'Zihnine de emek verdin' : 'Bu günlerde ruh hâlin',
+      body: (
+        <dl className="space-y-6">
+          {([
+            [s.plans, 'kez engele karşı planını uyguladın'], [s.thoughts, 'düşünce tarttın ya da sınadın'], [s.minutes, 'dakika odaklandın'],
+          ] as const).filter(([n]) => n > 0).map(([n, label]) => (
+            <div key={label} className="flex items-baseline gap-4"><dt className="order-2 text-lg">{label}</dt><dd className="font-serif text-6xl text-pen">{n}</dd></div>
+          ))}
+          {s.mood !== null && <div className="flex items-baseline gap-4"><dt className="order-2 text-lg">beş üzerinden ortalama ruh hâlin</dt><dd className="font-serif text-6xl text-pen">{one.format(s.mood)}</dd></div>}
+        </dl>
+      ),
+    }] : []),
+    ...(s.proofs.length ? [{
+      title: 'Kendi sözlerinle',
+      body: (
+        <ul className="space-y-7">
+          {s.proofs.toReversed().map((p) => (
+            <li key={p.id}><p className="text-soft">{formatDay(p.date)}</p><p className="font-serif text-2xl leading-snug break-words whitespace-pre-wrap">{p.text}</p></li>
+          ))}
+        </ul>
+      ),
+    }] : []),
+    {
+      title: s.proofCount ? `${s.proofCount} kanıtın var` : 'Hikâyen yeni başlıyor',
+      body: (
+        <>
+          <p className="font-serif text-4xl leading-tight break-words text-pen">Ben her gün {goal.identity} biriyim.</p>
+          <p className="mt-6 text-lg">{s.proofCount ? 'Bu artık yalnızca bir cümle değil. Altında senin yaptıkların var.' : 'İlk kanıtını yazdığında burası dolmaya başlar.'}</p>
+        </>
+      ),
+    },
+  ]
+  const slide = slides[Math.min(at, slides.length - 1)]!
+  const last = at >= slides.length - 1
+
+  return (
+    <div className="flex min-h-[calc(100svh-11rem)] flex-col">
+      <div role="progressbar" aria-label="Hikâye" aria-valuemin={1} aria-valuemax={slides.length} aria-valuenow={at + 1} className="flex gap-1.5">
+        {slides.map((s, i) => <span key={s.title} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= at ? 'bg-pen' : 'bg-rule'}`} />)}
+      </div>
+      <div className="flex justify-end"><Button kind="quiet" onClick={back}>Kapat</Button></div>
+      <div key={at} className="flex flex-1 animate-rise flex-col justify-center py-6">
+        <h1 ref={heading} tabIndex={-1} className="mb-8 font-serif text-4xl leading-tight break-words outline-none">{slide.title}</h1>
+        {slide.body}
+      </div>
+      <div className="flex gap-3">
+        {at > 0 && <Button kind="quiet" onClick={() => setAt(at - 1)}>Geri</Button>}
+        <div className="flex-1"><Button wide onClick={() => (last ? back() : setAt(at + 1))}>{last ? 'Bitir' : 'Sonraki'}</Button></div>
+      </div>
+    </div>
+  )
+}

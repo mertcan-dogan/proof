@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addDays } from './dates'
-import { checkId, habitStats, isDue, stageOf, untilNext, weekday, type Check, type Habit } from './habits'
+import { weekday, addDays } from './dates'
+import { checkId, habitStats, isDue, stageOf, untilNext, type Check, type Habit } from './habits'
 
 const at = '2027-01-01T08:00:00Z'
 const habit = (changes: Partial<Habit> = {}): Habit => ({

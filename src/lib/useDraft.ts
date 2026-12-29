@@ -1,18 +1,23 @@
 import { useState } from 'react'
 
+const keyFor = (name: string) => `proof-draft:${name}`
+
+/** What is half-written under this name right now, or its start. */
+export function readDraft<T>(name: string | null, start: T): T {
+  try {
+    const kept = name && localStorage.getItem(keyFor(name))
+    return kept ? (JSON.parse(kept) as T) : start
+  } catch { return start }
+}
+
 /**
  * State for something half-written, kept on the phone so that going back or
  * closing the app does not lose it. Setting it back to its start clears it.
  * Without a name it is ordinary state.
  */
 export function useDraft<T>(name: string | null, start: T): [T, (value: T) => void] {
-  const key = name && `proof-draft:${name}`
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const kept = key && localStorage.getItem(key)
-      return kept ? (JSON.parse(kept) as T) : start
-    } catch { return start }
-  })
+  const key = name && keyFor(name)
+  const [value, setValue] = useState<T>(() => readDraft(name, start))
   const empty = JSON.stringify(start)
   return [value, (next) => {
     setValue(next)

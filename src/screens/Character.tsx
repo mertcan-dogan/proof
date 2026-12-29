@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Bar, LineChart } from '../components/charts'
+import { Bar, BarRow, LineChart } from '../components/charts'
 import { useCelebrate } from '../components/Celebrate'
-import { Card, Page, Row, Slider } from '../components/Page'
+import { Card, More, Page, Row, Slider } from '../components/Page'
 import { Stamp } from '../components/Stamp'
 import { TraitIcon } from '../components/TraitIcon'
 import { Button, Field } from '../components/ui'
@@ -19,8 +19,23 @@ export function Traits() {
   const all = store.of('focus')
   const missions = store.of('mission')
   const now = currentFocus(all)
+  const strengths = traits.map((t) => {
+    const finished = all.filter((f) => f.trait === t.id && f.after !== null).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    return {
+      id: t.id, name: t.name, count: missions.filter((m) => m.trait === t.id && m.done).length,
+      change: finished.length ? finished.at(-1)!.after! - finished[0]!.before : 0,
+    }
+  }).filter((s) => s.count > 0).sort((a, b) => b.count - a.count)
   return (
     <Page title="Karakter" lead="Bir özellik istemekle değil, küçük davranışlarla gelişir. Birini seç, on görev tamamla.">
+      {strengths.length > 0 && (
+        <Card>
+          <h2 className="font-serif text-2xl">Güçlenen yanların</h2>
+          <div className="mt-4 space-y-4">
+            {strengths.slice(0, 5).map((s) => <BarRow key={s.id} label={s.name} value={s.count} max={Math.max(CHAPTER, strengths[0]!.count)} text={s.change > 0 ? `${s.count} görev, ${s.change} puan arttı` : `${s.count} görev`} />)}
+          </div>
+        </Card>
+      )}
       <Card rows>
         <ul className="divide-y divide-rule">
           {traits.map((t) => {
@@ -115,13 +130,13 @@ export function TraitPage({ id }: { id?: string }) {
         <Card>
           <h2 className="font-serif text-2xl">Bu özelliğin kanıtları</h2>
           <ol className="mt-2 divide-y divide-rule">
-            {missions.map((m) => (
+            <More items={missions}>{(m) => (
               <li key={m.id} className="py-3">
                 <p className="text-sm text-soft">{formatDay(m.date)}, {levels[m.level].toLocaleLowerCase('tr')}</p>
                 <p className="break-words">{m.text}</p>
                 {m.note && <p className="mt-1 font-serif text-lg break-words whitespace-pre-wrap">{m.note}</p>}
               </li>
-            ))}
+            )}</More>
           </ol>
         </Card>
       )}

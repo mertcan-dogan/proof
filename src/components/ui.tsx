@@ -19,7 +19,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`min-h-12 rounded-xl py-3 font-medium disabled:opacity-50 ${wide ? 'w-full text-lg' : ''} ${look}`}
+      className={`min-h-12 min-w-11 rounded-xl py-3 font-medium disabled:opacity-50 ${wide ? 'w-full text-lg' : ''} ${look}`}
     >
       {children}
     </button>
@@ -175,7 +175,7 @@ export function Chips({
           key={o}
           type="button"
           onClick={() => onPick(o)}
-          className="min-h-11 max-w-full truncate rounded-full bg-wash px-4 text-pen transition-transform active:scale-95"
+          className="min-h-11 max-w-full rounded-2xl bg-wash px-4 py-2 text-left break-words text-pen transition-transform active:scale-95"
         >
           {o}
         </button>

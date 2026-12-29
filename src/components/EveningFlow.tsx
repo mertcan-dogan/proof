@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { isStamped } from '../lib/stamps'
 import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
@@ -48,12 +48,13 @@ export function EveningFlow({
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
 
+  // Before painting, so what belongs under a closed day never flashes up.
+  useLayoutEffect(() => onStep(step !== CLOSED), [step, onStep])
   useEffect(() => {
-    onStep(step !== CLOSED)
     if (!moved.current) return
     void window.scrollTo(0, 0)
     heading.current?.focus({ preventScroll: true })
-  }, [step, onStep])
+  }, [step])
 
   const goTo = (next: number) => {
     moved.current = true

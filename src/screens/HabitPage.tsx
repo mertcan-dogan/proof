@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMark } from '../components/HabitList'
+import { BarRow } from '../components/charts'
 import { Card, Page } from '../components/Page'
 import { Plant } from '../components/Plant'
 import { Button, Confirm } from '../components/ui'
-import { formatDay } from '../lib/dates'
-import { habitStats, stageOf, stages, timesDone, untilNext } from '../lib/habits'
+import { formatDay, formatMonth, monthOf } from '../lib/dates'
+import { habitStats, stageOf, stages, times, timesDone, untilNext } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
 import { useToday } from '../lib/useToday'
@@ -21,12 +22,15 @@ export function HabitPage({ id }: { id?: string }) {
   const checks = store.of('check')
   const { count, days, returns, hint } = habitStats(habit, checks, today)
   const stage = stageOf(count)
+  const perMonth = new Map<string, number>()
+  for (const c of checks) if (c.habitId === habit.id) perMonth.set(monthOf(c.date), (perMonth.get(monthOf(c.date)) ?? 0) + 1)
+  const months = [...perMonth].sort((a, b) => b[0].localeCompare(a[0]))
   const quit = habit.kind === 'quit'
 
   return (
     <Page title={habit.name} action={<Button kind="quiet" onClick={() => open('habitForm', habit.id)}>Düzenle</Button>}>
       <Card className="text-center">
-        <Plant key={stage} kind={habit.plant} stage={stage} className="mx-auto h-48 animate-grow" />
+        <Plant key={stage} kind={habit.plant} stage={stage} low={stage <= 2} className={`mx-auto animate-grow ${stage <= 2 ? 'h-32 w-40' : 'h-48'}`} />
         <p className="mt-3 font-serif text-3xl">{stages[stage]!.name}</p>
         <p className="text-soft">{timesDone(habit, count)}</p>
         {untilNext(habit, count) && <p className="mt-1 text-soft">{untilNext(habit, count)}</p>}
@@ -47,15 +51,15 @@ export function HabitPage({ id }: { id?: string }) {
       <Card>
         <h2 className="font-serif text-2xl">Son 28 gün</h2>
         <p className="text-soft">Unuttuğun bir günü işaretlemek için dokun.</p>
-        <div className="mt-3 grid grid-cols-7 gap-1.5">
+        <div className="-mx-2 mt-3 grid grid-cols-7 gap-1">
           {days.map(({ day, due, done }) => (
             <button
               key={day} type="button" aria-pressed={!!done} disabled={day < habit.date && !done}
               aria-label={`${formatDay(day)}: ${done ? (done === 'tiny' ? 'küçük hâli yapıldı' : quit ? 'uzak duruldu' : 'yapıldı') : 'işaret yok'}`}
               onClick={() => mark(habit, day, done ? null : 'full')}
               className={`grid aspect-square place-items-center rounded-lg text-sm ${
-                done === 'full' ? 'bg-leaf text-raised' : done === 'tiny' ? 'bg-wash text-ink ring-2 ring-leaf ring-inset'
-                  : due ? 'border border-edge text-soft' : 'text-soft opacity-60'
+                done === 'full' ? 'bg-leaf-ink text-raised' : done === 'tiny' ? 'bg-wash text-ink ring-2 ring-leaf ring-inset'
+                  : due ? 'border border-edge text-soft' : 'text-soft'
               } ${day === today ? 'outline-2 outline-offset-1 outline-pen' : ''}`}
             >
               {Number(day.slice(8))}
@@ -63,6 +67,15 @@ export function HabitPage({ id }: { id?: string }) {
           ))}
         </div>
       </Card>
+
+      {months.length > 1 && (
+        <Card>
+          <h2 className="font-serif text-2xl">Aylara göre</h2>
+          <div className="mt-4 space-y-4">
+            {months.slice(0, 6).map(([month, n]) => <BarRow key={month} label={formatMonth(month)} value={n} max={31} text={times(habit, n)} />)}
+          </div>
+        </Card>
+      )}
 
       <Card>
         <dl className="space-y-4">

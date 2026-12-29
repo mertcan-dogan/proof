@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Wheel } from '../components/charts'
-import { Card, Page, Picks, toggled } from '../components/Page'
+import { Card, More, Page, Picks, toggled } from '../components/Page'
 import { Button, Field } from '../components/ui'
 import { areas, values } from '../content/compass'
 import { questionFor } from '../content/questions'
@@ -173,13 +173,13 @@ export function QuestionsPage() {
         <Card>
           <h2 className="font-serif text-2xl">Önceki cevapların</h2>
           <ol className="divide-y divide-rule">
-            {past.map((a) => (
+            <More items={past}>{(a) => (
               <li key={a.id} className="py-4">
                 <p className="text-sm text-soft">{formatDay(a.date)}</p>
                 <p className="font-medium">{a.question}</p>
                 <p className="mt-1 font-serif text-lg break-words whitespace-pre-wrap">{a.text}</p>
               </li>
-            ))}
+            )}</More>
           </ol>
         </Card>
       )}
@@ -187,3 +187,52 @@ export function QuestionsPage() {
   )
 }
 
+
+export const goodId = (day: string) => `good:${day}`
+
+/** Three things that went well, however small. */
+export function GoodCard({ day }: { day: string }) {
+  const store = useStore()
+  const saved = store.of('good').find((g) => g.id === goodId(day))
+  const items = [0, 1, 2].map((i) => saved?.items[i] ?? '')
+  const set = (i: number, text: string) => {
+    const next = items.map((t, j) => (j === i ? text : t))
+    if (saved) store.patch(saved, { items: next })
+    else store.add('good', { items: next }, { id: goodId(day), date: day })
+  }
+  const hints = ['Kahve güzeldi', 'Ablam aradı', 'Zor bir maili gönderdim']
+  // The next line appears once the one before it has something in it.
+  const shown = Math.min(3, items.findLastIndex((t) => t.trim()) + 2)
+  return (
+    <div className="space-y-3">
+      <p className="font-medium">Bugün iyi giden üç şey</p>
+      {items.slice(0, shown).map((t, i) => (
+        <Field key={i} label={`${i + 1}. iyi şey`} singleLine placeholder={hints[i]} value={t} onChange={(text) => set(i, text)} />
+      ))}
+    </div>
+  )
+}
+
+export function GoodPage() {
+  const store = useStore()
+  const today = useToday()
+  const past = store.of('good').filter((g) => g.date !== today && g.items.some((t) => t.trim())).sort((a, b) => b.date.localeCompare(a.date))
+  return (
+    <Page title="Üç iyi şey" lead="Zihin sorunları kendiliğinden bulur, iyi olanı ise aramak gerekir. Küçük şeyler de olur.">
+      <Card><GoodCard day={today} /></Card>
+      {past.length > 0 && (
+        <Card>
+          <h2 className="font-serif text-2xl">Önceki günler</h2>
+          <ol className="divide-y divide-rule">
+            <More items={past}>{(g) => (
+              <li key={g.id} className="py-4">
+                <p className="text-sm text-soft">{formatDay(g.date)}</p>
+                <ul className="font-serif text-lg">{g.items.filter((t) => t.trim()).map((t, i) => <li key={i} className="break-words">{t}</li>)}</ul>
+              </li>
+            )}</More>
+          </ol>
+        </Card>
+      )}
+    </Page>
+  )
+}

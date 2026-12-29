@@ -93,6 +93,9 @@ export function notesFrom(records: AnyRecord[]): Note[] {
       case 'answer': add(r, 'Günün sorusu', 'questions', undefined, r.question, r.text); break
       case 'course': add(r, 'Yolculuk', 'course', r.course, ...r.days.map((d) => d.text)); break
       case 'profile': add(r, 'Olmak istediğim kişi', 'profile', undefined, r.vision, ...r.values, ...r.rules, r.note); break
+      case 'plan': add(r, 'Eğer, o zaman', 'plans', undefined, r.ifText, r.thenText); break
+      case 'decision': add(r, 'Karar', 'decision', r.id, r.question, r.options, r.choice, r.why, r.cost, r.expect, r.result, r.learned); break
+      case 'good': add(r, 'Üç iyi şey', 'good', undefined, ...r.items); break
       case 'dream': add(r, 'Sıradaki hedef', 'dreams', undefined, r.text, r.why); break
       case 'target': add(r, 'Haftanın hedefi', 'week', undefined, r.text); break
     }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Card, Empty } from '../components/Page'
 import { HabitList, habitsFor } from '../components/HabitList'
 import { Plant } from '../components/Plant'
@@ -17,7 +18,17 @@ export function Habits() {
   const due = habitsFor(live, today)
   const later = live.filter((h) => !due.includes(h))
   const checks = store.of('check')
+  const [sorting, setSorting] = useState(false)
+  const arranging = sorting && live.length > 1
   const count = (h: Habit) => checks.filter((c) => c.habitId === h.id).length
+  const small = live.every((h) => stageOf(count(h)) <= 2)
+
+  /** Numbers every habit afresh, so ties from older ones cannot stick. */
+  const move = (from: number, to: number) => {
+    const next = [...live]
+    next.splice(to, 0, ...next.splice(from, 1))
+    next.forEach((h, order) => { if (h.order !== order) store.patch(h, { order }) })
+  }
 
   return (
     <div>
@@ -45,7 +56,7 @@ export function Habits() {
                 return (
                   <li key={h.id}>
                     <button type="button" onClick={() => open('habit', h.id)} className="w-full text-center">
-                      <Plant key={stageOf(n)} kind={h.plant} stage={stageOf(n)} className="mx-auto h-28 animate-grow" />
+                      <Plant key={stageOf(n)} kind={h.plant} stage={stageOf(n)} low={small} className={`mx-auto w-full animate-grow ${small ? 'h-20' : 'h-28'}`} />
                       <span className="mt-1 line-clamp-2 text-sm leading-tight break-words">{h.name}</span>
                       <span className="block text-sm text-soft">{stages[stageOf(n)]!.name}, {times(h, n)}</span>
                     </button>
@@ -56,8 +67,22 @@ export function Habits() {
           </Card>
 
           <Card>
-            <h2 className="font-serif text-2xl">Bugün</h2>
-            {due.length ? <HabitList day={today} habits={due} /> : <p className="mt-2 text-soft">Bugün için planlı bir alışkanlık yok.</p>}
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="font-serif text-2xl">Bugün</h2>
+              {live.length > 1 && <button type="button" aria-pressed={arranging} onClick={() => setSorting(!arranging)} className="min-h-11 text-pen underline underline-offset-4">{arranging ? 'Tamam' : 'Sırala'}</button>}
+            </div>
+            {arranging ? (
+              <ul className="divide-y divide-rule">
+                {live.map((h, i) => (
+                  <li key={h.id} className="flex items-center gap-1 py-1">
+                    <span className="min-w-0 flex-1 break-words">{h.name}</span>
+                    {([[-1, '↑', 'yukarı taşı'], [1, '↓', 'aşağı taşı']] as const).map(([by, sign, label]) => (
+                      <button key={by} type="button" aria-label={`${h.name}: ${label}`} disabled={!live[i + by]} onClick={() => move(i, i + by)} className="grid size-12 place-items-center rounded-xl text-2xl text-pen disabled:opacity-30">{sign}</button>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            ) : due.length ? <HabitList day={today} habits={due} /> : <p className="mt-2 text-soft">Bugün için planlı bir alışkanlık yok.</p>}
           </Card>
 
           {later.length > 0 && (

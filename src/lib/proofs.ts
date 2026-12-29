@@ -14,6 +14,7 @@ export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
     })),
     ...ofKind(records, 'belief').flatMap((b) => b.evidence.map((e, i) => ({ id: `${b.id}-${i}`, date: e.date, text: e.text, from: b.fresh }))),
     ...ofKind(records, 'experiment').filter((e) => e.done && e.learned.trim()).map((e) => ({ id: e.id, date: e.date, text: e.learned.trim(), from: 'Deneyden öğrendiğim' })),
+    ...ofKind(records, 'decision').filter((d) => d.done && d.learned.trim()).map((d) => ({ id: d.id, date: d.lookedOn ?? d.date, text: d.learned.trim(), from: 'Karardan öğrendiğim' })),
     ...ofKind(records, 'target').filter((t) => t.done).map((t) => ({ id: t.id, date: t.date, text: t.text, from: 'Haftanın hedefi' })),
   ].sort((a, b) => b.date.localeCompare(a.date))
 }

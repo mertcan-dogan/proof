@@ -48,10 +48,12 @@ const blooms: [number, number, number][][] = [
 const tops = [90, 77, 55, 38, 24, 18]
 
 /** A habit as a plant. It only ever grows. */
-export function Plant({ kind, stage, close, className = '' }: {
+export function Plant({ kind, stage, close, low, className = '' }: {
   kind: number; stage: number
   /** Framed tightly, for small sizes. */
   close?: boolean
+  /** Fills its box from the ground up, cutting empty air above small plants. */
+  low?: boolean
   className?: string
 }) {
   const size = [38, 44, 60, 72, 88, 96][stage]!
@@ -67,7 +69,7 @@ export function Plant({ kind, stage, close, className = '' }: {
     )
   }
   return (
-    <svg viewBox={close ? `${40 - size / 2} ${95 - size} ${size} ${size}` : '0 0 80 100'} aria-hidden className={className}>
+    <svg viewBox={close ? `${40 - size / 2} ${95 - size} ${size} ${size}` : '0 0 80 100'} aria-hidden className={className} preserveAspectRatio={low ? 'xMidYMax slice' : undefined}>
       <path d="M20 92c4-7 11-9 20-9s16 2 20 9z" fill="var(--color-soil)" />
       {stage === 0 && <ellipse cx="40" cy="83" rx="4.500" ry="3.200" fill="var(--color-sun)" transform="rotate(-20 40 83)" />}
       <g className="origin-bottom">{parts}</g>

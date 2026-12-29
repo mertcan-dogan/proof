@@ -122,7 +122,16 @@ export function StoreProvider({ children, onUnreadable }: { children: ReactNode;
   }, [send])
 
   const store = useMemo<Store | null>(
-    () => all && { all, of: (kind) => ofKind(all, kind), ...actions },
+    () => {
+      if (!all) return null
+      // Sorted out once per change. Callers get a copy, because some sort it.
+      const sorted = new Map<Kind, AnyRecord[]>()
+      const of = <K extends Kind>(kind: K) => {
+        if (!sorted.has(kind)) sorted.set(kind, ofKind(all, kind) as unknown as AnyRecord[])
+        return [...sorted.get(kind)!] as unknown as RecordOf<K>[]
+      }
+      return { all, of, ...actions }
+    },
     [all, actions],
   )
 

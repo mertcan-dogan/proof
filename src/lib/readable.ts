@@ -81,6 +81,16 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
     out.push(`${b.old} → ${b.fresh}`)
     for (const e of b.evidence) out.push(`- ${formatFullDay(e.date)}: ${e.text}`)
   })
+  section('KARARLARIM', byDate(ofKind(records, 'decision').filter((d) => d.made)), (d) => {
+    out.push(`${formatFullDay(d.date)}: ${d.question}`)
+    line('Seçimim', d.choice)
+    line('Nedenim', d.why)
+    line('Beklediğim', d.expect)
+    line('Olan', d.result)
+    line('Öğrendiğim', d.learned)
+  })
+  section('EĞER, O ZAMAN PLANLARIM', ofKind(records, 'plan'), (p) => out.push(`Eğer ${p.ifText}, o zaman ${p.thenText}. (${p.used.length} gün uyguladım)`))
+  section('İYİ GİDEN ŞEYLER', byDate(ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim()))), (g) => out.push(`${formatFullDay(g.date)}: ${g.items.map((t) => t.trim()).filter(Boolean).join(' / ')}`))
   section('CEVAPLARIM', byDate(ofKind(records, 'answer').filter((a) => a.text.trim())), (a) => out.push(`${formatFullDay(a.date)}, ${a.question}`, a.text))
   section('YOLCULUK NOTLARIM', ofKind(records, 'course'), (c) => { for (const d of c.days) out.push(`- ${formatFullDay(d.date)}: ${d.text}`) })
   // A sealed letter stays sealed here too.

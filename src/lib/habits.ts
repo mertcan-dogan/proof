@@ -1,13 +1,10 @@
-import { addDays, daysBetween, weekOf, type DayKey } from './dates'
+import { addDays, weekday, type DayKey } from './dates'
 import type { RecordOf } from './records'
 
 export type Habit = RecordOf<'habit'>
 export type Check = RecordOf<'check'>
 
 export const checkId = (habitId: string, day: DayKey) => `check:${day}:${habitId}`
-
-/** 0 for Monday. */
-export const weekday = (day: DayKey) => daysBetween(weekOf(day), day)
 
 export const isDue = (h: Habit, day: DayKey) => day >= h.date && h.days.includes(weekday(day))
 

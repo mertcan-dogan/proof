@@ -71,6 +71,15 @@ const kinds = {
   target: shape({ goalId: filled, text: filled, done: flag }),
   /** Something to want later, so it doesn't pull at the goal of now. */
   dream: shape({ text: filled, why: text, done: flag }),
+  /** A decision made ahead for a hard moment, and the days it was used. */
+  plan: shape({ ifText: filled, thenText: filled, used: listOf(day) }),
+  /** A choice, what was expected of it, and a look back. */
+  decision: shape({
+    question: text, options: text, choice: text, why: text, cost: text, expect: text, sure: percent, due: day, made: flag,
+    result: text, outcome: orNull(oneOf('better', 'same', 'worse')), again: orNull(flag), learned: text, done: flag, lookedOn: orNull(day),
+  }),
+  /** Three things that went well. One record a day. */
+  good: shape({ items: listOf(text) }),
   /** What has already been shown, so nothing is repeated. One record. */
   seen: shape({ badges: listOf(text), hidden: dated }),
 }

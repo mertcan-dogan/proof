@@ -13,6 +13,7 @@ import { BeliefPage, Beliefs } from './screens/Beliefs'
 import { BreathPage, FocusPage, HardPage } from './screens/Calm'
 import { MissionPage, TraitPage, Traits } from './screens/Character'
 import { CoursePage, Courses } from './screens/Courses'
+import { DecisionPage, Decisions } from './screens/Decisions'
 import { Dreams } from './screens/Dreams'
 import { ExperimentPage, Experiments } from './screens/Experiments'
 import { Grow } from './screens/Grow'
@@ -22,13 +23,16 @@ import { HabitPage } from './screens/HabitPage'
 import { Habits } from './screens/Habits'
 import { History } from './screens/History'
 import { LetterPage, Letters } from './screens/Letters'
+import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { ReminderPage } from './screens/Reminder'
-import { CompassPage, ProfilePage, QuestionsPage } from './screens/Self'
+import { CompassPage, GoodPage, ProfilePage, QuestionsPage } from './screens/Self'
 import { Setup } from './screens/Setup'
 import { ThoughtPage, Thoughts } from './screens/Thoughts'
+import { StoryPage } from './screens/Story'
 import { Today } from './screens/Today'
 import { Week } from './screens/Week'
+import { YearPage } from './screens/Year'
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; goals: Goal[] }
 
@@ -263,6 +267,12 @@ function OpenPage({ page: { name, id }, goal, goals }: { page: Page; goal: Goal;
     case 'reminder': return <ReminderPage />
     case 'dreams': return <Dreams />
     case 'guide': return <Guide />
+    case 'plans': return <Plans goal={goal} id={id} />
+    case 'decisions': return <Decisions />
+    case 'decision': return <DecisionPage id={id} />
+    case 'good': return <GoodPage />
+    case 'story': return <StoryPage goals={goals} id={id} />
+    case 'year': return <YearPage />
     case 'week': return null
   }
 }

@@ -14,6 +14,9 @@ export function DayRecords({ day }: { day: DayKey }) {
   const notes: [string, ReactNode][] = [
     ...store.of('mission').filter((m) => m.done && m.date === day).map((m) => [`${traitOf(m.trait)?.name ?? 'Karakter'} görevi`, m.note ? `${m.text}\n${m.note}` : m.text] as [string, ReactNode]),
     ...store.of('answer').filter((a) => a.date === day && a.text.trim()).map((a) => [a.question, a.text] as [string, ReactNode]),
+    ...store.of('good').filter((g) => g.date === day && g.items.some((t) => t.trim())).map((g) => ['İyi giden şeyler', g.items.filter((t) => t.trim()).join('\n')] as [string, ReactNode]),
+    ...store.of('decision').filter((d) => d.lookedOn === day && d.learned.trim()).map((d) => ['Karardan öğrendiğim', d.learned] as [string, ReactNode]),
+    ...store.of('decision').filter((d) => d.made && d.date === day).map((d) => ['Karar', `${d.question}\n${d.choice}`] as [string, ReactNode]),
     ...store.of('thought').filter((t) => t.done && t.date === day).map((t) => ['Tarttığım düşünce', t.balanced] as [string, ReactNode]),
     ...store.of('belief').flatMap((b) => b.evidence.filter((e) => e.date === day).map((e) => [`Kanıt: ${b.fresh}`, e.text] as [string, ReactNode])),
     ...store.of('course').flatMap((c) => c.days.filter((d) => d.date === day).map((d) => ['Yolculuk notum', d.text] as [string, ReactNode])),

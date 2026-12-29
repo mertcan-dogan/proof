@@ -23,6 +23,9 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
   const test = ofKind(records, 'experiment').find((e) => e.started && !e.done && e.due <= today)
   if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id }
 
+  const decision = ofKind(records, 'decision').find((d) => d.made && !d.done && d.due <= today)
+  if (decision) yield { id: `decision-${decision.id}`, title: 'Bir kararına dönüp bakma zamanı', text: decision.question, button: 'Karara bak', page: 'decision', target: decision.id }
+
   const recent = entries.filter((e) => e.date < today && e.date >= addDays(today, -7))
   const plans = recent.filter((e) => e.obstacleShowed)
   if (plans.length >= 3 && plans.filter((e) => e.usedPlan).length <= 1) {
@@ -51,6 +54,7 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
   else if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
   else if (days >= 4 && !ofKind(records, 'profile').length) yield { id: 'new-profile', title: 'Bir yıl sonraki sıradan bir günün nasıl?', text: 'Nereye gittiğini bilmek bugünkü adımı kolaylaştırır.', button: 'Yönümü yaz', page: 'profile' }
   else if (days >= 5 && !ofKind(records, 'letter').length) yield { id: 'new-letter', title: '28 gün sonraki sana yaz', text: 'Kısa bir mektup. O gün gelene kadar mühürlü kalır.', button: 'Mektup yaz', page: 'letter' }
+  else if (days >= 6 && !ofKind(records, 'plan').length) yield { id: 'new-plan', title: 'Seni en çok zorlayan an hangisi?', text: 'O an için şimdiden küçük bir karar ver: eğer olursa, o zaman ne yapacaksın?', button: 'Plan yaz', page: 'plans', target: 'new' }
   else if (days >= 7 && !ofKind(records, 'course').length) yield { id: 'new-course', title: 'Yedi duraklı bir yolculuk', text: 'Erteleme, öz güven, endişe… Birinde yürümek ister misin?', button: 'Yolculuklara bak', page: 'courses' }
 }
 

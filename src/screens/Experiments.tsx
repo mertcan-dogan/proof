@@ -62,10 +62,17 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   }
   const when = [['Bugün', 0], ['Yarın', 1], ['3 gün sonra', 3], ['Bir hafta sonra', 7]] as const
 
+  const remove = <Button kind="quiet" onClick={() => setAsking(true)}>Bu deneyi sil</Button>
+  const confirm = asking && (
+        <Confirm title="Bu deney silinsin mi?" confirmLabel="Deneyi sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(id!); back() }}>
+          Tahminin ve yazdığın sonuç silinir. Bu geri alınamaz.
+        </Confirm>
+      )
+
   if (!e.started) {
     return (
       <Steps
-        name="Yeni deney" doneLabel="Deneyi başlat"
+        name="Yeni deney" doneLabel="Deneyi başlat" foot={saved && <>{remove}{confirm}</>}
         onDone={() => { change({ started: true }); back() }}
         steps={[
           {
@@ -101,10 +108,11 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   if (reporting) {
     return (
       <Steps
-        name="Deneyin sonucu" doneLabel="Deneyi bitir"
+        name="Deneyin sonucu" doneLabel="Deneyi bitir" onBack={() => setReporting(false)}
         onDone={() => {
-          change({ done: true, date: today })
           setReporting(false)
+          if (e.done) return
+          change({ done: true, date: today })
           celebrate({ art: <span className="text-pen"><Flask /></span>, title: 'Bir tahmini sınadın', text: 'Sonuç ne olursa olsun artık daha çok şey biliyorsun.' })
         }}
         steps={[
@@ -148,12 +156,8 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
         </dl>
       </Card>
       <Button wide={!e.done} kind={e.done ? 'quiet' : 'main'} onClick={() => setReporting(true)}>{e.done ? 'Sonucu düzenle' : 'Denedim, sonucu yaz'}</Button>
-      <Button kind="quiet" onClick={() => setAsking(true)}>Bu deneyi sil</Button>
-      {asking && (
-        <Confirm title="Bu deney silinsin mi?" confirmLabel="Deneyi sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(id!); back() }}>
-          Tahminin ve yazdığın sonuç silinir. Bu geri alınamaz.
-        </Confirm>
-      )}
+      {remove}
+      {confirm}
     </Page>
   )
 }

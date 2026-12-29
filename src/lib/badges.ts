@@ -41,7 +41,7 @@ export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[],
   const experiments = ofKind(records, 'experiment').filter((e) => e.done).length
   const evidence = ofKind(records, 'belief').reduce((n, b) => n + b.evidence.length, 0)
   const minutes = ofKind(records, 'session').reduce((n, s) => n + s.minutes, 0)
-  const plans = entries.filter((e) => e.obstacleShowed && e.usedPlan).length
+  const plans = entries.filter((e) => e.obstacleShowed && e.usedPlan).length + ofKind(records, 'plan').reduce((n, p) => n + p.used.length, 0)
   const tiny = checks.filter((c) => c.size === 'tiny').length + entries.filter((e) => e.did === 'partly').length
   const b = (id: string, name: string, about: string, have: number, need: number): Badge => ({ id, name, about, have: Math.min(have, need), need })
   return [
@@ -68,6 +68,8 @@ export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[],
     b('deney', 'Deneyci', 'Bir tahminini gerçekte sınadın.', experiments, 1),
     b('hikaye', 'Yeni hikâye', 'Yeni hikâyene 10 kanıt topladın.', evidence, 10),
     b('odak', 'Derin su', 'Toplam 120 dakika odaklandın.', minutes, 120),
+    b('karar', 'Karar sahibi', 'Bir kararına dönüp baktın.', ofKind(records, 'decision').filter((d) => d.done).length, 1),
+    b('iyi-10', 'İyi gözlemci', 'On gün iyi giden şeyleri yazdın.', ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim())).length, 10),
     b('yol', 'Yolcu', 'Bir yolculuğu tamamladın.', ofKind(records, 'course').filter((c) => c.endedAt).length, 1),
     b('hedef', 'Yeni sayfa', '28 günü bitirip yeni bir hedefe geçtin.', goals.filter((g) => g.status === 'archived').length, 1),
     b('gun-50', 'Elli iyi gün', 'Elli ayrı günde kendin için bir şey yaptın.', days.size, 50),

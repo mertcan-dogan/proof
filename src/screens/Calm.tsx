@@ -9,6 +9,7 @@ import { useNav } from '../lib/nav'
 import { allProofs, somePastProofs, type Proof } from '../lib/proofs'
 import { useStore } from '../lib/store'
 import type { Entry, Goal } from '../lib/types'
+import { PlanList } from './Plans'
 import { clock, useCountdown } from '../lib/useCountdown'
 import { useToday } from '../lib/useToday'
 
@@ -70,9 +71,9 @@ export function BreathPage() {
   }
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center">
-      <div className="relative grid size-64 place-items-center">
+      <div className="relative grid aspect-square w-64 max-w-[78vw] place-items-center">
         <span
-          aria-hidden className="absolute size-64 animate-breathe rounded-full bg-partly"
+          aria-hidden className="absolute size-full animate-breathe rounded-full bg-partly"
         />
         <p aria-live="polite" className="relative font-serif text-4xl">{inhale ? 'Al' : 'Ver'}</p>
       </div>
@@ -196,6 +197,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
   const helpful = (tool: string) => moments.filter((m) => m.tool === tool && m.helped).length
   const proofs = allProofs(entries, store.all)
   const note = store.of('profile')[0]?.note.trim()
+  const plans = store.of('plan').sort((a, b) => b.used.length - a.used.length).slice(0, 4)
   const hard = hards.find((h) => h.id === id)
 
   if (!hard) {
@@ -205,6 +207,12 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
           <Card tone="wash">
             <p className="text-soft">Kendine yazdığın not</p>
             <p className="mt-1 font-serif text-xl break-words whitespace-pre-wrap">{note}</p>
+          </Card>
+        )}
+        {plans.length > 0 && (
+          <Card>
+            <h2 className="font-serif text-xl">Hazır planların</h2>
+            <PlanList plans={plans} />
           </Card>
         )}
         <Card rows>

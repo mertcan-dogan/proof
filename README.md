@@ -20,10 +20,11 @@ journals.
   evening, this week's target and today's habits.
 - **Alışkanlık** (Habits): habits to build or leave behind. Each grows a plant
   that never wilts.
-- **Gelişim** (Growth): character missions, tools for weighing thoughts, letters
-  to your future self, seven-stop courses, focus timer, breathing, hard moments.
-- **Geçmiş** (Past): calendar, search and the weekly review.
-- **İlerleme** (Progress): evidence, badges, patterns, reminders and backup.
+- **Gelişim** (Growth): character missions, tools for weighing thoughts, if-then
+  plans, a decision notebook, letters to your future self, seven-stop courses, focus timer, breathing, hard moments.
+- **Geçmiş** (Past): calendar, search, the weekly review and the year at a
+  glance.
+- **İlerleme** (Progress): evidence, badges, the story of your 28 days, tips, reminders and backup.
 
 Only Today is needed. Everything else is optional.
 
@@ -72,6 +73,7 @@ güncelle**. Your entries are kept.
 - `src/lib/db.ts` is the only code that touches storage (IndexedDB). To change
   the stored shape, raise the version there and only ever add steps.
 - `src/lib/records.ts` defines habits, missions, thoughts and the rest. New
-  fields need a default, because records already on the phone lack them.
+  fields need a default, because records already on the phone lack them. A new
+  kind needs a new backup format number.
 - `src/content/` holds the traits, missions, questions and courses.
 - `src/lib/backup.ts` defines and checks the backup file format.

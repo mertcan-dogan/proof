@@ -2,7 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNav } from '../lib/nav'
 import { Button } from './ui'
 
-export function Page({ title, lead, children, action }: { title: string; lead?: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export function Page({ title, lead, children, action, onBack }: {
+  title: string; lead?: ReactNode; children?: ReactNode; action?: ReactNode
+  /** For a form that belongs to a page: closes it instead of leaving the page. */
+  onBack?: () => void
+}) {
   const { back } = useNav()
   const heading = useRef<HTMLHeadingElement>(null)
   // So a screen reader starts at the new page's name.
@@ -10,7 +14,7 @@ export function Page({ title, lead, children, action }: { title: string; lead?: 
   return (
     <div>
       <div className="flex min-h-12 items-center justify-between">
-        <Button kind="quiet" onClick={back}>‹ Geri</Button>
+        <Button kind="quiet" onClick={onBack ?? back}>‹ Geri</Button>
         {action}
       </div>
       <h1 ref={heading} tabIndex={-1} className="mt-2 font-serif text-4xl leading-tight break-words outline-none">{title}</h1>
@@ -59,8 +63,8 @@ export interface Step {
 
 /** One question at a time, with the way back always open. */
 export function Steps({
-  name, steps, doneLabel, onDone, start = 0,
-}: { name: string; steps: Step[]; doneLabel: string; onDone: () => void; start?: number }) {
+  name, steps, doneLabel, onDone, start = 0, onBack, foot,
+}: { name: string; steps: Step[]; doneLabel: string; onDone: () => void; start?: number; onBack?: () => void; foot?: ReactNode }) {
   const { back } = useNav()
   const [at, setAt] = useState(start)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -82,7 +86,7 @@ export function Steps({
   return (
     <div>
       <div className="flex min-h-12 items-center justify-between">
-        <Button kind="quiet" onClick={() => (at ? go(at - 1) : back())}>‹ Geri</Button>
+        <Button kind="quiet" onClick={() => (at ? go(at - 1) : (onBack ?? back)())}>‹ Geri</Button>
         <p className="text-soft">{name}</p>
       </div>
       <div
@@ -101,6 +105,7 @@ export function Steps({
           {at === last ? doneLabel : (step.next ?? 'Devam')}
         </Button>
       </div>
+      {foot && <div className="mt-4">{foot}</div>}
     </div>
   )
 }
@@ -148,3 +153,14 @@ export function Picks({ label, options, on, onToggle }: { label: string; options
 }
 
 export const toggled = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
+
+/** The rows of a long list, a part at a time. Goes inside a list. */
+export function More<T>({ items, children, count = 20 }: { items: T[]; children: (item: T) => ReactNode; count?: number }) {
+  const [shown, setShown] = useState(count)
+  return (
+    <>
+      {items.slice(0, shown).map(children)}
+      {items.length > shown && <li className="py-2"><Button kind="quiet" onClick={() => setShown(shown + count * 2)}>Daha eskileri göster</Button></li>}
+    </>
+  )
+}

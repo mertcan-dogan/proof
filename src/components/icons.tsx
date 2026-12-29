@@ -40,3 +40,6 @@ export const Medal = () => <Line><circle cx="12" cy="14.500" r="5.500" /><path d
 export const Bell = () => <Line><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4" /></Line>
 export const Rise = () => <Line><path d="M3.500 19.500h4.500V15h4.500v-4.500H17V6h3.500M14 6h3M4 11l5-5M9 9.500V6H5.500" /></Line>
 export const Star = () => <Line><path d="M12 4l2.400 5 5.500.7-4 3.800 1 5.500L12 16.300 7.100 19l1-5.500-4-3.800 5.500-.7z" /></Line>
+export const Fork = () => <Line><path d="M12 20.500V13M12 13C12 9 6.500 10 6.500 5M12 13c0-4 5.500-3 5.500-8M4 7l2.500-2.500L9 7M15 7l2.500-2.500L20 7" /></Line>
+export const Shield = () => <Line><path d="M12 3.500l7.500 2.500v5.500c0 4.500-3 7.500-7.500 9.500-4.500-2-7.500-5-7.500-9.500V6zM9 12l2 2 4-4.500" /></Line>
+export const Three = () => <Line><path d="M4 7l1.500 1.500L8 5.500M4 13l1.500 1.500L8 11.500M4 19l1.500 1.500L8 17.500M11.500 7H20M11.500 13H20M11.500 19H20" /></Line>

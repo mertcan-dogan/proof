@@ -59,11 +59,12 @@ export function Watcher({ goals }: { goals: Goal[] }) {
   useSettledTimer()
   useEffect(() => {
     if (!entries) return
-    const all = badgesFor(goals, entries, store.all, today)
-    const fresh = earned(all).filter((b) => !badges?.includes(b.id))
-    if (!fresh.length) return
-    // Waits a moment so the badge follows the thing that earned it.
+    // Waits a moment so the badge follows the thing that earned it, and so
+    // nothing is counted while someone is still typing.
     const t = setTimeout(() => {
+      const all = badgesFor(goals, entries, store.all, today)
+      const fresh = earned(all).filter((b) => !badges?.includes(b.id))
+      if (!fresh.length) return
       setBadges([...(badges ?? []), ...fresh.map((b) => b.id)])
       const first = fresh[0]!
       celebrate({

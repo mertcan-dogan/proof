@@ -74,7 +74,7 @@ describe('checking a backup file', () => {
       return problemWith(JSON.stringify(copy))
     }
     expect(change(() => {})).toBe('accepted')
-    expect(change((b) => (b.format = 3))).toBe('newer')
+    expect(change((b) => (b.format = 4))).toBe('newer')
     expect(change((b) => delete b.entries)).toBe('damaged')
     expect(change((b) => (b.entries[0].date = '2027-02-30'))).toBe('damaged')
     expect(change((b) => (b.entries[0].mood = 9))).toBe('damaged')

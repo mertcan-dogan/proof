@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
 import { nudgeFor } from '../lib/coach'
 import { GOAL_DAYS, goalDayNumber, type DayKey } from '../lib/dates'
@@ -6,9 +7,11 @@ import { useNav } from '../lib/nav'
 import { useSeen } from '../lib/seen'
 import { useStore } from '../lib/store'
 import type { Entry, Goal } from '../lib/types'
-import { QuestionCard } from '../screens/Self'
+import { GoodCard, QuestionCard } from '../screens/Self'
 import { HabitList, habitsFor } from './HabitList'
 import { Card, Row } from './Page'
+import { allProofs } from '../lib/proofs'
+import { proofFromBefore } from '../lib/story'
 import { TargetCard } from './Target'
 import { TraitIcon } from './TraitIcon'
 import { Button } from './ui'
@@ -33,6 +36,7 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
   const count = focus ? doneMissions(missions, focus.id).length : 0
   const doneToday = focus && missions.some((m) => m.focusId === focus.id && m.done && m.date === day)
   const nudge = nudgeFor(entries, store.all, day)
+  const memory = evening ? null : proofFromBefore(allProofs(entries, store.all).filter((p) => !p.id.startsWith('target:')), day)
 
   return (
     <div className="mt-4 space-y-4">
@@ -61,7 +65,7 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
         </Card>
       )}
 
-      {evening && <Card><p className="mb-1 text-soft">Günün sorusu (isteğe bağlı)</p><QuestionCard day={day} /></Card>}
+      {evening && <EveningCard day={day} />}
 
       {nudge && (
         <Card tone="wash" key={nudge.id}>
@@ -73,6 +77,36 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
           </div>
         </Card>
       )}
+
+      {!nudge && memory && (
+        <Card tone="wash">
+          <p className="text-soft">{memory.ago}{memory.proof.from && `, ${memory.proof.from}`}</p>
+          <p className="mt-1 font-serif text-xl leading-snug break-words whitespace-pre-wrap">{memory.proof.text}</p>
+        </Card>
+      )}
     </div>
+  )
+}
+
+const LIKES = 'proof-evening'
+
+/** One optional thing to write in the evening. The phone remembers which kind is preferred. */
+function EveningCard({ day }: { day: DayKey }) {
+  const [kind, setKind] = useState<string>(() => {
+    try { return localStorage.getItem(LIKES) ?? 'question' } catch { return 'question' }
+  })
+  const pick = (k: string) => {
+    setKind(k)
+    try { localStorage.setItem(LIKES, k) } catch { /* Asked again next time. */ }
+  }
+  return (
+    <Card>
+      <div role="group" aria-label="İsteğe bağlı" className="-mt-2 mb-3 flex gap-5">
+        {([['question', 'Günün sorusu'], ['good', 'Üç iyi şey']] as const).map(([id, name]) => (
+          <button key={id} type="button" aria-pressed={kind === id} onClick={() => pick(id)} className={`min-h-11 border-b-2 ${kind === id ? 'border-pen font-medium text-pen' : 'border-transparent text-soft'}`}>{name}</button>
+        ))}
+      </div>
+      {kind === 'good' ? <GoodCard day={day} /> : <QuestionCard day={day} />}
+    </Card>
   )
 }

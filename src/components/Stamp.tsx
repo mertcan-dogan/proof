@@ -65,7 +65,7 @@ export function StampCard({ stamps }: { stamps: Entry[] }) {
       <p className="text-soft">
         {stamps.length ? 'Kanıtını okumak için bir mühre dokun.' : 'Adım attığın her gün buraya bir mühür basarsın.'}
       </p>
-      <ul className="mt-4 grid grid-cols-7 gap-1">
+      <ul className="-mx-2 mt-4 grid grid-cols-7 gap-0.5">
         {Array.from({ length: places }, (_, i) => {
           const e = stamps[i]
           if (!e) return <li key={i} aria-hidden className="grid aspect-square place-items-center"><span className="size-3/5 rounded-full border border-dashed border-rule" /></li>

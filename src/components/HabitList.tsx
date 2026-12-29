@@ -76,7 +76,7 @@ function HabitRow({ habit, day, showPlant }: { habit: Habit; day: DayKey; showPl
           {([['full', 'Tamamı'], ['tiny', `Küçük hâli: ${tiny}`]] as const).map(([size, label]) => (
             <button
               key={size} type="button" aria-pressed={done.size === size} onClick={() => mark(habit, day, size)}
-              className={`min-h-11 min-w-0 truncate rounded-full px-4 ${done.size === size ? 'bg-wash font-medium text-pen' : 'text-soft'}`}
+              className={`min-h-11 min-w-0 rounded-2xl px-4 py-1.5 break-words ${done.size === size ? 'bg-wash font-medium text-pen' : 'text-soft'}`}
             >
               {label}
             </button>

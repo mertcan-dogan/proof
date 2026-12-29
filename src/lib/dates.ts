@@ -39,7 +39,10 @@ export function isDayKey(value: unknown): value is DayKey {
 }
 
 export function addDays(day: DayKey, count: number): DayKey {
-  return new Date(toUtc(day) + count * DAY_MS).toISOString().slice(0, 10)
+  // Built by hand: over years of habits this runs tens of thousands of times.
+  const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8) + count))
+  const two = (n: number) => (n < 10 ? `0${n}` : n)
+  return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`
 }
 
 export function daysBetween(from: DayKey, to: DayKey): number {
@@ -92,8 +95,11 @@ export function formatFullDay(day: DayKey): string {
 // Weeks, named by their Monday
 
 export function weekOf(day: DayKey): DayKey {
-  return addDays(day, -((new Date(toUtc(day)).getUTCDay() + 6) % 7))
+  return addDays(day, -weekday(day))
 }
+
+/** 0 for Monday. */
+export const weekday = (day: DayKey) => (new Date(toUtc(day)).getUTCDay() + 6) % 7
 
 export function isSunday(day: DayKey): boolean {
   return addDays(weekOf(day), 6) === day
