@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyEntry, type Goal } from '../lib/types'
-import { saysAlready, widgetLink, widgetNews, type Times } from '../lib/widget'
+import type { RecordOf } from '../lib/records'
+import { settingsOf } from '../lib/watch'
+import { saysAlready, shareWatch, watchFor, widgetLink, widgetNews, type Times } from '../lib/widget'
 import code from './scriptable.js?raw'
 
 /** Stands in for the Scriptable app: remembers what is written, and collects the words on the widget. */
@@ -24,7 +26,7 @@ const anything = (texts: string[]): never => new Proxy({}, {
   get: (_, key) => key === 'then' ? undefined : key === 'addText' ? (t: string) => (texts.push(t), anything(texts)) : () => anything(texts),
   set: () => true,
 }) as never
-async function run(at: string, { link, family = 'medium', decoded = true }: { link?: string; family?: string; decoded?: boolean } = {}) {
+async function run(at: string, { link, family = 'medium', decoded = true, parameter = '' }: { link?: string; family?: string; decoded?: boolean; parameter?: string } = {}) {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) })
   const texts: string[] = []
   const raw = link?.split('?d=')[1]
@@ -34,7 +36,7 @@ async function run(at: string, { link, family = 'medium', decoded = true }: { li
       documentsDirectory: () => '/d', joinPath: (a: string, b: string) => `${a}/${b}`, fileExists: (p: string) => phone.has(p),
       readString: (p: string) => phone.get(p), writeString: (p: string, t: string) => phone.set(p, t),
     }) },
-    args: { queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
+    args: { widgetParameter: parameter, queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
     config: { runsInWidget: !link, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {} },
     Color: Object.assign(function () {}, { dynamic: () => ({}) }), Notification: Notice, ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
     Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont'].map((n) => [n, () => ({})]))),
@@ -128,5 +130,50 @@ describe('the home screen widget', () => {
     expect(saysAlready(link('Kapıya çık'), today)).toBe(true)
     await run('2027-01-31T21:00:00Z', { link: widgetLink(link('')) })
     expect(await run('2027-02-01T09:00:00Z')).toContain('Ben her gün yürüyen biriyim.')
+  })
+
+  const seen = (date: string, values: Record<string, number>) => ({ id: `watch:${date}`, type: 'watch', date, createdAt: `${date}T18:50:00Z`, updatedAt: `${date}T18:50:00Z`, values }) as RecordOf<'watch'>
+  const days = [seen('2027-01-04', { steps: 4000, sleep: 420 }), seen('2027-01-05', { steps: 6000, sleep: 455, pulse: 52 })]
+  const settings = settingsOf()
+  settings.metrics = settings.metrics.map((m) => (m.id === 'steps' ? { ...m, target: 8000 } : m))
+  const told = (day: string, entry: Partial<typeof emptyEntry>, next = '') =>
+    widgetNews(goal, day, { ...emptyEntry, ...entry }, 1, { ...emptyEntry, action: next }, null, goal, watchFor(settings, days, day))
+
+  it('is told the chosen numbers, unless they are kept off it or have grown old', () => {
+    expect(watchFor(settings, days, '2027-01-05')).toEqual({ day: '2027-01-05', at: '18.50', items: [
+      { n: 'Adım', t: '6.000', p: 0.75, w: [null, null, null, null, null, 0, 1] }, { n: 'Uyku', t: '7 sa 35 dk', w: [null, null, null, null, null, 0, 1] },
+      { n: 'Dinlenme nabzı', t: '52', w: [null, null, null, null, null, null, 0.5] },
+    ] })
+    expect(watchFor(settings, days, '2027-01-06')?.day).toBe('2027-01-05')
+    expect(watchFor(settings, days, '2027-01-07')).toBeNull()
+    expect(watchFor({ ...settings, metrics: settings.metrics.map((m) => ({ ...m, today: m.id === 'sleep' })) }, days, '2027-01-05')?.items.map((m) => m.n)).toEqual(['Uyku'])
+    shareWatch(false)
+    expect(watchFor(settings, days, '2027-01-05')).toBeNull()
+    shareWatch(true)
+  })
+  it('shows the numbers beside the step, says when they are from, and lets them go', async () => {
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(told('2027-01-05', { action: 'Yaz' })) })
+    for (const family of ['medium', 'large']) expect(await run('2027-01-05T19:00:00Z', { family })).toEqual(expect.arrayContaining(['Yaz', '6.000', '7 sa 35 dk', '52', 'bugün 18.50']))
+    expect(await run('2027-01-05T19:00:00Z', { family: 'small' })).toEqual(['1 mühür', '2. gün', 'Mühür vakti', 'Yaz', 'Adım', '6.000', 'Uyku', '7 sa 35 dk'])
+    expect(await run('2027-01-06T09:00:00Z')).toContain('dün')
+    expect(await run('2027-01-07T09:00:00Z')).not.toContain('6.000')
+  })
+  it('gives the watch a widget of its own when asked, in every size', async () => {
+    expect(await run('2027-01-05T19:00:00Z', { parameter: 'saat', family: 'small' })).toEqual([expect.stringContaining('Proof’ta saatinin sayılarını getir')])
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(told('2027-01-05', { action: 'Yaz' })) })
+    for (const family of ['small', 'medium', 'accessoryRectangular', 'accessoryCircular']) {
+      const said = await run('2027-01-05T19:00:00Z', { parameter: ' Saat', family })
+      expect(said).toContain('6.000')
+      expect(said).not.toContain('Yaz')
+    }
+    expect(await run('2027-01-05T19:00:00Z', { parameter: 'saat', family: 'accessoryInline' })).toEqual(['Adım 6.000'])
+    expect(await run('2027-01-08T19:00:00Z', { parameter: 'saat' })).toContain('3 gün önce')
+  })
+  it('asks for an update when a number changes, not when a day has simply passed', () => {
+    const evening = told('2027-01-05', { action: 'Yaz', did: 'yes' }, 'Oku')
+    const morning = widgetNews(goal, '2027-01-06', { ...emptyEntry, action: 'Oku' }, 1, null, null, goal, watchFor(settings, days, '2027-01-06'))
+    expect(saysAlready(evening, morning)).toBe(true)
+    const more = watchFor(settings, [...days, seen('2027-01-06', { steps: 900 })], '2027-01-06')
+    expect(saysAlready(evening, widgetNews(goal, '2027-01-06', { ...emptyEntry, action: 'Oku' }, 1, null, null, goal, more))).toBe(false)
   })
 })

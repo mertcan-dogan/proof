@@ -1,13 +1,16 @@
 import { isStamped } from './stamps'
 import { addDays, type DayKey } from './dates'
+import type { RecordOf } from './records'
+import { reached, show, type Settings } from './watch'
 import { emptyEntry, type EntryFields, type Goal } from './types'
 
 const SENT = 'proof-widget'
 const TIMES = 'proof-reminder'
 const CODE = 'proof-widget-code'
 const TOLD = 'proof-widget-told'
+const HEALTH = 'proof-widget-watch'
 /** Goes up whenever the script can do something new, so Proof knows an older copy is on the phone. */
-export const CODE_VERSION = '4'
+export const CODE_VERSION = '5'
 
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string | null) => {
@@ -33,10 +36,42 @@ export const keepTimes = (t: Times | null) => write(TIMES, t && JSON.stringify(t
 
 const whoIs = (goal: Goal) => (goal.identity.trim() ? `Ben her gün ${goal.identity.trim()} biriyim.` : '')
 
+/** Whether the watch's numbers go on the widget, where anyone holding the phone can see them. */
+export const sharesWatch = () => read(HEALTH) !== '0'
+export const shareWatch = (on: boolean) => write(HEALTH, on ? null : '0')
+
+export interface WidgetWatch { day: DayKey; /** When they were brought in. */ at: string; items: { n: string; t: string; /** How much of the target. */ p?: number; ok?: true; /** The last seven days, between their lowest and highest. */ w: (number | null)[] }[] }
+
+const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const two = (n: number) => Math.round(n * 100) / 100
+
+/** The numbers chosen for today, at most three, in the order they were put. Older than yesterday, they say nothing about now. */
+export function watchFor(settings: Settings, days: RecordOf<'watch'>[], today: DayKey): WidgetWatch | null {
+  const chosen = settings.metrics.filter((m) => m.today)
+  const last = days.filter((d) => d.date <= today && d.date >= addDays(today, -1) && chosen.some((m) => d.values[m.id] !== undefined)).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  if (!last || !sharesWatch()) return null
+  const by = new Map(days.map((d) => [d.date, d.values]))
+  return {
+    day: last.date, at: clock.format(new Date(last.updatedAt)).replace(':', '.'),
+    items: chosen.filter((m) => last.values[m.id] !== undefined).slice(0, 3).map((m) => {
+      const value = last.values[m.id]!
+      const week = Array.from({ length: 7 }, (_, i) => by.get(addDays(last.date, i - 6))?.[m.id] ?? null)
+      const known = week.filter((v) => v !== null), low = Math.min(...known), high = Math.max(...known)
+      return {
+        n: m.name.slice(0, 40), t: show(m, value).slice(0, 40),
+        ...(m.target && m.aim === 'least' ? { p: two(Math.min(1, value / m.target)) } : {}),
+        ...(reached(m, value) ? { ok: true as const } : {}),
+        w: week.map((v) => (v === null ? null : high > low ? two((v - low) / (high - low)) : 0.5)),
+      }
+    }),
+  }
+}
+
 /** The few lines the home screen widget shows. Nothing else leaves Proof. */
 export function widgetNews(
   goal: Goal, day: DayKey, entry: EntryFields | null, count: number, next?: EntryFields | null, times = reminderTimes(),
   /** The goal tomorrow belongs to, when it is known. */ nextGoal: Goal | null = goal,
+  watch: WidgetWatch | null = null,
 ): string {
   const e = entry ?? emptyEntry
   const tomorrow = next?.action.trim().slice(0, 200) ?? ''
@@ -49,12 +84,13 @@ export function widgetNews(
     written: e.did === 'no',
     ...(tomorrow || anew ? { next: { day: addDays(day, 1), action: tomorrow, ...anew } } : {}),
     ...(times ? { remind: times } : {}),
+    ...(watch ? { watch } : {}),
   })
     // Only plain letters and numbers inside, so it reads the same however often the address is decoded.
     .replace(/[^\x20-\x7e]|[%+&#?]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
-type News = { day: DayKey; action: string; sealed: boolean; written: boolean; next?: { day: DayKey; action: string; start?: DayKey; who?: string } }
+type News = { day: DayKey; action: string; sealed: boolean; written: boolean; next?: { day: DayKey; action: string; start?: DayKey; who?: string }; watch?: WidgetWatch }
 
 /** True when the widget already says this by itself, as on a morning whose step was chosen the evening before. */
 export function saysAlready(last: string, news: string): boolean {
@@ -63,6 +99,8 @@ export function saysAlready(last: string, news: string): boolean {
     const a = JSON.parse(last) as News, b = JSON.parse(news) as News
     if (a.next?.day !== b.day || b.sealed || b.written || b.next) return false
     const { next, ...before } = a
+    // Numbers grown old are left out by the widget too.
+    if (!b.watch) delete before.watch
     const { start, who } = next
     return JSON.stringify({
       ...before, day: next.day, action: next.action, sealed: false, written: false, ...(start ? { start, who, count: 0 } : {}),

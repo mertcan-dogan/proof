@@ -8,7 +8,7 @@ export function WidgetLink({ news }: { news: string }) {
   return (
     <a
       href={widgetLink(news)} onClick={() => keepNews(news)}
-      className="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-edge font-medium text-pen transition-transform active:scale-[0.98]"
+      className="my-4 flex min-h-12 items-center justify-center rounded-xl border border-edge font-medium text-pen transition-transform active:scale-[0.98]"
     >
       Widget’ı güncelle
     </a>

@@ -1,28 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Card, Page } from '../components/Page'
 import { Button } from '../components/ui'
 import { getAllEntries } from '../lib/db'
+import type { Entry } from '../lib/types'
+import { useWidgetWatch } from '../lib/useWatch'
 import { goalFor } from '../lib/goals'
 import { stampsFor } from '../lib/stamps'
 import type { Goal } from '../lib/types'
 import { useToday } from '../lib/useToday'
 import { addDays } from '../lib/dates'
-import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, widgetLink, widgetNews } from '../lib/widget'
+import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, shareWatch, sharesWatch, widgetLink, widgetNews } from '../lib/widget'
 import code from '../widget/scriptable.js?raw'
 
 export function WidgetPage({ goals }: { goals: Goal[] }) {
   const today = useToday()
   const goal = goalFor(goals, today)
-  const [news, setNews] = useState<string | null>(null)
+  const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [sharing, setSharing] = useState(sharesWatch)
+  const watch = useWidgetWatch(today)
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
   const [on, setOn] = useState(() => lastNews() !== null)
   useEffect(() => {
     let live = true
-    if (goal) getAllEntries().then((all) => {
-      if (live) setNews(widgetNews(goal, today, all.find((e) => e.date === today) ?? null, stampsFor(all, goal.id).length, all.find((e) => e.date === addDays(today, 1)), undefined, goalFor(goals, addDays(today, 1))))
-    }, () => {})
+    getAllEntries().then((all) => { if (live) setEntries(all) }, () => {})
     return () => { live = false }
-  }, [goal, goals, today])
+  }, [today])
+  const news = useMemo(() => goal && entries && widgetNews(
+    goal, today, entries.find((e) => e.date === today) ?? null, stampsFor(entries, goal.id).length, entries.find((e) => e.date === addDays(today, 1)), undefined, goalFor(goals, addDays(today, 1)), watch,
+  ), [goal, goals, entries, today, watch])
   const [old, setOld] = useState(() => on && !hasNewestCode())
   const done = () => { keepCode(); setOld(false); setCopied('yes') }
   const copy = () => {
@@ -31,11 +36,11 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
     } catch { setCopied('no') }
   }
   return (
-    <Page title="Widget" lead="Bugünkü adımın ve mühürlerin ana ekranında dursun. Bunun için ücretsiz Scriptable uygulaması gerekiyor.">
+    <Page title="Widget" lead="Bugünkü adımın, mühürlerin ve saatinin sayıları ana ekranında dursun. Bunun için ücretsiz Scriptable uygulaması gerekiyor.">
       {old && (
         <Card tone="wash">
           <h2 className="font-serif text-xl">Widget’ının yeni bir kodu var</h2>
-          <p className="mt-1">Yeni kod sabah ve akşam hatırlatabiliyor, akşamdan seçtiğin adımı sabah kendiliğinden gösteriyor.</p>
+          <p className="mt-1">Yeni görünümde adımının yanında adım sayın, uykun ve nabzın da var.</p>
           <ol className="mt-3 list-inside list-decimal space-y-1">
             <li>Aşağıdan kodu kopyala.</li>
             <li>Scriptable’da Proof’un üstündeki üç noktaya dokun.</li>
@@ -68,6 +73,11 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
             Widget’ı güncelle
           </a>
         )}
+        <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-between gap-4">
+          <span>Saatimin sayılarını da göster</span>
+          <input type="checkbox" checked={sharing} onChange={(e) => { shareWatch(e.target.checked); setSharing(e.target.checked) }} className="size-6 shrink-0 accent-pen" />
+        </label>
+        <p className="text-sm text-soft">Telefonuna bakan herkes bu sayıları görebilir. İlk üçü gösterilir. Hangileri olduğunu ve sırasını Saatin sayfasında, Düzenle’den seçersin.</p>
       </Card>
       <Card>
         <h2 className="font-serif text-xl">3. Ana ekrana ekle</h2>
@@ -78,9 +88,17 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
           <li>Eklenen widget’a basılı tut, Widget’ı Düzenle’ye dokun, Script için Proof’u seç.</li>
         </ol>
       </Card>
+      <Card>
+        <h2 className="font-serif text-xl">Yalnız sağlık widget’ı</h2>
+        <p className="mt-1 text-soft">İstersen saatinin sayıları için ayrı bir widget kurabilirsin. Küçük ve orta boyda, kilit ekranında da çalışır.</p>
+        <ol className="mt-3 list-inside list-decimal space-y-1">
+          <li>Bir Scriptable widget’ı daha ekle ve Script için Proof’u seç.</li>
+          <li>Aynı yerde Parameter kutusuna <strong>saat</strong> yaz.</li>
+        </ol>
+      </Card>
       <Card tone="wash">
-        <p>Widget, Proof’u kendiliğinden okuyamaz. Adımın ya da mührün değişince Bugün sayfasında “Widget’ı güncelle” çıkar. Ona dokunman yeter.</p>
-        <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü ve yarınki adımın, mühür sayın ve hatırlatma saatlerin.</p>
+        <p>Widget, Proof’u kendiliğinden okuyamaz. Adımın, mührün ya da saatinin sayıları değişince Bugün sayfasında “Widget’ı güncelle” çıkar. Ona dokunman yeter.</p>
+        <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü ve yarınki adımın, mühür sayın, hatırlatma saatlerin ve açıksa saatinin son yedi günü.</p>
         {on && <div className="mt-2"><Button kind="quiet" onClick={() => { forgetNews(); setOn(false) }}>Bugün sayfasında artık sorma</Button></div>}
       </Card>
     </Page>

@@ -68,6 +68,13 @@ const say = () => {
   }
 }
 const s = say()
+
+/** The watch's numbers, while they are from today or yesterday. A widget of their own shows older ones too, with their age. */
+const onlyWatch = /^\s*(saat|sağlık|saglik)/i.test(String(args.widgetParameter || ''))
+const watch = kept && kept.watch && Array.isArray(kept.watch.items) && kept.watch.items.length ? kept.watch : null
+const ago = watch ? today - dayNumber(watch.day) : 0
+const fresh = watch && ago >= 0 && ago < 2 ? watch : null
+const whenSaid = !watch ? '' : ago <= 0 ? `bugün ${watch.at}` : ago === 1 ? 'dün' : `${ago} gün önce`
 // A full page stays until the next seal begins a new one.
 const filled = s.count ? ((s.count - 1) % 28) + 1 : 0
 /** Today's own seal, or the one that is waiting. */
@@ -194,14 +201,132 @@ const addText = (to, text, font, color, lines = 1) => {
   return t
 }
 const counted = s.count ? `${s.count} mühür` : 'İlk mührün'
-// The smallest phones have a narrower widget.
-const narrow = Device.screenSize().width < 375
+// Widgets grow with the phone. These are the widths iOS gives them, without the margins.
+const screen = Device.screenSize().width
+// Up to the iPhone mini there is less height as well.
+const narrow = screen < 390
+const wide = (screen < 375 ? 292 : screen < 390 ? 321 : screen < 414 ? 338 : 360) - 32
+
+/** One line of its own, held to the left. */
+const addLine = (to, text, font, color, lines = 1) => {
+  const row = to.addStack()
+  const t = addText(row, text, font, color, lines)
+  row.addSpacer()
+  return t
+}
+const addBar = (to, width, part) => addDrawing(to, width, 4, (c) => {
+  const piece = (w, color) => {
+    const p = new Path()
+    p.addRoundedRect(new Rect(0, 0, w, 4), 2, 2)
+    c.addPath(p)
+    c.setFillColor(color)
+    c.fillPath()
+  }
+  piece(width, white(0.22))
+  if (part > 0) piece(Math.max(4, width * part), white())
+})
+/** The last seven days as one quiet line, the newest marked. Days without a number are passed over. */
+const addTrend = (to, width, height, week) => addDrawing(to, width, height, (c) => {
+  const points = (week || []).map((v, i) => (v === null ? null : new Point(4 + (i / 6) * (width - 8), height - 4 - v * (height - 8)))).filter(Boolean)
+  if (points.length > 1) {
+    const p = new Path()
+    p.addLines(points)
+    c.addPath(p)
+    c.setStrokeColor(white(0.6))
+    c.setLineWidth(1.8)
+    c.strokePath()
+  }
+  points.forEach((q, i) => {
+    const size = i === points.length - 1 ? 3.4 : 1.6
+    c.setFillColor(white(i === points.length - 1 ? 1 : 0.6))
+    c.fillEllipse(new Rect(q.x - size, q.y - size, 2 * size, 2 * size))
+  })
+})
+/** The numbers side by side, each with its name, and its trend or how much of its target is there. */
+const addNumbers = (to, items, width, { size, trend }) => {
+  const gap = 12
+  const each = Math.floor((width - gap * (items.length - 1)) / items.length)
+  const bars = items.some((m) => m.p !== undefined)
+  const row = to.addStack()
+  row.topAlignContent()
+  items.forEach((m, i) => {
+    if (i) row.addSpacer(gap)
+    const one = row.addStack()
+    one.layoutVertically()
+    one.size = new Size(each, 0)
+    addLine(one, m.n, Font.systemFont(11), white(0.8))
+    one.addSpacer(1)
+    addLine(one, m.t, book(size), white())
+    if (trend) {
+      one.addSpacer(3)
+      addTrend(one, each, trend, m.w)
+    }
+    if (bars) {
+      one.addSpacer(4)
+      if (m.p === undefined) one.addSpacer(4)
+      else addBar(one, each, m.p)
+    }
+  })
+}
+const addHeading = (to) => {
+  const row = to.addStack()
+  addText(row, 'Saatinden', Font.mediumSystemFont(12), white(0.82))
+  row.addSpacer()
+  addText(row, whenSaid, Font.systemFont(12), white(0.7))
+}
+
+/** Only the watch, for a widget whose Parameter says "saat". */
+const buildWatch = (w, family) => {
+  if (!watch) {
+    addText(w, 'Proof’ta saatinin sayılarını getir, sonra “Widget’ı güncelle”ye dokun', family.startsWith('accessory') ? Font.systemFont(12) : book(14), white(), 5)
+    return
+  }
+  const [first, ...rest] = watch.items
+  if (family === 'accessoryInline') addText(w, `${first.n} ${first.t}`, Font.systemFont(15), white())
+  else if (family === 'accessoryCircular') {
+    w.addAccessoryWidgetBackground = true
+    addText(w, first.t, Font.boldSystemFont(15), white()).centerAlignText()
+    addText(w, first.n, Font.systemFont(9), white()).centerAlignText()
+  } else if (family === 'accessoryRectangular') {
+    for (const m of watch.items) {
+      const row = w.addStack()
+      addText(row, m.n, Font.systemFont(13), white(0.8))
+      row.addSpacer()
+      addText(row, m.t, Font.semiboldSystemFont(13), white())
+    }
+  } else if (family === 'small') {
+    addLine(w, `${first.n}, ${whenSaid}`, Font.mediumSystemFont(11), white(0.82))
+    w.addSpacer(1)
+    addLine(w, first.t, book(narrow ? 24 : 28), white())
+    w.addSpacer(3)
+    addTrend(w, narrow ? 109 : 118, narrow ? 18 : 26, first.w)
+    w.addSpacer()
+    rest.forEach((m, i) => {
+      if (i) w.addSpacer(3)
+      const row = w.addStack()
+      addText(row, m.n, Font.systemFont(12), white(0.8))
+      row.addSpacer(6)
+      row.addSpacer()
+      addText(row, m.t, Font.semiboldSystemFont(12), white())
+    })
+  } else {
+    addHeading(w)
+    w.addSpacer()
+    addNumbers(w, watch.items, wide, { size: narrow ? 16 : watch.items.length > 2 ? 18 : 24, trend: narrow ? 26 : 36 })
+    w.addSpacer()
+  }
+}
 
 const build = (family) => {
   const w = new ListWidget()
   // Looked at again at the next full hour, so morning and evening change on time.
   w.refreshAfterDate = new Date((Math.floor(now.getTime() / 3600000) + 1) * 3600000 + 5000)
 
+  const own = onlyWatch && !/^(large|extraLarge)$/i.test(family)
+  if (own && family.startsWith('accessory')) {
+    buildWatch(w, family)
+    return w
+  }
   if (family === 'accessoryInline') {
     addText(w, s.sealed ? 'Proof: mühürlendi' : s.main, Font.systemFont(15), white())
     return w
@@ -225,6 +350,40 @@ const build = (family) => {
   gradient.endPoint = new Point(1, 1)
   w.backgroundGradient = gradient
   w.setPadding(16, 16, 16, 16)
+  if (own) {
+    buildWatch(w, family)
+    return w
+  }
+
+  if (family === 'small' && fresh) {
+    w.setPadding(14, 14, 14, 14)
+    const top = w.addStack()
+    top.centerAlignContent()
+    addSeal(top, narrow ? 30 : 36)
+    top.addSpacer(8)
+    const side = top.addStack()
+    side.layoutVertically()
+    addText(side, counted, Font.semiboldSystemFont(12), white())
+    if (s.day) addText(side, s.day, Font.systemFont(11), white(0.8))
+    w.addSpacer()
+    addText(w, s.short, Font.mediumSystemFont(11), white(0.82))
+    w.addSpacer(1)
+    addText(w, s.main, book(14), white(), narrow ? 1 : 2)
+    w.addSpacer()
+    const row = w.addStack()
+    fresh.items.slice(0, 2).forEach((m, i) => {
+      if (i) {
+        row.addSpacer(8)
+        row.addSpacer()
+      }
+      const one = row.addStack()
+      one.layoutVertically()
+      addText(one, ago === 1 ? `${m.n}, dün` : m.n, Font.systemFont(10), white(0.8))
+      addText(one, m.t, Font.semiboldSystemFont(13), white())
+    })
+    if (fresh.items.length === 1) row.addSpacer()
+    return w
+  }
 
   if (family === 'small') {
     const top = w.addStack()
@@ -243,6 +402,47 @@ const build = (family) => {
   }
 
   const large = family !== 'medium'
+  if (fresh) {
+    const long = s.who.length > 34
+    if (large) {
+      addLine(w, s.who || 'Proof', book(long ? 15 : 17), white(), 2)
+      w.addSpacer()
+    }
+    const top = w.addStack()
+    top.centerAlignContent()
+    addSeal(top, large ? (narrow ? 50 : 62) : narrow ? 42 : 50)
+    top.addSpacer(12)
+    const words = top.addStack()
+    words.layoutVertically()
+    // In the medium size who they are becoming gives way to the numbers.
+    const label = s.label === s.who ? s.short : s.label
+    addText(words, s.day ? `${label}, ${s.day}` : label, Font.mediumSystemFont(12), white(0.82))
+    words.addSpacer(2)
+    addText(words, s.main, book(narrow ? 15 : large ? 18 : 16), white(), narrow && !large ? 1 : 2)
+    top.addSpacer()
+    w.addSpacer()
+    if (large) {
+      const panel = w.addStack()
+      panel.layoutVertically()
+      panel.backgroundColor = white(0.1)
+      panel.cornerRadius = 14
+      panel.setPadding(9, 11, 9, 11)
+      addHeading(panel)
+      panel.addSpacer(5)
+      addNumbers(panel, fresh.items, wide - 22, { size: narrow ? 14 : fresh.items.length > 2 ? 17 : 22, trend: narrow ? 18 : 24 })
+      w.addSpacer()
+      const size = narrow ? 18 : long ? 20 : 23
+      const page = w.addStack()
+      page.addSpacer()
+      addPage(page, size, (wide - 7 * size) / 6 > 18 ? 18 : (wide - 7 * size) / 6, narrow ? 3 : 4)
+      page.addSpacer()
+    } else {
+      addHeading(w)
+      w.addSpacer(3)
+      addNumbers(w, fresh.items, wide, { size: narrow ? 15 : fresh.items.length > 2 ? 17 : 20 })
+    }
+    return w
+  }
   if (large) {
     addText(w, s.who || 'Proof', book(17), white(), 2)
     w.addSpacer(10)

@@ -3,6 +3,7 @@ import { addDays, journalDay, type DayKey } from './dates'
 import type { Fields } from './records'
 import { useStore } from './store'
 import { isWhole, readWatch, settingsOf, type Metric, type Settings } from './watch'
+import { watchFor } from './widget'
 
 export type Fetched = { days: number; sleepUnclear: boolean; skipped: string[] } | 'other' | 'empty'
 
@@ -51,6 +52,12 @@ export function useWatch() {
       return found.length || news.sleepUnclear || news.skipped.length ? { days: found.length, sleepUnclear: news.sleepUnclear, skipped: news.skipped } : 'empty'
     },
   }
+}
+
+/** What the widget is told of the watch. */
+export function useWidgetWatch(day: DayKey) {
+  const { settings, days } = useWatch()
+  return watchFor(settings, days, day)
 }
 
 const RAN = 'proof-watch-ran'

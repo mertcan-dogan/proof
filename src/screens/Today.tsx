@@ -14,6 +14,7 @@ import { RunningNote } from '../components/RunningNote'
 import { TomorrowCard } from '../components/TomorrowCard'
 import { Yesterday } from '../components/Yesterday'
 import { WidgetLink } from '../components/WidgetLink'
+import { useWidgetWatch } from '../lib/useWatch'
 import { widgetNews } from '../lib/widget'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
 import { backupDue } from '../lib/backup'
@@ -186,6 +187,7 @@ function DayPages({
   onEditGoal: () => void; onGoalChange: () => void; onFinalReview: () => void; reminders: Reminders
 }) {
   const store = useStore()
+  const onWidget = useWidgetWatch(day)
   const { entry, change, status, retry } = useEntry(day, goal.id)
   const tomorrow = addDays(day, 1)
   const next = useEntry(tomorrow, nextGoal?.id ?? goal.id)
@@ -271,8 +273,8 @@ function DayPages({
         />
       )}
       <SaveStatus status={status} retry={retry} />
-      {(entry.action.trim() || entry.did !== null) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
-        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal)} />
+      {(entry.action.trim() || entry.did !== null || onWidget) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
+        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal, onWidget)} />
       )}
       {!before && finish}
       {goal.status === 'active' && goal.finalReview?.reached === 'yes' && number < GOAL_DAYS && !(evening && asking === 'open') && (
