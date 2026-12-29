@@ -13,7 +13,7 @@ export function hasBeenAway(entries: Entry[], records: AnyRecord[], day: DayKey)
     ...records.filter((r) => r.type !== 'target' && r.type !== 'seen').map((r) => r.date),
     // Anything added to since, such as proof for an older story.
     ...records.filter((r) => r.type !== 'seen' && Date.parse(r.updatedAt)).map((r) => journalDay(new Date(r.updatedAt))),
-    ...records.flatMap((r) => (r.type === 'course' ? r.days.map((d) => d.date) : [])),
+    ...records.flatMap((r) => (r.type === 'course' ? r.days.map((d) => d.date) : r.type === 'belief' ? r.evidence.map((e) => e.date) : r.type === 'plan' ? r.used : [])),
   ].filter((d) => d < day).sort().at(-1)
   return last !== undefined && last < addDays(day, -3)
 }

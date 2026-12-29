@@ -1,3 +1,4 @@
+import { insightsFor } from './insights'
 import { courses } from '../content/courses'
 import { addDays, type DayKey } from './dates'
 import { isStamped } from './stamps'
@@ -57,6 +58,11 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: 
 
   const compass = ofKind(records, 'compass').filter((c) => c.done).map((c) => c.date).sort().at(-1)
   if (compass && compass <= addDays(today, -30)) yield { id: 'compass', title: 'Pusulana bakalı bir ay oldu', text: 'İki dakikada yeniden bak, neyin değiştiğini gör.', button: 'Pusulayı aç', page: 'compass' }
+
+  // Each pattern found in the notes introduces itself once.
+  const known = new Set(ofKind(records, 'seen').flatMap((s) => s.hidden).map((h) => h.text))
+  const insight = insightsFor(entries, records).find((i) => !known.has(`insight-${i.id}`))
+  if (insight) yield { id: `insight-${insight.id}`, title: 'Kayıtlarında bir ipucu var', text: insight.title, button: 'İpucuna bak', page: 'insights' }
 
   // One new corner of the app at a time, for someone who has settled in.
   const days = entries.length

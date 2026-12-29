@@ -8,12 +8,14 @@ export interface Proof { id: string; date: DayKey; text: string; /** Where it ca
 
 /** Everything the user has done and written down, from every part of the app, newest first. */
 export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
+  // A lesson also kept as proof of a new story is still one thing.
+  const lessons = new Set(ofKind(records, 'experiment').filter((e) => e.done).map((e) => e.learned.trim()))
   return [
     ...entries.filter(proofOf).map((e) => ({ id: e.date, date: e.date, text: proofOf(e), from: null })),
     ...ofKind(records, 'mission').filter((m) => m.done).map((m) => ({
       id: m.id, date: m.date, text: m.note.trim() ? `${m.text}\n${m.note.trim()}` : m.text, from: traitOf(m.trait)?.name ?? 'Karakter',
     })),
-    ...ofKind(records, 'belief').flatMap((b) => b.evidence.map((e, i) => ({ id: `${b.id}-${i}`, date: e.date, text: e.text, from: b.fresh }))),
+    ...ofKind(records, 'belief').flatMap((b) => b.evidence.map((e, i) => ({ id: `${b.id}-${i}`, date: e.date, text: e.text, from: b.fresh })).filter((p) => !lessons.has(p.text))),
     ...ofKind(records, 'experiment').filter((e) => e.done && e.learned.trim()).map((e) => ({ id: e.id, date: e.date, text: e.learned.trim(), from: 'Deneyden öğrendiğim', lesson: true as const })),
     ...ofKind(records, 'decision').filter((d) => d.done && d.learned.trim()).map((d) => ({ id: d.id, date: d.lookedOn ?? d.date, text: d.learned.trim(), from: 'Karardan öğrendiğim', lesson: true as const })),
     // The first stop of this walk asks for three proofs in writing.

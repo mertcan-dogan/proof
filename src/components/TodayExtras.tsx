@@ -109,8 +109,8 @@ function Suggestion({ day, goalId, entries, reminders: r }: { day: DayKey; goalI
       </div>
     </Card>
   )
-  // Offering a reminder once is enough, whichever way it is answered.
-  const offer = nudge && ask(nudge.id, nudge.title, nudge.text, nudge.button, () => { if (nudge.id === 'new-reminder') hide(nudge.id, day); open(nudge.page, nudge.target) })
+  // A reminder is offered once and an insight shown once, whichever way it is answered.
+  const offer = nudge && ask(nudge.id, nudge.title, nudge.text, nudge.button, () => { if (nudge.id === 'new-reminder' || nudge.id.startsWith('insight-')) hide(nudge.id, day); open(nudge.page, nudge.target) })
   // What was promised for today comes before what can wait.
   if (nudge && /^(letter|test|decision)-/.test(nudge.id)) return offer
   if (r.sunday && !away('sunday', 1)) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)

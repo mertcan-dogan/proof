@@ -7,7 +7,7 @@ import { insightsFor, moodDays } from './insights'
 import type { AnyRecord, Fields, Kind } from './records'
 import { calendarFile } from './reminder'
 import { earliestStart, goalFor } from './goals'
-import { proofForToday } from './proofs'
+import { allProofs, proofForToday } from './proofs'
 import { storyOf } from './story'
 import { emptyEntry, type Entry, type Goal } from './types'
 
@@ -134,6 +134,15 @@ describe('proof before a step', () => {
   })
 })
 
+describe('insights', () => {
+  it('introduce themselves once, even weeks later', () => {
+    const weighed = Array.from({ length: 3 }, (_, i) => rec('thought', `2027-01-1${i}`, { situation: '', thought: '', feelings: [], before: 80, traps: [], supports: '', against: '', balanced: '', after: 40, step: '', done: true }))
+    const seen = (text: string) => rec('seen', '2027-01-15', { badges: [], hidden: [{ date: '2027-01-15', text }] }, 'seen')
+    expect(nudgeFor([], weighed, '2027-02-20')?.id).toBe('insight-eased')
+    expect(nudgeFor([], [...weighed, seen('insight-eased')], '2027-02-20')?.id ?? '').not.toContain('insight')
+  })
+})
+
 describe('after a chapter', () => {
   it('offers the next one, but only once nothing is running', () => {
     const over = rec('focus', '2027-01-04', { trait: 'cesaret', why: '', before: 3, after: 6, learned: '', endedAt: at }, 'f')
@@ -161,5 +170,13 @@ describe('a wish that came true early', () => {
     const fresh = { ...g({}), id: 'b', startDate: '2027-01-20' } as Goal
     expect(['2027-01-10', '2027-01-14', '2027-01-15', '2027-01-21'].map((d) => goalFor([old, fresh], d)?.id)).toEqual(['a', 'a', 'b', 'b'])
     expect(earliestStart([old], '2027-01-25')).toBe('2027-01-15')
+  })
+})
+
+describe('a lesson kept as proof of a new story', () => {
+  it('is shown once, as a lesson', () => {
+    const test = rec('experiment', '2027-01-06', { belief: '', prediction: '', sure: 50, test: '', due: '2027-01-06', started: true, result: 'Kimse gülmedi', verdict: 'better', learned: 'Sorabiliyorum', done: true })
+    const story = rec('belief', '2027-01-05', { old: '', fresh: 'Deneyen biriyim', evidence: [{ date: '2027-01-06', text: 'Sorabiliyorum' }, { date: '2027-01-07', text: 'Başvurdum' }], ratings: [], archived: false })
+    expect(allProofs([], [test, story]).map((p) => [p.text, !!p.lesson])).toEqual([['Başvurdum', false], ['Sorabiliyorum', true]])
   })
 })

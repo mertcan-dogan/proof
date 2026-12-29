@@ -119,7 +119,7 @@ export function DecisionPage({ id: opened }: { id?: string }) {
       <Steps
         name="Karara dönüp bak" doneLabel="Değerlendirmeyi bitir" onBack={() => setReporting(false)}
         onDone={() => {
-          if (!d.done) celebrate({ art: <span className="scale-150 text-pen"><Fork /></span>, title: 'Bir kararından bir şey öğrendin', text: 'Yazdığın not bir sonraki kararında karşına çıkacak.' })
+          if (!d.done) celebrate({ art: <span className="scale-150 text-pen"><Fork /></span>, title: 'Bir kararından bir şey öğrendin', text: d.learned.trim() ? 'Yazdığın not bir sonraki kararında karşına çıkacak.' : 'Dönüp bakmak da kararın bir parçası.' })
           change(d.done ? {} : { done: true, lookedOn: today })
           setReporting(false)
         }}

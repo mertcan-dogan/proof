@@ -56,11 +56,19 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   const e: Fields<'experiment'> = saved ?? {
     belief: '', prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
   }
+  const lessonOf = (x: Fields<'experiment'>) => x.learned.trim() || x.result.trim()
+  const lesson = lessonOf(e)
   const change = (changes: Partial<Fields<'experiment'> & { date: string }>) => {
+    // Where the lesson was kept as proof of a story, a correction reaches it too.
+    const next = lessonOf({ ...e, ...changes })
+    if (e.done && lesson && next && next !== lesson) {
+      for (const b of store.of('belief')) {
+        if (b.evidence.some((x) => x.text === lesson)) store.patch(b, { evidence: b.evidence.map((x) => (x.text === lesson ? { ...x, text: next } : x)) })
+      }
+    }
     if (saved) store.patch(saved, changes)
     else setId(store.add('experiment', { ...e, ...changes }).id)
   }
-  const lesson = e.learned.trim() || e.result.trim()
   const stories = store.of('belief').filter((b) => !b.archived && !b.evidence.some((x) => x.text === lesson))
   const when = [['Bugün', 0], ['Yarın', 1], ['3 gün sonra', 3], ['Bir hafta sonra', 7]] as const
 
