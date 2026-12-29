@@ -143,13 +143,17 @@ function Journal({ news, onReplaced }: { news: string; onReplaced: (what: string
       const backwards = at < place.current
       place.current = at
       if (backwards && depth.current) {
-        const layer = layers.at(-1) ?? (opened.current === 'edit' ? () => setLeaving((n) => n + 1) : null)
-        if (layer && !closing.current) {
-          place.current = at + 1
-          window.history.pushState({ pages: depth.current, at: place.current }, '')
-          return layer()
+        const layer = closing.current ? undefined : layers.at(-1) ?? (opened.current === 'edit' ? () => setLeaving((n) => n + 1) : undefined)
+        const left = layer ? depth.current : depth.current - 1
+        // The swipe has used up a step that is still needed. The phone may also have gone back further
+        // than one step, so the history is filled up again to what is showing.
+        for (let n = Math.min(to, layer ? left - 1 : left) + 1; n <= left; n++) {
+          place.current += 1
+          window.history.pushState({ pages: n, at: place.current }, '')
         }
-        drop(Math.min(to, depth.current - 1))
+        if (layer) return layer()
+        drop(left)
+        if (to < left) return
       }
       // A step left over from before says something else than what is showing.
       if (to !== depth.current) window.history.replaceState({ pages: depth.current, at }, '')
@@ -174,7 +178,10 @@ function Journal({ news, onReplaced }: { news: string; onReplaced: (what: string
     const under = (window.history.state as Step | null)?.pages
     depth.current = 0
     opened.current = null
-    if (under) window.history.go(-under)
+    // A page may be closing at this very moment, and takes one step back by itself.
+    const steps = under ? under - (closing.current ? 1 : 0) : 0
+    closing.current = false
+    if (steps) window.history.go(-steps)
     scrolled.current = []
     setPages([])
     setAt((a) => ({ tab, visit: a.visit + 1, week }))

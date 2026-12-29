@@ -46,7 +46,7 @@ export function Guide() {
         <h2 className="font-serif text-xl">Bir günü atlarsan</h2>
         <p className="mt-1">Hiçbir şey bozulmaz, hiçbir şey silinmez. Kaldığın yerden, küçük bir adımla devam et.</p>
       </Card>
-      <p className="text-soft">Açtığın bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.</p>
+      <p className="text-soft">Geri dönmek için ekranın sol kenarından sağa kaydırabilirsin.</p>
       <p className="text-soft">Yazdıkların yalnızca bu cihazda durur. Proof bir terapi ya da tıbbi araç değildir.</p>
       <Button kind="quiet" onClick={() => open('reminder')}>Hatırlatıcı kur</Button>
     </Page>

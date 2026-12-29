@@ -4,7 +4,7 @@ import { Card, Page } from '../components/Page'
 import { Button, Choice, Confirm, Field, Fold } from '../components/ui'
 import { goalEnd, journalDay } from '../lib/dates'
 import { getFinalReview, getSetupDraft, saveFinalReview, saveSetupDraft } from '../lib/db'
-import { SETUP_STEP } from './Setup'
+import { FIRST_STEP, SETUP_STEP } from './Setup'
 import { clearDraft } from '../lib/useDraft'
 import { useNav } from '../lib/nav'
 import { emptyFinalReview, type FinalReviewFields, type Goal } from '../lib/types'
@@ -45,6 +45,7 @@ export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNew
     if (!sure && draft?.wish.trim()) return setAsking('again')
     const today = journalDay(), free = goalEnd(goal.startDate)
     clearDraft(SETUP_STEP)
+    clearDraft(FIRST_STEP)
     const { identity, wish, outcome, obstacle } = goal
     await saveSetupDraft({
       identity, wish, outcome, obstacle, plan: { ifText: goal.plan.ifText, thenText: '' }, startDate: free > today ? free : today,
@@ -57,6 +58,7 @@ export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNew
     // "The same wish" was chosen first; a new goal begins on an empty page.
     if (draft && draft.wish === goal.wish) {
       if (!sure && draft.plan.thenText.trim()) return setAsking('fresh')
+      clearDraft(FIRST_STEP)
       await saveSetupDraft({ ...draft, wish: '', outcome: '', obstacle: '', plan: { ifText: '', thenText: '' } }).catch(() => {})
     }
     onNewGoal()

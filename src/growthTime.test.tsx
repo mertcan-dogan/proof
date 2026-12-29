@@ -178,3 +178,19 @@ describe('a hard day', () => {
     await waitFor(async () => expect((await getAllData()).entries[1]!.action).toBe('Bir paragraf yaz'))
   })
 })
+
+describe('a rule of your own', () => {
+  it('is only taken away after asking', async () => {
+    await saveRecord({ type: 'profile', id: 'profile', date: '2027-01-05', createdAt: '2027-01-05T09:00:00.000Z', updatedAt: '2027-01-05T09:00:00.000Z', vision: '', values: [], rules: ['Yatakta telefon yok', 'Erken kalk'], note: '' }, {})
+    render(<App />)
+    await tab('Gelişim')
+    await press(/^Yönümü düşünmek istiyorum/)
+    if (!screen.queryByText('Kurallarım')) await press(/^Olmak istediğim kişi/)
+    await press('Kuralı kaldır: Yatakta telefon yok')
+    await press('Vazgeç')
+    expect((await kept('profile'))[0]!.rules).toHaveLength(2)
+    await press('Kuralı kaldır: Yatakta telefon yok')
+    await press('Kuralı sil')
+    await waitFor(async () => expect((await kept('profile'))[0]!.rules).toEqual(['Erken kalk']))
+  })
+})

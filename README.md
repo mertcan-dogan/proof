@@ -40,7 +40,7 @@ anyone who opens it can read it. It holds everything in the app. *Okunabilir
 kopya al* makes a text file for reading only; it cannot be restored. Never add it to this project folder's code.
 
 **To restore:** *Yedekleme > Yedek dosyası seç*. On a new phone, use *Yedeğim
-var, geri yükle* on the first screen. Restoring replaces the journal on that
+var, geri yükle* on the first screen. If a page ever fails to open, the message there has a *Yedeğimi kaydet* button. Restoring replaces the journal on that
 device, after asking, and can be undone from the same page.
 
 **You will lose your journal without a backup if** you delete the app from the
@@ -79,5 +79,7 @@ güncelle**. Your entries are kept.
   kind needs a new backup format number.
 - `src/widget/scriptable.js` is the widget and reminder script. When it changes, raise
   `CODE_VERSION` in `src/lib/widget.ts` so the app offers the new code.
+- `useBackStep` in `src/lib/nav.ts` lets a question or form on top of a page take
+  the swipe back first.
 - `src/content/` holds the traits, missions, questions and courses.
 - `src/lib/backup.ts` defines and checks the backup file format.

@@ -53,6 +53,8 @@ const LAST = steps.length - 1
 
 /** The page a new goal was left on. */
 export const SETUP_STEP = 'setup-step'
+/** The first step, once typed by hand. */
+export const FIRST_STEP = 'first-step'
 
 const stepOf = (e: Errors) => steps.findIndex((s) => s.asks.some((a) => e[a]))
 
@@ -86,7 +88,7 @@ export function Setup({
   const moved = useRef(false)
   const dateId = useId()
   // Beginning today, the last question is the first step itself.
-  const [first, setFirst] = useDraft(`first-step:${journalDay()}`, '')
+  const [typed, setTyped] = useDraft<string | null>(FIRST_STEP, null)
   const [otherDay, setOtherDay] = useState(false)
   const dreams = useStore().of('dream').filter((d) => !d.done).map((d) => d.text)
 
@@ -114,17 +116,18 @@ export function Setup({
 
   // A first day that already has a step begins with that step, to be kept or changed.
   const firstDay = goal || !fields ? null : !otherDay && fields.startDate <= journalDay() ? journalDay() : isDayKey(fields.startDate) ? fields.startDate : null
-  const planned = useRef('')
+  const [found, setFound] = useState({ day: '', action: '', open: false })
   useEffect(() => {
     if (!firstDay) return
     let live = true
     getEntry(firstDay).then((e) => {
-      if (!live) return
-      planned.current = e?.did === null ? e.action.trim() : ''
-      if (e?.action.trim() && !readDraft(`first-step:${journalDay()}`, '')) setFirst(e.action.trim())
+      if (live) setFound({ day: firstDay, action: e?.action.trim() ?? '', open: e?.did === null })
     }, () => {})
     return () => { live = false }
   }, [firstDay])
+  // Only what that very day holds, and only until something is typed.
+  const planned = found.day === firstDay ? found : null
+  const first = typed ?? planned?.action ?? ''
 
   const left = useRef(leaving)
   useEffect(() => {
@@ -177,9 +180,9 @@ export function Setup({
         const made = await createGoal(clean, previous?.id)
         const action = first.trim()
         // The goal is safe by now, so a step that can't be saved doesn't undo it.
-        const wanted = clean.startDate >= journalDay() && (action || (planned.current && clean.startDate > journalDay()))
+        const wanted = clean.startDate >= journalDay() && (action || (planned?.open && planned.action && clean.startDate > journalDay()))
         const kept = wanted ? await saveEntry(clean.startDate, made.id, { action }).then(() => true, () => false) : true
-        if (kept) setFirst('')
+        if (kept) setTyped(null)
         clearDraft(SETUP_STEP)
       }
       if (!goal) void requestPersistentStorage()
@@ -193,11 +196,11 @@ export function Setup({
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const clean = answers()
-    const found = check(clean, earliest)
-    const wrong = stepOf(found)
+    const faults = check(clean, earliest)
+    const wrong = stepOf(faults)
     if (!goal && step < LAST && (wrong < 0 || wrong > step)) return goTo(step + 1)
     if (!goal && wrong >= 0) setStep(wrong)
-    setErrors(found)
+    setErrors(faults)
     if (wrong >= 0) return
     if (previous) setAsking('replace')
     else if (!goal) void save()
@@ -291,7 +294,7 @@ export function Setup({
     </div>,
     startsToday ? (
       <div key="first">
-        <Field label="Bugünkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="Gerekenleri hazırlamak" value={first} onChange={setFirst} />
+        <Field label="Bugünkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="Gerekenleri hazırlamak" value={first} onChange={setTyped} />
         <p className="mt-4 text-soft">Bugün başlıyorsun. Son günün: {formatDay(addDays(goalEnd(journalDay()), -1))}.</p>
         <Button kind="quiet" onClick={() => setOtherDay(true)}>Başka bir gün başla</Button>
       </div>
@@ -311,7 +314,7 @@ export function Setup({
         <p className="mt-2 text-soft">28 gün sürer. Son günün: {formatDay(addDays(goalEnd(fields.startDate), -1))}.</p>
       )}
       {!goal && isDayKey(fields.startDate) && fields.startDate > journalDay() && (
-        <div className="mt-6"><Field label="O günkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="Gerekenleri hazırlamak" value={first} onChange={setFirst} /></div>
+        <div className="mt-6"><Field label="O günkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="Gerekenleri hazırlamak" value={first} onChange={setTyped} /></div>
       )}
     </div>,
   ]

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Wheel } from '../components/charts'
 import { Card, More, Page, Picks, toggled } from '../components/Page'
-import { Button, Field } from '../components/ui'
+import { Button, Confirm, Field } from '../components/ui'
 import { areas, values } from '../content/compass'
 import { questionFor } from '../content/questions'
 import { addDays, daysBetween, formatDay, formatFullDay } from '../lib/dates'
@@ -19,6 +19,7 @@ export function ProfilePage() {
   const p: Fields<'profile'> = saved ?? { vision: '', values: [], rules: [], note: '' }
   const [own, setOwn] = useDraft('value', '')
   const [rule, setRule] = useDraft('rule', '')
+  const [removing, setRemoving] = useState<string | null>(null)
   const change = (changes: Partial<Fields<'profile'>>) =>
     saved ? store.patch(saved, changes) : store.add('profile', { ...p, ...changes }, { id: PROFILE })
   const options = [...new Set([...values, ...p.values])].map((v) => ({ id: v, name: v }))
@@ -50,7 +51,7 @@ export function ProfilePage() {
           {p.rules.map((r, i) => (
             <li key={i} className="flex items-center justify-between gap-4 py-2">
               <span className="min-w-0 font-serif text-xl break-words">{r}</span>
-              <button type="button" aria-label={`Kuralı kaldır: ${r}`} onClick={() => change({ rules: p.rules.filter((_, j) => j !== i) })} className="min-h-11 shrink-0 text-soft underline underline-offset-4">Kaldır</button>
+              <button type="button" aria-label={`Kuralı kaldır: ${r}`} onClick={() => setRemoving(r)} className="min-h-11 min-w-11 shrink-0 text-soft underline underline-offset-4">Kaldır</button>
             </li>
           ))}
         </ul>
@@ -63,6 +64,14 @@ export function ProfilePage() {
         <Field label="Zor bir andaki bana not" hint="Sakinken yaz. “Zorlanıyorum”a dokunduğunda ilk bunu görürsün." lines={3} value={p.note} onChange={(note) => change({ note })} />
       </Card>
       <p className="text-center text-soft">Yazdıkça kaydedilir</p>
+      {removing !== null && (
+        <Confirm
+          title="Bu kural silinsin mi?" confirmLabel="Kuralı sil" cancelLabel="Vazgeç" onCancel={() => setRemoving(null)}
+          onConfirm={() => { const at = p.rules.indexOf(removing); change({ rules: p.rules.filter((_, i) => i !== at) }); setRemoving(null) }}
+        >
+          <p className="break-words">{removing}</p>
+        </Confirm>
+      )}
     </Page>
   )
 }

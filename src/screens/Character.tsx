@@ -12,7 +12,7 @@ import { chapterFull, currentFocus, dealMissions, doneMissions, openMission, typ
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
 import type { Goal } from '../lib/types'
-import { useDraft } from '../lib/useDraft'
+import { moveDraft, useDraft } from '../lib/useDraft'
 import { useToday } from '../lib/useToday'
 
 export function Traits() {
@@ -162,6 +162,7 @@ export function MissionPage({ id, goal }: { id?: string; goal: Goal }) {
   const today = useToday()
   const celebrate = useCelebrate()
   const [turn, setTurn] = useState(0)
+  useState(() => moveDraft('mission', `mission:${id}`))
   const [own, setOwn] = useDraft<string | null>(`mission:${id}`, null)
   const [dropping, setDropping] = useState(false)
   const [finishing, setFinishing] = useState(false)

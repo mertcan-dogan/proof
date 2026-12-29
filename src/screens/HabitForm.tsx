@@ -1,6 +1,6 @@
 import { Card, Page, Steps } from '../components/Page'
 import { Plant, plantNames } from '../components/Plant'
-import { Button, Chips, Choice, Field } from '../components/ui'
+import { Button, Chips, Choice, Field, Undo } from '../components/ui'
 import { useNav } from '../lib/nav'
 import type { Fields } from '../lib/records'
 import { useStore } from '../lib/store'
@@ -33,8 +33,10 @@ export function HabitForm({ id }: { id?: string }) {
     name: '', kind: 'build', tiny: '', anchor: '', days: EVERY_DAY, when: 'any',
     plant: store.of('habit').length % 8, order: store.of('habit').length, archived: false,
   }
-  const [draft, setDraft] = useDraft<Draft>(habit ? null : 'habit', habit ?? blank)
-  const change = (changes: Partial<Draft>) => setDraft({ ...draft, ...changes })
+  // For a living habit only what was changed is kept, until it is saved.
+  const [edits, setEdits] = useDraft<Partial<Draft>>(habit ? `habit:${habit.id}` : 'habit', {})
+  const draft: Draft = { ...(habit ?? blank), ...edits }
+  const change = (changes: Partial<Draft>) => setEdits({ ...edits, ...changes })
   const quit = draft.kind === 'quit'
 
   const name = (
@@ -116,7 +118,8 @@ export function HabitForm({ id }: { id?: string }) {
     return (
       <Page title="Alışkanlığı düzenle">
         <Card><div className="space-y-7">{name}{tiny}{anchor}{days}{when}{plant}</div></Card>
-        <Button wide disabled={!draft.name.trim()} onClick={() => { store.patch(habit, clean()); back() }}>Kaydet</Button>
+        <Button wide disabled={!draft.name.trim()} onClick={() => { store.patch(habit, clean()); setEdits({}); back() }}>Kaydet</Button>
+        {Object.keys(edits).length > 0 && <Undo onClick={() => setEdits({})} />}
       </Page>
     )
   }
@@ -127,7 +130,7 @@ export function HabitForm({ id }: { id?: string }) {
       doneLabel="Tohumu ek"
       onDone={() => {
         const { id } = store.add('habit', { ...clean(), order: blank.order })
-        setDraft(blank)
+        setEdits({})
         swap('habit', id)
       }}
       steps={[

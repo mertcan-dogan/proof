@@ -132,6 +132,15 @@ export function Choice<T extends string | number | boolean>({
   )
 }
 
+/** Changes to something already saved wait here until they are saved too. */
+export function Undo({ onClick }: { onClick: () => void }) {
+  return (
+    <p className="text-soft">
+      Değişikliklerin henüz kaydedilmedi. <Button kind="quiet" onClick={onClick}>Eski hâline döndür</Button>
+    </p>
+  )
+}
+
 export function Confirm({
   title, children, confirmLabel, cancelLabel, onConfirm, onCancel,
 }: {

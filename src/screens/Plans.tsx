@@ -3,7 +3,7 @@ import { useCelebrate } from '../components/Celebrate'
 import { PlanLine } from '../components/DayFields'
 import { Seal } from '../components/icons'
 import { Card, Empty, Page } from '../components/Page'
-import { Button, Chips, Confirm, Field } from '../components/ui'
+import { Button, Chips, Confirm, Field, Undo } from '../components/ui'
 import type { RecordOf } from '../lib/records'
 import { useStore } from '../lib/store'
 import { tidyPlan } from '../lib/tidy'
@@ -98,6 +98,7 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
       >
         Planı kaydet
       </Button>
+      {plan && (draft.ifText !== saved.ifText || draft.thenText !== saved.thenText) && <Undo onClick={() => setDraft(saved)} />}
       {plan && <Button kind="quiet" onClick={() => setRemoving(true)}>Sil</Button>}
       {removing && plan && (
         <Confirm title="Bu plan silinsin mi?" confirmLabel="Planı sil" cancelLabel="Vazgeç" onCancel={() => setRemoving(false)} onConfirm={() => { setDraft(saved); store.remove(plan.id); onClose() }}>

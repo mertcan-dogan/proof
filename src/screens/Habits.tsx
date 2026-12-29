@@ -72,7 +72,7 @@ export function Habits() {
           <Card>
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-serif text-2xl">Bugün</h2>
-              {live.length > 1 && <button type="button" aria-pressed={arranging} onClick={() => setSorting(!arranging)} className="min-h-11 text-pen underline underline-offset-4">{arranging ? 'Tamam' : 'Sırala'}</button>}
+              {live.length > 1 && <button type="button" aria-pressed={arranging} onClick={() => setSorting(!arranging)} className="min-h-11 min-w-11 text-pen underline underline-offset-4">{arranging ? 'Tamam' : 'Sırala'}</button>}
             </div>
             {arranging ? (
               <ul className="divide-y divide-rule">

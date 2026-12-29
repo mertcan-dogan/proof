@@ -14,6 +14,15 @@ export function clearDraft(name: string) {
   try { localStorage.removeItem(keyFor(name)) } catch { /* Nothing was kept. */ }
 }
 
+/** Brings along what was half-written under an older name. */
+export function moveDraft(from: string, to: string) {
+  try {
+    const kept = localStorage.getItem(keyFor(from))
+    if (kept && !localStorage.getItem(keyFor(to))) localStorage.setItem(keyFor(to), kept)
+  } catch { return }
+  clearDraft(from)
+}
+
 /**
  * State for something half-written, kept on the phone so that going back or
  * closing the app does not lose it. Setting it back to its start clears it.
