@@ -10,7 +10,7 @@ import { WeekRecords } from '../components/WeekRecords'
 import { addDays, formatDay, formatWeek, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
 import { targetFor, targetId } from '../components/Target'
 import { useStore } from '../lib/store'
-import { stampNumbers } from '../lib/stamps'
+import { proofOf, stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
 import { isBlank, emptyReview, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
 import { useNav } from '../lib/nav'
@@ -57,9 +57,9 @@ export function Week({
       </div>
 
       <Days week={week} entries={entries} />
-      <Proofs proofs={entries.filter((e) => weekOf(e.date) === week && e.proof.trim())} />
+      <Proofs proofs={entries.filter((e) => weekOf(e.date) === week && proofOf(e))} />
       <SummaryList summary={summariseWeek(entries, week)} />
-      <WeekRecords week={week} goalId={goal.id} />
+      <WeekRecords week={week} goal={goal} />
       <Questions key={week} week={week} goalId={goal.id} canAim={addDays(week, 7) < goalEnd(goal.startDate)} />
       <PlanSection goal={goal} onGoalChange={onGoalChange} />
     </div>
@@ -114,7 +114,10 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
   )
   const { open } = useNav()
   const store = useStore()
+  const thisWeek = weekOf(journalDay())
   const next = addDays(week, 7)
+  // Looking back a few days late, the week to aim at is the one already running.
+  const running = next === thisWeek
   const aim = targetFor(store.of('target'), goalId, next)
   const wanted = useReviewChange(week)
   if (status === 'unreadable') return <Unreadable retry={retry} />
@@ -132,11 +135,11 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
         <Field label="Gelecek hafta neyi farklı yapacaksın?" hint="Tek bir şey yeter." lines={2} value={value.change} onChange={(next) => change({ change: next })} />
         {value.change.trim() && (
           <div className="mt-1 flex flex-wrap gap-x-6">
-            {week === weekOf(journalDay()) && canAim && (aim
+            {(week === thisWeek || running) && canAim && (aim
               ? aim.text === value.change.trim()
-                ? <p className="py-3 text-leaf-ink">Gelecek haftanın hedefi hazır.</p>
-                : <Button kind="quiet" onClick={() => store.patch(aim, { text: value.change.trim() })}>Gelecek haftanın hedefini bununla değiştir</Button>
-              : <Button kind="quiet" onClick={() => store.add('target', { goalId, text: value.change.trim(), done: false }, { id: targetId(goalId, next), date: next })}>Gelecek haftanın hedefi yap</Button>)}
+                ? <p className="py-3 text-leaf-ink">{running ? 'Bu haftanın hedefi oldu.' : 'Gelecek haftanın hedefi hazır.'}</p>
+                : !running && <Button kind="quiet" onClick={() => store.patch(aim, { text: value.change.trim() })}>Gelecek haftanın hedefini bununla değiştir</Button>
+              : <Button kind="quiet" onClick={() => store.add('target', { goalId, text: value.change.trim(), done: false }, { id: targetId(goalId, next), date: next })}>{running ? 'Bu haftanın hedefi yap' : 'Gelecek haftanın hedefi yap'}</Button>)}
             <Button kind="quiet" onClick={() => open('plans')}>Bunun için bir plan yaz</Button>
           </div>
         )}

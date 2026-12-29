@@ -1,6 +1,7 @@
 import { traitOf } from '../content/traits'
 import type { DayKey } from './dates'
 import { ofKind, type AnyRecord } from './records'
+import { proofOf } from './stamps'
 import type { Entry } from './types'
 
 export interface Proof { id: string; date: DayKey; text: string; /** Where it came from, or null for the evening page. */ from: string | null }
@@ -8,7 +9,7 @@ export interface Proof { id: string; date: DayKey; text: string; /** Where it ca
 /** Everything the user has done and written down, from every part of the app, newest first. */
 export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
   return [
-    ...entries.filter((e) => e.proof.trim()).map((e) => ({ id: e.date, date: e.date, text: e.proof.trim(), from: null })),
+    ...entries.filter(proofOf).map((e) => ({ id: e.date, date: e.date, text: proofOf(e), from: null })),
     ...ofKind(records, 'mission').filter((m) => m.done).map((m) => ({
       id: m.id, date: m.date, text: m.note.trim() ? `${m.text}\n${m.note.trim()}` : m.text, from: traitOf(m.trait)?.name ?? 'Karakter',
     })),

@@ -12,7 +12,7 @@ import { GOAL_DAYS, addDays, formatDay, formatFullDay, goalDayNumber, goalEnd, j
 import { pastGoals } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { allProofs } from '../lib/proofs'
-import { isStamped, stampNumbers, stampsFor } from '../lib/stamps'
+import { isStamped, proofOf, stampNumbers, stampsFor } from '../lib/stamps'
 import { useStore } from '../lib/store'
 import type { Entry, Goal } from '../lib/types'
 import { summarise } from '../lib/weekly'
@@ -133,7 +133,7 @@ function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
   const { open } = useNav()
   const first = entries.reduce((d, e) => (e.date < d ? e.date : d), goal.startDate)
   const lastDay = addDays(goalEnd(goal.startDate), -1)
-  const proofs = entries.filter((e) => e.proof.trim()).length
+  const proofs = entries.filter(proofOf).length
   const facts = [
     ['Kimliğim', `Ben her gün ${goal.identity} biriyim.`],
     ['Sonuç', goal.outcome],

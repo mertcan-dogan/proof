@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, weekOf, type DayKey } from '../lib/dates'
+import { addDays, isSunday, weekOf, type DayKey } from '../lib/dates'
 import type { RecordOf } from '../lib/records'
 import { useStore } from '../lib/store'
 import type { Goal } from '../lib/types'
@@ -22,7 +22,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
   const thisWeek = weekOf(day)
   const saved = targetFor(store.of('target'), goal.id, thisWeek)
   const [text, setText] = useDraft(targetId(goal.id, thisWeek), '')
-  const [writing, setWriting] = useState(!!text)
+  const [writing, setWriting] = useState(!!text && text !== saved?.text)
 
   const wanted = useReviewChange(thisWeek)
 
@@ -30,6 +30,9 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
     setText('')
     setWriting(false)
   }
+
+  // Sunday belongs to looking back; the next week's aim is set there.
+  if (!saved && !writing && isSunday(day)) return null
 
   const save = () => {
     const clean = text.trim()

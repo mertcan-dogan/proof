@@ -41,7 +41,7 @@ export function HabitPage({ id }: { id?: string }) {
           <h2 className="font-serif text-xl">{hint === 'shrink' ? 'Biraz küçültelim mi?' : 'Büyümeye hazır görünüyor'}</h2>
           <p className="mt-1">
             {hint === 'shrink'
-              ? 'Bu alışkanlık son günlerde pek yer bulamadı. Bu, tembellik değil bir ipucu: hâli büyük ya da yeri yanlış olabilir.'
+              ? 'Son günlerde pek yer bulamadı. Hâli büyük ya da yeri yanlış olabilir.'
               : 'Küçük hâlini neredeyse her gün yapıyorsun. İstersen çıtayı biraz yükselt.'}
           </p>
           <Button kind="quiet" onClick={() => open('habitForm', habit.id)}>Alışkanlığı ayarla</Button>

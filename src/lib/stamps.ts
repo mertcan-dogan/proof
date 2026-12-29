@@ -1,8 +1,11 @@
 import type { DayKey } from './dates'
 import type { Entry, EntryFields } from './types'
 
+/** What was written as proof of a step. On a day answered "Hayır" the same line is only a note. */
+export const proofOf = (e: EntryFields) => (e.did === 'no' ? '' : e.proof.trim())
+
 /** A day earns a stamp for any step taken, whole or partial, or any proof written. */
-export const isStamped = (e: EntryFields) => e.did === 'yes' || e.did === 'partly' || e.proof.trim() !== ''
+export const isStamped = (e: EntryFields) => e.did === 'yes' || e.did === 'partly' || proofOf(e) !== ''
 
 /**
  * A goal's stamped days in order. Stamps are numbered by how many there are,

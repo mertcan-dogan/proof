@@ -3,7 +3,7 @@ import { Card, Empty } from '../components/Page'
 import { HabitList, habitsFor } from '../components/HabitList'
 import { Plant } from '../components/Plant'
 import { Button } from '../components/ui'
-import { inOrder, stageOf, stages, times, type Habit } from '../lib/habits'
+import { inOrder, stageOf, stages, tally, type Habit } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
 import { useToday } from '../lib/useToday'
@@ -58,7 +58,7 @@ export function Habits() {
                     <button type="button" onClick={() => open('habit', h.id)} className="w-full text-center">
                       <Plant key={stageOf(n)} kind={h.plant} stage={stageOf(n)} low={small} className={`mx-auto w-full animate-grow ${small ? 'h-20' : 'h-28'}`} />
                       <span className="mt-1 line-clamp-2 text-sm leading-tight break-words">{h.name}</span>
-                      <span className="block text-sm text-soft">{stages[stageOf(n)]!.name}, {times(h, n)}</span>
+                      <span className="block text-sm text-soft">{stages[stageOf(n)]!.name}, {tally(h, n)}</span>
                     </button>
                   </li>
                 )
@@ -108,7 +108,7 @@ export function Habits() {
                 <button type="button" onClick={() => open('habit', h.id)} className="flex min-h-14 w-full items-center gap-3 text-left">
                   <Plant kind={h.plant} stage={stageOf(count(h))} className="h-12 w-10" />
                   <span className="min-w-0 flex-1 break-words">{h.name}</span>
-                  <span className="text-sm text-soft">{times(h, count(h))}</span>
+                  <span className="text-sm text-soft">{tally(h, count(h))}</span>
                 </button>
               </li>
             ))}

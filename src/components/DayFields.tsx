@@ -41,7 +41,7 @@ export function EveningFields({
       />
 
       <Field
-        label="O gün bunu şöyle kanıtladım"
+        label={entry.did === 'no' ? 'O günden iyi gelen küçük bir şey' : 'O gün bunu şöyle kanıtladım'}
         hint={entry.did === 'no' ? 'Ekleyecek bir şey yoksa boş bırakabilirsin.' : undefined}
         value={entry.proof}
         onChange={(proof) => change({ proof })}

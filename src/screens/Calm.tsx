@@ -89,8 +89,8 @@ export function FocusPage({ id: start }: { id?: string }) {
   const store = useStore()
   const today = useToday()
   const [running, setRunning] = useState<Running | null>(readRunning)
-  const [label, setLabel] = useState(start === 'iki' ? '' : (start ?? ''))
-  const [minutes, setMinutes] = useState(start === 'iki' ? 2 : 10)
+  const [label, setLabel] = useState(start ?? '')
+  const [minutes, setMinutes] = useState(10)
   const [action, setAction] = useState('')
 
   useEffect(() => {
@@ -182,6 +182,7 @@ const waves = [
 export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
   const store = useStore()
   const { open, swap } = useNav()
+  const today = useToday()
   const [entries, setEntries] = useState<Entry[]>([])
   const [endsAt, setEndsAt] = useState<number | null>(null)
   const [over, setOver] = useState(false)
@@ -201,6 +202,13 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
   const note = store.of('profile')[0]?.note.trim()
   const plans = store.of('plan').sort((a, b) => b.used.length - a.used.length).slice(0, 4)
   const hard = hards.find((h) => h.id === id)
+  /** Starts at once: at a hard moment a form to fill in is one thing too many. */
+  const begin = (minutes: number) => {
+    readyChime()
+    const label = entries.find((e) => e.date === today)?.action.trim() ?? ''
+    if (!readRunning()) keepRunning({ endsAt: Date.now() + minutes * 60_000, minutes, label })
+    swap('focus')
+  }
 
   if (!hard) {
     return (
@@ -249,7 +257,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
             <li>Süreyi başlat ve telefonu kenara bırak.</li>
           </ol>
         </Card>
-        <Button wide onClick={() => swap('focus', 'iki')}>İki dakikaya geç</Button>
+        <Button wide onClick={() => begin(2)}>İki dakikayı başlat</Button>
       </Page>
     )
   }
@@ -272,7 +280,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
           </Card>
         )}
         <Card tone="wash"><p className="font-serif text-xl">On dakika daha ver ya da en küçük hâlini yap. Sonra hâlâ vazgeçmek istersen, bu sakin bir karar olur.</p></Card>
-        <Button wide onClick={() => swap('focus')}>On dakika daha</Button>
+        <Button wide onClick={() => begin(10)}>On dakikayı başlat</Button>
         <Helped tool={hard.id} />
       </Page>
     )
@@ -340,7 +348,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
           </Card>
         )}
         <Card tone="wash"><p className="font-serif text-xl">{proofs.length > 0 ? `Şimdiye kadar ${proofs.length} kanıt topladın. ` : ''}Emin hissetmeyi beklemene gerek yok. Sıradaki küçük adımı at, his sonra gelebilir.</p></Card>
-        <Button wide onClick={() => swap('focus', 'iki')}>İki dakikalık bir adım at</Button>
+        <Button wide onClick={() => begin(2)}>İki dakikalık bir adım at</Button>
         <Helped tool={hard.id} />
       </Page>
     )
@@ -376,7 +384,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
           <li>3. Yap ve bugüne bir mühür bas.</li>
         </ol>
       </Card>
-      <Button wide onClick={() => swap('focus', 'iki')}>İki dakikayla dön</Button>
+      <Button wide onClick={() => begin(2)}>İki dakikayla dön</Button>
       <Helped tool={hard.id} />
     </Page>
   )

@@ -220,7 +220,7 @@ function DayPages({
         <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
       ) : (
         <>
-          <TodayExtras day={day} goal={goal} entries={others} evening={evening} reminders={reminders} />
+          <TodayExtras day={day} goal={goal} entries={others} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
           {(evening || stamps.length === 0) && <div className="mt-4"><StampCard stamps={stamps} /></div>}
         </>
       )}

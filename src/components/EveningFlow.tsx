@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuiet } from './Celebrate'
-import { isStamped } from '../lib/stamps'
+import { isStamped, proofOf } from '../lib/stamps'
 import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
 import { Face } from './icons'
@@ -133,9 +133,9 @@ export function EveningFlow({
           <>
             {title(entry.did === 'no' ? 'Yazmak istediğin küçük bir şey var mı?' : 'Kanıtın ne?')}
             <Field
-              label={entry.did === 'no' ? 'Bugünden küçük bir şey' : 'Bugün bunu şöyle kanıtladım'}
+              label={entry.did === 'no' ? 'Bugünden iyi gelen küçük bir şey' : 'Bugün bunu şöyle kanıtladım'}
               hint={entry.did === 'no' ? 'Yoksa boş bırakabilirsin.' : 'Tek cümle yeter.'}
-              placeholder={entry.did === 'no' ? 'Erken yattım' : 'Dağınık da olsa bir paragraf yazdım'}
+              placeholder={entry.did === 'no' ? 'Erken yattım' : 'Kısa da olsa yaptım'}
               value={entry.proof}
               onChange={(proof) => change({ proof })}
             />
@@ -169,7 +169,7 @@ export function EveningFlow({
           <>
             {title('Bugün nasıl hissediyorsun?')}
             <Moods value={entry.mood} onPick={(mood) => change({ mood })} />
-            <Field label="Bugünden küçük bir şey" hint="Yoksa boş bırakabilirsin." placeholder="Erken yattım" value={entry.proof} onChange={(proof) => change({ proof })} />
+            <Field label="Bugünden iyi gelen küçük bir şey" hint="Yoksa boş bırakabilirsin." placeholder="Erken yattım" value={entry.proof} onChange={(proof) => change({ proof })} />
             <Button wide onClick={next}>Günü kapat</Button>
           </>
         )}
@@ -209,7 +209,7 @@ function Closed({
   const count = stampNumber + 1
   const rows: [string, ReactNode, number][] = [
     ['Adımımı attım mı', entry.did && did[entry.did], 0],
-    ['Kanıtım', entry.proof.trim(), 1],
+    [entry.did === 'no' ? 'İyi gelen' : 'Kanıtım', entry.proof.trim(), 1],
     ['Engel', entry.obstacleShowed === null ? '' : !entry.obstacleShowed ? 'Çıkmadı'
       : entry.usedPlan ? 'Çıktı, planımı uyguladım' : 'Çıktı', 2],
     ['Ruh hâlim', entry.mood !== null && <><Face mood={entry.mood} /><span className="sr-only">5 üzerinden {entry.mood}</span></>, LAST],
@@ -229,9 +229,11 @@ function Closed({
       <p className="mt-2 text-soft">
         {count === 0
           ? `${small ? `Adımın olmadı, ama ${small} küçük şey yaptın. ` : ''}Yarın küçük bir adım yeter.`
+          : count === 7
+            ? 'Bu 7. mührün ve ilk sıran doldu!'
           : count % 7 === 0
             ? `Bu ${count}. mührün ve bir sıra daha doldu!`
-            : `Bu ${count}. mührün.${entry.proof.trim() ? ' Kanıtı aşağıda.' : ''}`}
+            : `Bu ${count}. mührün.${proofOf(entry) ? ' Kanıtı aşağıda.' : ''}`}
       </p>
 
       {askMood && (

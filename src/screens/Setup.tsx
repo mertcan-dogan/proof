@@ -216,7 +216,7 @@ export function Setup({
     <div key="obstacle">
     <Field
       label="Engel"
-      hint="Bir alışkanlık, duygu ya da bahane."
+      hint="Bir günün içinde karşına çıkan bir alışkanlık, duygu ya da bahane."
       placeholder="Her cümle kusursuz olsun istiyorum, sonra bırakıyorum"
       value={fields.obstacle}
       error={errors.obstacle}
@@ -257,7 +257,7 @@ export function Setup({
     </div>,
     startsToday ? (
       <div key="first">
-        <Field label="Bugünkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="İlk cümleyi yazmak" value={first} onChange={setFirst} />
+        <Field label="Bugünkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="Gerekenleri hazırlamak" value={first} onChange={setFirst} />
         <p className="mt-4 text-soft">Bugün başlıyorsun. Son günün: {formatDay(addDays(goalEnd(journalDay()), -1))}.</p>
         <Button kind="quiet" onClick={() => setOtherDay(true)}>Başka bir gün başla</Button>
       </div>

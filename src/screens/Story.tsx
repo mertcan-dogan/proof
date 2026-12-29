@@ -4,7 +4,7 @@ import { Plant } from '../components/Plant'
 import { Stamp } from '../components/Stamp'
 import { Button } from '../components/ui'
 import { formatDay } from '../lib/dates'
-import { stages, times } from '../lib/habits'
+import { stages, tally } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
 import { storyOf } from '../lib/story'
@@ -61,7 +61,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
               <Plant kind={habit.plant} stage={now} close className="size-24 shrink-0 animate-grow" />
               <div className="min-w-0">
                 <p className="font-serif text-2xl leading-tight break-words">{habit.name}</p>
-                <p className="text-soft">{times(habit, n)}</p>
+                <p className="text-soft">{tally(habit, n)}</p>
                 <p className="text-leaf-ink">{now > before ? `Önce ${stages[before]!.name}, şimdi ${stages[now]!.name}` : stages[now]!.name}</p>
               </div>
             </li>

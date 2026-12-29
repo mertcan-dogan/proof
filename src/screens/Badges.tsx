@@ -111,7 +111,7 @@ export function InsightsPage() {
           <p className="mt-2">{i.text}</p>
         </Card>
       ))}
-      {found.length === 0 && <Empty>İpucu görmek için biraz daha kayıt gerekiyor. İki haftalık ruh hâli ve adım kaydı iyi bir başlangıçtır.</Empty>}
+      {found.length === 0 && <Empty>{noted ? `Son 28 günde ${noted} günün ruh hâlini yazdın. ` : ''}İpuçları günleri karşılaştırarak çıkar, genellikle iki üç haftalık kayıt ister. Akşamları ruh hâlini seçmen yeterli.</Empty>}
     </Page>
   )
 }

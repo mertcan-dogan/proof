@@ -56,6 +56,7 @@ function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKe
         <button type="button" onClick={() => open('habit', habit.id)} className="min-h-12 min-w-0 flex-1 text-left">
           <span className={`block break-words ${done ? 'text-soft' : 'font-medium'}`}>{habit.name}</span>
           {!done && help && <span className="block text-sm break-words text-soft">{help}</span>}
+          {habit.kind === 'quit' && (done || !help) && <span className={`block text-sm ${done ? 'text-leaf-ink' : 'text-soft'}`}>{done ? 'Uzak durdum' : 'Uzak durduysan işaretle'}</span>}
         </button>
         <button
           type="button"
@@ -78,7 +79,7 @@ function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKe
           {([['full', 'Tamamı'], ['tiny', `Küçük hâli: ${tiny}`]] as const).map(([size, label]) => (
             <button
               key={size} type="button" aria-pressed={done.size === size} onClick={() => mark(habit, day, size)}
-              className={`min-h-11 min-w-0 rounded-2xl px-4 py-1.5 break-words ${done.size === size ? 'bg-wash font-medium text-pen' : 'text-soft'}`}
+              className={`min-h-11 rounded-2xl px-4 py-1.5 break-words ${size === 'full' ? 'shrink-0' : 'min-w-0'} ${done.size === size ? 'bg-wash font-medium text-pen' : 'text-soft'}`}
             >
               {label}
             </button>

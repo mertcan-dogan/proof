@@ -47,7 +47,9 @@ export function HabitsCard({ day, evening }: { day: DayKey; evening: boolean }) 
 export interface Reminders { backup: string | null; sunday: boolean; onBackup: () => void; onReview: () => void }
 
 /** What sits under the day's one step. Nothing appears here until it has been started. */
-export function TodayExtras({ day, goal, entries, evening, reminders }: { day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; reminders: Reminders }) {
+export function TodayExtras({ day, goal, entries, evening, light, reminders }: {
+  day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; /** A hard day is over: nothing more is asked. */ light: boolean; reminders: Reminders
+}) {
   const store = useStore()
   const { open } = useNav()
   // In the first days the goal itself has only just been written.
@@ -66,11 +68,11 @@ export function TodayExtras({ day, goal, entries, evening, reminders }: { day: D
     ? { id: course.id, title: `Sıradaki durak: ${lesson.title}`, note: `${course.name}, ${run.days.length} / ${course.lessons.length}` } : null
   return (
     <div className="mt-4 space-y-4">
-      {(number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={weekOf(day)} goal={goal} day={day} />}
+      {!light && (number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={day} goal={goal} day={day} />}
 
       <HabitsCard day={day} evening={evening} />
 
-      {((focus && trait) || stop) && (
+      {!light && ((focus && trait) || stop) && (
         <Card rows className="divide-y divide-rule">
           <h2 className="sr-only">Bugün için</h2>
           {focus && trait && <Row
@@ -85,7 +87,7 @@ export function TodayExtras({ day, goal, entries, evening, reminders }: { day: D
 
       {evening && <EveningCard day={day} />}
 
-      <Suggestion day={day} entries={entries} evening={evening} reminders={reminders} />
+      {!light && <Suggestion day={day} entries={entries} evening={evening} reminders={reminders} />}
     </div>
   )
 }

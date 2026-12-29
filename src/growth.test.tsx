@@ -450,6 +450,22 @@ describe('plans, decisions, good things and the story', () => {
     await waitFor(async () => expect((await kept('plan'))[0]).toMatchObject({ ifText: 'yorulursam', thenText: 'uyuyacağım' }))
   })
 
+  it('carries an open weekly target into this week', async () => {
+    const goal = (await getGoals())[0]!
+    await saveEntry('2027-01-05', goal.id, { did: 'yes' })
+    await saveRecord({ id: `target:${goal.id}:2027-01-04`, type: 'target', date: '2027-01-04', goalId: goal.id, text: 'Taslağın yarısı', done: false, createdAt: '', updatedAt: '' }, {})
+    cleanup()
+    setClock('2027-01-12T09:00:00Z')
+    render(<App />)
+    await tab('Geçmiş')
+    await press('Hafta')
+    await press('Bu haftaya taşı')
+    await waitFor(async () => expect((await kept('target')).map((t) => [t.date, t.text, t.done])).toContainEqual(['2027-01-11', 'Taslağın yarısı', false]))
+    expect(screen.queryByRole('button', { name: 'Bu haftaya taşı' })).toBeNull()
+    await press('Aslında oldu')
+    await waitFor(async () => expect((await kept('target')).find((t) => t.date === '2027-01-04')).toMatchObject({ done: true }))
+  })
+
   it('records a decision and looks back at it', async () => {
     render(<App />)
     await tab('Gelişim')

@@ -1,7 +1,7 @@
 import { addDays, type DayKey } from './dates'
 import { habitStats, stageOf } from './habits'
 import { ofKind, type AnyRecord } from './records'
-import { isStamped } from './stamps'
+import { isStamped, proofOf } from './stamps'
 import type { Entry, Goal } from './types'
 
 export interface Badge { id: string; name: string; about: string; have: number; need: number }
@@ -29,7 +29,7 @@ export function returnsOf(days: Set<DayKey>): number {
  */
 export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[], today: DayKey): Badge[] {
   const stamps = entries.filter(isStamped).length
-  const proofs = entries.filter((e) => e.proof.trim()).length
+  const proofs = entries.filter(proofOf).length
   const checks = ofKind(records, 'check')
   const habits = ofKind(records, 'habit')
   const best = Math.max(0, ...habits.map((h) => checks.filter((c) => c.habitId === h.id).length))

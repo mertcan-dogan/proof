@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentAnswers, stampNumbers, stampsFor } from './stamps'
+import { isStamped, proofOf, recentAnswers, stampNumbers, stampsFor } from './stamps'
 import { emptyEntry, type Entry } from './types'
 
 const day = (date: string, fields: Partial<Entry>): Entry =>
@@ -30,4 +30,13 @@ it('offers recent different answers, newest first', () => {
   const entries = ['Oku', 'Yaz', ' Yaz ', '', 'Yürü'].map((action, i) => day(`2027-01-0${i + 1}`, { action }))
   expect(recentAnswers(entries, 'action', '2027-01-09')).toEqual(['Yürü', 'Yaz', 'Oku'])
   expect(recentAnswers(entries, 'action', '2027-01-05')).toEqual(['Yaz', 'Oku'])
+})
+
+describe('a line written on a day without a step', () => {
+  it('is a note, not a proof', () => {
+    const no = { ...emptyEntry, did: 'no' as const, proof: 'Erken yattım' }
+    expect(proofOf(no)).toBe('')
+    expect(isStamped(no)).toBe(false)
+    expect(isStamped({ ...no, did: null })).toBe(true)
+  })
 })

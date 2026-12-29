@@ -151,6 +151,22 @@ describe('today', () => {
     expect(screen.getByRole('heading', { name: 'Engel ortaya çıktı mı?' })).toBeTruthy()
   })
 
+  it('never turns a line from a "Hayır" evening into a stamp or a proof', async () => {
+    const user = userEvent.setup()
+    setClock('2027-01-06T20:00:00Z')
+    const id = (await getActiveGoal())!.id
+    await saveEntry('2027-01-05', id, { did: 'yes', proof: 'Bir cümle yazdım' })
+    await saveEntry('2027-01-06', id, { did: 'no', proof: 'Yine başaramadım' })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Bugün de buradaydın.' })).toBeTruthy()
+    expect(screen.queryByText(/mührün/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Zorlanıyorum' }))
+    await user.click(await screen.findByRole('button', { name: /Kendime inanmıyorum/ }))
+    expect(await screen.findByText('Bir cümle yazdım')).toBeTruthy()
+    // It is still on Today, which waits behind this page, and nowhere else.
+    expect(screen.getAllByText('Yine başaramadım').every((el) => el.closest('[hidden]'))).toBe(true)
+  })
+
   it('closes a day without a step kindly, and without a stamp', async () => {
     const user = userEvent.setup()
     setClock('2027-01-05T19:00:00Z')

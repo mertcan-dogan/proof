@@ -1,13 +1,14 @@
-import { weekOf, type DayKey } from '../lib/dates'
-import { times } from '../lib/habits'
+import { addDays, goalEnd, journalDay, weekOf, type DayKey } from '../lib/dates'
+import { tally } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
-import { targetFor } from './Target'
+import type { Goal } from '../lib/types'
+import { targetFor, targetId } from './Target'
 import { Card } from './Page'
 import { Button } from './ui'
 
 /** What else happened in the week. Only counts things that were done. */
-export function WeekRecords({ week, goalId }: { week: DayKey; goalId: string }) {
+export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
   const store = useStore()
   const { open } = useNav()
   const within = (r: { date: DayKey }) => weekOf(r.date) === week
@@ -21,7 +22,11 @@ export function WeekRecords({ week, goalId }: { week: DayKey; goalId: string }) 
     ['biten deney', store.of('experiment').filter((e) => e.done && within(e)).length],
     ['cevaplanan soru', store.of('answer').filter((a) => a.text.trim() && within(a)).length],
   ] as const
-  const target = targetFor(store.of('target'), goalId, week) ?? store.of('target').find((t) => t.date === week)
+  const target = targetFor(store.of('target'), goal.id, week) ?? store.of('target').find((t) => t.date === week)
+  const thisWeek = weekOf(journalDay())
+  const now = targetFor(store.of('target'), goal.id, thisWeek)
+  const past = week < thisWeek
+  const movable = addDays(week, 7) === thisWeek && !now && thisWeek < goalEnd(goal.startDate)
   const others = counts.filter(([, n]) => n > 0)
   if (!habits.length && !missions.length && !others.length && !target) return null
   return (
@@ -30,13 +35,19 @@ export function WeekRecords({ week, goalId }: { week: DayKey; goalId: string }) 
         <div className="mb-5">
           <h3 className="text-soft">Haftanın hedefi</h3>
           <p className="font-serif text-xl break-words">{target.text}</p>
-          <p className={target.done ? 'text-leaf-ink' : 'text-soft'}>{target.done ? 'Tamam' : 'Açık. Küçültüp gelecek haftaya taşıyabilirsin.'}</p>
+          <p className={target.done ? 'text-leaf-ink' : 'text-soft'}>{target.done ? 'Tamam' : !past ? 'Hâlâ açık' : now?.text === target.text ? 'Bu hafta sürüyor' : 'Açık kaldı, sorun değil.'}</p>
+          {past && !target.done && (
+            <div className="flex flex-wrap gap-x-6">
+              <Button kind="quiet" onClick={() => store.patch(target, { done: true })}>Aslında oldu</Button>
+              {movable && <Button kind="quiet" onClick={() => store.add('target', { goalId: goal.id, text: target.text, done: false }, { id: targetId(goal.id, thisWeek), date: thisWeek })}>Bu haftaya taşı</Button>}
+            </div>
+          )}
         </div>
       )}
       {habits.length > 0 && (
         <ul className="space-y-1">
           {habits.map((h) => (
-            <li key={h.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{h.name}</span><span className="shrink-0 text-soft">{times(h.habit, h.times)}</span></li>
+            <li key={h.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{h.name}</span><span className="shrink-0 text-soft">{tally(h.habit, h.times)}</span></li>
           ))}
         </ul>
       )}

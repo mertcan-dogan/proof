@@ -15,7 +15,9 @@ export interface Nudge { id: string; title: string; text: string; button: string
 export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey): Nudge | null {
   const away = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7))
   // Putting one new corner away is an answer for that day, not a call for the next one.
-  const enough = away.some((h) => h.date === today && h.text.startsWith('new-'))
+  // So is having begun one: finishing it should not be rewarded with the next.
+  const begun = ['profile', 'letter', 'plan', 'course', 'compass', 'belief'].some((t) => records.some((r) => r.type === t && r.date === today))
+  const enough = begun || away.some((h) => h.date === today && h.text.startsWith('new-'))
   return candidates(entries, records, today).find((n) => !away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) ?? null
 }
 
