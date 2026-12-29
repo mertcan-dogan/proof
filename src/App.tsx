@@ -27,6 +27,7 @@ import { PastDay } from './screens/PastDay'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { WallpaperPage } from './screens/Wallpaper'
+import { WatchPage } from './screens/WatchPage'
 import { WidgetPage } from './screens/WidgetPage'
 import { ReminderPage } from './screens/Reminder'
 import { CompassPage, GoodPage, ProfilePage, QuestionsPage } from './screens/Self'
@@ -373,6 +374,7 @@ function OpenPage({ page: { name, id }, goal, goals, onNewGoal, onGoalChange }: 
     case 'badges': return <BadgesPage goals={goals} />
     case 'insights': return <InsightsPage />
     case 'reminder': return <ReminderPage goals={goals} />
+    case 'watch': return <WatchPage />
     case 'widget': return <WidgetPage goals={goals} />
     case 'dreams': return <Dreams />
     case 'guide': return <Guide />

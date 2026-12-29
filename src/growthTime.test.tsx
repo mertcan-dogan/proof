@@ -241,3 +241,18 @@ it('goes back in the compass without losing a score', async () => {
   await screen.findByText('4 / 10')
   await waitFor(async () => expect((await getAllData()).records.find((r) => r.type === 'compass')).toMatchObject({ scores: { saglik: 5, zihin: 8, aile: 7 } }))
 })
+
+it('shows what the watch sent, and keeps none of it', async () => {
+  render(<App />)
+  await press('İlerleme')
+  await press(/^Saatin/)
+  const before = JSON.stringify(await getAllData())
+  await press('Geleni yapıştır')
+  const box = await screen.findByLabelText('Buraya basılı tut ve yapıştır')
+  fireEvent.change(box, { target: { value: 'kedi' } })
+  expect(await screen.findByText('Bu, kısayolun metni değil')).toBeTruthy()
+  fireEvent.change(box, { target: { value: 'ADIM\n8234\nADIM GÜNÜ\n29 Dec 2026\nUYKU\nCore\nUYKU SÜRESİ\n7:05:00' } })
+  expect(await screen.findByText('8.234')).toBeTruthy()
+  expect(screen.getByText('Toplam 7 saat 5 dakika, 1 parça hâlinde.')).toBeTruthy()
+  expect(JSON.stringify(await getAllData())).toBe(before)
+})

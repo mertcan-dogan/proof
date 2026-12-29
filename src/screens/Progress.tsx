@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../components/ui'
 import { PlanLine, Unreadable } from '../components/DayFields'
-import { Bell, Chart, Look, Medal, Moon, Tiles } from '../components/icons'
+import { Bell, Chart, Look, Medal, Moon, Tiles, Timer } from '../components/icons'
 import { Card, Row } from '../components/Page'
 import { ProofList } from '../components/ProofList'
 import { StampCard, onInk } from '../components/Stamp'
@@ -82,6 +82,7 @@ export function Progress({
           <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam kısa bir uyarı" onClick={() => open('reminder')} /></li>
           <li><Row icon={<Moon />} title="Kilit ekranın" note="Yıldızlarından bir duvar kâğıdı" onClick={() => open('wallpaper')} /></li>
           <li><Row icon={<Tiles />} title="Widget" note="Bugünkü adımın ana ekranında" onClick={() => open('widget')} /></li>
+          <li><Row icon={<Timer />} title="Saatin" note="Garmin denemesi" onClick={() => open('watch')} /></li>
         </ul>
       </Card>
 
