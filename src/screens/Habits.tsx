@@ -85,14 +85,14 @@ export function Habits() {
                   </li>
                 ))}
               </ul>
-            ) : due.length ? <HabitList day={today} habits={due} /> : <p className="mt-2 text-soft">Bugün için planlı bir alışkanlık yok.</p>}
+            ) : due.length ? <><p className="text-sm text-soft">Noktalar son yedi günün, en sağdaki bugün.</p><HabitList day={today} habits={due} week /></> : <p className="mt-2 text-soft">Bugün için planlı bir alışkanlık yok.</p>}
           </Card>
 
           {later.length > 0 && (
             <Card>
               <h2 className="font-serif text-2xl">Başka günler</h2>
               <p className="text-soft">Planında olmasa da bugün yaparsan sayılır.</p>
-              <HabitList day={today} habits={later} />
+              <HabitList day={today} habits={later} week />
             </Card>
           )}
 

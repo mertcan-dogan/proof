@@ -1,0 +1,147 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { App } from './App'
+import { getAllData, getGoals, saveEntry, saveRecord } from './lib/db'
+import { setClock, type, tab, press, kept, plantHabit } from './growthHelp'
+
+describe('the year at a glance', () => {
+  it('counts what was done on each day, and only in that year', async () => {
+    const { goals: [g] } = await getAllData()
+    await saveEntry('2027-01-04', g!.id, { did: 'yes', proof: 'Bir' })
+    render(<App />)
+    await tab('Geçmiş')
+    await press('Bir bakışta yılın')
+    expect(await screen.findByText('2027 yılında 1 gün kendin için bir şey yaptın.')).toBeTruthy()
+    expect((screen.getByLabelText('Önceki yıl') as HTMLButtonElement).disabled).toBe(true)
+    await press(/Geri/)
+    expect(await screen.findByLabelText('Günlüğünde ara')).toBeTruthy()
+  })
+})
+
+describe('doing habits one by one, and quiet questions', () => {
+  it('walks through the habits, and a skipped one stays open', async () => {
+    render(<App />)
+    await plantHabit()
+    const [h] = await kept('habit')
+    await saveRecord({ ...h!, id: 'b', name: 'Yürüyüş', order: 1 }, {})
+    fireEvent(window, new Event('focus'))
+    await tab('Bugün')
+    await press('Sırayla yap')
+    expect(await screen.findByRole('heading', { name: 'Kitap okumak' })).toBeTruthy()
+    await press(/^Küçük hâlini yaptım/)
+    expect(await screen.findByRole('heading', { name: 'Yürüyüş' })).toBeTruthy()
+    await press('Yaptım') // The second half of a double tap.
+    expect(await screen.findByRole('heading', { name: 'Yürüyüş' })).toBeTruthy()
+    setClock('2027-01-05T09:01:00Z')
+    await press('Şimdilik geç')
+    expect(await screen.findByRole('heading', { name: '1 alışkanlık tamam' })).toBeTruthy()
+    await waitFor(async () => expect((await kept('check')).map((c) => [c.habitId, c.size])).toEqual([[h!.id, 'tiny']]))
+  })
+
+  it('shows the next stop of a course on the following day', async () => {
+    await saveRecord({ type: 'course', id: 'c', date: '2027-01-04', createdAt: 'x', updatedAt: 'x', course: 'erteleme', days: [{ date: '2027-01-04', text: 'a' }], endedAt: null } as never, {})
+    render(<App />)
+    await press(/Sıradaki durak: İlk iki dakika/)
+    expect(await screen.findByRole('heading', { name: 'İlk iki dakika' })).toBeTruthy()
+  })
+})
+
+describe('coming back after a break', () => {
+  it('welcomes back, keeps everything, and can start the count again', async () => {
+    const id = (await getGoals())[0]!.id
+    await saveEntry('2027-01-04', id, { did: 'yes', proof: 'Bir satır' })
+    setClock('2027-01-18T09:00:00Z')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Tekrar hoş geldin' })).toBeTruthy()
+    expect(screen.getByText(/^1 mührün yerinde duruyor/)).toBeTruthy()
+    expect(screen.queryByText(/yedeği yok/)).toBeNull()
+    await press('28 günümü bugünden başlat')
+    await press('Bugünden başlat')
+    expect(await screen.findByText('28 günün 1. günü')).toBeTruthy()
+    expect(screen.getByText(/^1 mührün yerinde duruyor/)).toBeTruthy()
+    expect((await getGoals())[0]).toMatchObject({ id, startDate: '2027-01-18' })
+  })
+
+  it('shows one suggestion at a time', async () => {
+    const id = (await getGoals())[0]!.id
+    for (const d of ['12', '13', '14']) await saveEntry(`2027-01-${d}`, id, { did: 'yes' })
+    setClock('2027-01-15T09:00:00Z')
+    render(<App />)
+    expect(await screen.findByText(/yedeği yok/)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Şimdi değil' })).toHaveLength(1)
+    await press('Şimdi değil')
+    expect(await screen.findByText('Yarın sana hatırlatayım mı?')).toBeTruthy()
+    expect(screen.queryByText(/yedeği yok/)).toBeNull()
+  })
+})
+
+describe('the end of a goal and the first step of the next', () => {
+  const answer = async (label: string, value: string) => { type(label, value); await press('Devam') }
+
+  it('goes again with the same wish, asking only for a new plan', async () => {
+    const before = (await getGoals())[0]!
+    setClock('2027-02-02T09:00:00Z')
+    render(<App />)
+    await press('Son değerlendirmeyi aç')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Henüz değil' }))
+    await press('Aynı dilekle 28 gün daha')
+    expect(await screen.findByRole('heading', { name: 'O an gelince ne yapacaksın?' })).toBeTruthy()
+    await answer('O zaman', 'pencereyi açacağım')
+    type('Bugünkü ilk adımım', 'Bir cümle')
+    await press('28 günüme başla')
+    await press('Yeni hedefe geç')
+    expect(await screen.findByText('Bir cümle')).toBeTruthy()
+    const all = await getGoals()
+    expect(all.find((g) => g.status === 'active')).toMatchObject({ wish: before.wish, startDate: '2027-02-02', plan: { thenText: 'pencereyi açacağım' } })
+    expect(all.find((g) => g.id === before.id)).toMatchObject({ status: 'archived', finalReview: { reached: 'no' } })
+  })
+
+  it('turns what the review wants to change into next week\u2019s target', async () => {
+    setClock('2027-01-10T09:00:00Z')
+    render(<App />)
+    await tab('Geçmiş')
+    await press('Hafta')
+    await screen.findByLabelText('Gelecek hafta neyi farklı yapacaksın?')
+    type('Gelecek hafta neyi farklı yapacaksın?', 'Sabah yazmak')
+    await press('Gelecek haftanın hedefi yap')
+    await waitFor(async () => expect((await kept('target'))[0]).toMatchObject({ date: '2027-01-11', text: 'Sabah yazmak', done: false }))
+    expect(screen.getByText('Gelecek haftanın hedefi hazır.')).toBeTruthy()
+  })
+})
+
+describe('getting around', () => {
+  it('closes one page at a time when the phone’s own back is used', async () => {
+    render(<App />)
+    await tab('Gelişim')
+    await press('Bir özellik seç')
+    await press(/^Cesaret/)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cesaret' })).toBeTruthy()
+    history.back()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Karakter' })).toBeTruthy()
+    await press('‹ Geri')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gelişim' })).toBeTruthy()
+    await press('Bir özellik seç')
+    await tab('Bugün')
+    expect(await screen.findByLabelText('Bugünkü tek adımım')).toBeTruthy()
+    await waitFor(() => expect(history.state).toBeNull())
+  })
+})
+
+describe('a hard day', () => {
+  it('makes the step smaller for one day only', async () => {
+    const { id } = (await getAllData()).goals[0]!
+    await saveEntry('2027-01-04', id, { action: 'Bir paragraf yaz' })
+    setClock('2027-01-04T09:00:00Z')
+    render(<App />)
+    await press('Biraz küçült')
+    expect(await screen.findByText('Bir paragraf yaz, yalnızca iki dakika')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'İki dakikayı başlat' })).toBeTruthy()
+    await waitFor(async () => expect((await getAllData()).entries[0]!.action).toMatch(/iki dakika$/))
+    cleanup()
+    setClock('2027-01-05T09:00:00Z')
+    render(<App />)
+    await press('Bugün de bu')
+    await waitFor(async () => expect((await getAllData()).entries[1]!.action).toBe('Bir paragraf yaz'))
+  })
+})

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bar } from '../components/charts'
+import { CourseIcon } from '../components/CourseIcon'
 import { useCelebrate } from '../components/Celebrate'
-import { Path } from '../components/icons'
 import { Card, Page, Row } from '../components/Page'
 import { Stamp } from '../components/Stamp'
 import { Button, Field } from '../components/ui'
@@ -25,7 +25,7 @@ export function Courses() {
             return (
               <li key={c.id}>
                 <Row
-                  icon={<Path />} title={c.name}
+                  icon={<CourseIcon id={c.id} />} title={c.name}
                   note={!run ? c.about : run.endedAt ? 'Tamamladın' : `${run.days.length} / 7 durak`}
                   onClick={() => open('course', c.id)}
                 />

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { habitsFor, useMark } from '../components/HabitList'
 import { Immersive } from '../components/Immersive'
 import { Plant } from '../components/Plant'
+import { skyAt, useHour } from '../components/Scene'
 import { Page } from '../components/Page'
 import { Button } from '../components/ui'
 import { phaseFor, type DayKey } from '../lib/dates'
@@ -18,6 +19,7 @@ export function RoutinePage({ id }: { id?: string }) {
   const now = useToday()
   const [[day, phase]] = useState(() => (id?.split(' ') ?? [now, phaseFor()]) as [DayKey, string])
   const mark = useMark()
+  const sky = skyAt(useHour())
   const heading = useRef<HTMLHeadingElement>(null)
   const checks = store.of('check')
   const doneOn = (id: string) => checks.some((c) => c.habitId === id && c.date === day)
@@ -51,6 +53,7 @@ export function RoutinePage({ id }: { id?: string }) {
   }
 
   const quit = habit.kind === 'quit'
+  const stage = stageOf(checks.filter((c) => c.habitId === habit.id).length)
   const next = (size: 'full' | 'tiny' | null) => {
     // The buttons stay in place, so a double tap must not answer for the next habit too.
     if (Date.now() - moved.current < 350) return
@@ -65,7 +68,9 @@ export function RoutinePage({ id }: { id?: string }) {
       </div>
       <div className="flex justify-end"><Button kind="quiet" onClick={back}>Kapat</Button></div>
       <div key={habit.id} className="flex flex-1 animate-rise flex-col items-center justify-center py-6 text-center">
-        <Plant kind={habit.plant} stage={stageOf(checks.filter((c) => c.habitId === habit.id).length)} className="paper-colours h-48 w-40 rounded-3xl px-4 pt-4 pb-2" />
+        <div className="paper-colours overflow-hidden rounded-3xl shadow-card">
+          <div className="scene garden px-8 pt-6 pb-5" data-sky={sky}><Plant kind={habit.plant} stage={stage} low={stage <= 2} className={stage <= 2 ? 'h-32 w-40' : 'h-44 w-40'} /></div>
+        </div>
         {habit.anchor && <p className="mt-6 text-soft">{habit.anchor}</p>}
         <h1 ref={heading} tabIndex={-1} className="mt-1 font-serif text-4xl leading-tight break-words outline-none">{habit.name}</h1>
       </div>

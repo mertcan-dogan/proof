@@ -11,7 +11,7 @@ import { hasNewestCode, lastNews } from '../lib/widget'
 import type { Entry, Goal } from '../lib/types'
 import { GoodCard, QuestionCard } from '../screens/Self'
 import { HabitList, habitsFor } from './HabitList'
-import { Path } from './icons'
+import { CourseIcon } from './CourseIcon'
 import { Card, Row } from './Page'
 import { TargetCard, targetFor } from './Target'
 import { TraitIcon } from './TraitIcon'
@@ -83,7 +83,7 @@ export function TodayExtras({ day, goal, entries, evening, closed, light, remind
             note={mission?.when?.trim() || `${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
             onClick={() => open('mission', focus.id)}
           />}
-          {stop && <Row icon={<Path />} title={stop.title} note={stop.note} onClick={() => open('course', stop.id)} />}
+          {stop && <Row icon={<CourseIcon id={stop.id} />} title={stop.title} note={stop.note} onClick={() => open('course', stop.id)} />}
         </Card>
       )}
 

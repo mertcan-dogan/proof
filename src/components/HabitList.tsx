@@ -1,15 +1,15 @@
-import type { DayKey } from '../lib/dates'
-import { checkId, inOrder, isDue, stageOf, stages, timesDone, type Habit } from '../lib/habits'
+import { addDays, type DayKey } from '../lib/dates'
+import { checkId, inOrder, isDue, stageOf, stages, times, timesDone, type Check, type Habit } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
 import { useCelebrate } from './Celebrate'
 import { Plant } from './Plant'
 
 /** The day's habits, each done with one tap. */
-export function HabitList({ day, habits, showPlants, evening }: { day: DayKey; habits: Habit[]; showPlants?: boolean; evening?: boolean }) {
+export function HabitList({ day, habits, showPlants, evening, week }: { day: DayKey; habits: Habit[]; showPlants?: boolean; evening?: boolean; /** With what was done in the last seven days. */ week?: boolean }) {
   return (
     <ul className="divide-y divide-rule">
-      {habits.map((h) => <HabitRow key={h.id} habit={h} day={day} showPlant={showPlants} evening={evening} />)}
+      {habits.map((h) => <HabitRow key={h.id} habit={h} day={day} showPlant={showPlants} evening={evening} week={week} />)}
     </ul>
   )
 }
@@ -40,7 +40,7 @@ export function useMark() {
   }
 }
 
-function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKey; showPlant?: boolean; evening?: boolean }) {
+function HabitRow({ habit, day, showPlant, evening, week }: { habit: Habit; day: DayKey; showPlant?: boolean; evening?: boolean; week?: boolean }) {
   const store = useStore()
   const mark = useMark()
   const { open } = useNav()
@@ -58,6 +58,7 @@ function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKe
           <span className={`block break-words ${done ? 'text-soft' : 'font-medium'}`}>{habit.name}</span>
           {!done && help && <span className="block text-sm break-words text-soft">{help}</span>}
           {habit.kind === 'quit' && <span className={`block text-sm ${done ? 'text-leaf-ink' : 'text-soft'}`}>{done ? 'Uzak durdum' : 'Uzak durduysan işaretle'}</span>}
+          {week && <LastDays habit={habit} day={day} checks={checks} />}
         </button>
         <button
           type="button"
@@ -88,5 +89,18 @@ function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKe
         </div>
       )}
     </li>
+  )
+}
+
+/** Seven dots, today last. A day without a mark is only a paler dot. */
+function LastDays({ habit, day, checks }: { habit: Habit; day: DayKey; checks: Check[] }) {
+  const days = Array.from({ length: 7 }, (_, i) => checks.find((c) => c.date === addDays(day, i - 6))?.size ?? null)
+  return (
+    <span className="mt-1.5 flex items-center gap-1.5">
+      <span className="sr-only">Son yedi günde {times(habit, days.filter(Boolean).length)}</span>
+      {days.map((size, i) => (
+        <span key={i} aria-hidden className={`size-2.5 rounded-full transition-colors ${size === 'full' ? 'bg-leaf' : size === 'tiny' ? 'border-2 border-leaf' : 'bg-rule'}`} />
+      ))}
+    </span>
   )
 }

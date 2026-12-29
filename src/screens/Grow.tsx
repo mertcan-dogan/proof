@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Bar } from '../components/charts'
+import { CourseIcon } from '../components/CourseIcon'
 import { Bubble, Compass, Envelope, Flask, Fork, Look, Path, Person, Rise, Ring, Scales, Shield, Swap, Three, Timer, Wind } from '../components/icons'
 import { TraitIcon } from '../components/TraitIcon'
 import { Card, Row } from '../components/Page'
@@ -90,7 +91,7 @@ export function Grow() {
         <Card rows className="mt-2">
           <ul className="divide-y divide-rule">
             {arrived && <li><Row icon={<Envelope />} title="Bir mektubun geldi" note="Geçmişteki sen yazdı" onClick={() => open('letters')} /></li>}
-            {run && <li><Row icon={<Path />} title={courseOf(run.course)?.name ?? 'Yolculuğun'} note={`${run.days.length} / 7 durak`} onClick={() => open('course', run.course)} /></li>}
+            {run && <li><Row icon={<CourseIcon id={run.course} />} title={courseOf(run.course)?.name ?? 'Yolculuğun'} note={`${run.days.length} / 7 durak`} onClick={() => open('course', run.course)} /></li>}
             <li><Row icon={<Scales />} title="Aklıma bir düşünce takıldı" note="Onu kanıtla karşılaştır" onClick={() => open('thoughts')} /></li>
             <li><Row icon={<Fork />} title="Bir karar vermem gerek" note="Seç, yaz, sonra dönüp bak" onClick={() => open('decisions')} /></li>
             <li><Row icon={<Timer />} title="Odaklanmak istiyorum" note="Tek iş, belirli bir süre" onClick={() => open('focus')} /></li>
