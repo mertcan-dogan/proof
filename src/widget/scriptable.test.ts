@@ -23,8 +23,8 @@ async function run(at: string, { link, family = 'medium', decoded = true }: { li
     }) },
     args: { queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
     config: { runsInWidget: !link, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {} },
-    Color: Object.assign(function () {}, { dynamic: () => ({}) }), ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any,
-    Font: anything([]), SFSymbol: { named: () => anything([]) },
+    Color: Object.assign(function () {}, { dynamic: () => ({}) }), ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
+    Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont'].map((n) => [n, () => ({})]))),
   }
   await new Function(...Object.keys(parts), `return (async () => {${code}})()`)(...Object.values(parts))
   return texts
@@ -35,16 +35,22 @@ afterEach(() => { phone.clear(); vi.useRealTimers() })
 
 describe('the home screen widget', () => {
   it('asks for the first news, then keeps it for later', async () => {
-    expect(await run('2027-01-05T09:00:00Z')).toContain('Proof’tan ilk bilgiyi gönder')
+    expect(await run('2027-01-05T09:00:00Z')).toContain('Proof’ta “Widget’ı güncelle”ye dokun')
     await run('2027-01-05T09:00:00Z', { link: news('2027-01-05', { action: 'Bir paragraf yaz' }) })
-    expect(await run('2027-01-05T10:00:00Z')).toEqual(['Bugünkü adımın', 'Bir paragraf yaz', 'İlk mührün, 28 günün 2. günü'])
-    expect(await run('2027-01-05T18:00:00Z', { family: 'small' })).toEqual(['İlk mührün', 'Akşam, mühür vakti', 'Bir paragraf yaz'])
+    expect(await run('2027-01-05T10:00:00Z')).toEqual(['2. gün', 'Bugünkü adımın', 'Bir paragraf yaz'])
+    expect(await run('2027-01-05T18:00:00Z', { family: 'small' })).toEqual(['İlk mührün', '2. gün', 'Mühür vakti', 'Bir paragraf yaz'])
   })
   it('never shows an old step as today’s, with the day ending at three', async () => {
     await run('2027-01-05T20:00:00Z', { link: news('2027-01-05', { action: 'Yaz', did: 'yes' }, 2) })
-    expect(await run('2027-01-06T02:30:00Z')).toEqual(['Bugün mühürlendi', 'Yaz', '2 mühür, 28 günün 2. günü'])
-    expect(await run('2027-01-06T03:10:00Z')).toEqual(['Sabah', 'Bugün için küçük bir adım seç', '2 mühür, 28 günün 3. günü'])
-    expect(await run('2027-02-20T09:00:00Z')).toContain('2 mühür, 28 günün tamamlandı')
+    expect(await run('2027-01-06T02:30:00Z')).toEqual(['2. gün', 'Bugün 2. mührünü bastın', 'Yaz'])
+    expect(await run('2027-01-06T03:10:00Z')).toEqual(['3. gün', 'Ben her gün yazan biriyim.', 'Bugünkü küçük adımın ne?'])
+    expect(await run('2027-02-20T09:00:00Z')).toContain('28 günün tamamlandı')
+  })
+  it('celebrates the first seal, a full row and a full page', async () => {
+    for (const [count, words] of [[1, 'Bugün ilk mührünü bastın'], [7, 'Bir sıra daha doldu: 7 mühür'], [28, 'Sayfan doldu: 28 mühür'], [29, 'Bugün 29. mührünü bastın']] as const) {
+      await run('2027-01-05T20:00:00Z', { link: news('2027-01-05', { action: 'Yaz', did: 'yes' }, count) })
+      for (const family of ['medium', 'large']) expect(await run('2027-01-05T21:00:00Z', { family })).toContain(words)
+    }
   })
   it('reads any writing, whether or not the phone has decoded the address', async () => {
     const action = 'Şiir: %50 bitir & "ğüşöç" #1 + 😀 %C5?\nson'
