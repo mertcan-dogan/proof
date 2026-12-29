@@ -450,6 +450,33 @@ describe('plans, decisions, good things and the story', () => {
     await waitFor(async () => expect((await kept('plan'))[0]).toMatchObject({ ifText: 'yorulursam', thenText: 'uyuyacağım' }))
   })
 
+  it('brings a weighed thought back as a step, and recognises it the next time', async () => {
+    const goal = (await getGoals())[0]!
+    await saveEntry('2027-01-05', goal.id, { did: 'yes' })
+    const at = '2027-01-05T18:00:00Z'
+    await saveRecord({
+      id: 't', type: 'thought', date: '2027-01-05', situation: 'İlan', thought: 'Ben zaten beceremem.', feelings: [], before: 80, traps: [], supports: '', against: '',
+      balanced: 'Zor ama denenir', after: 75, step: 'İlanı yeniden aç', done: true, createdAt: at, updatedAt: at,
+    }, {})
+    cleanup()
+    setClock('2027-01-06T09:00:00Z')
+    render(<App />)
+    await press('İlanı yeniden aç')
+    expect((await screen.findByLabelText('Bugünkü tek adımım') as HTMLTextAreaElement).value).toBe('İlanı yeniden aç')
+    await tab('Gelişim')
+    await press(/Aklıma bir düşünce takıldı/)
+    await press(/^Zor ama denenir/)
+    await press('Bunu bir deneyle sına')
+    await waitFor(async () => expect((await kept('experiment'))[0]).toMatchObject({ belief: 'Ben zaten beceremem.', started: false }))
+    await tab('Gelişim')
+    await press(/Aklıma bir düşünce takıldı/)
+    await press('Bir düşünceyi tart')
+    type('Olay', 'Yine ilan')
+    await press('Devam')
+    type('Düşünce', 'ben zaten beceremem')
+    expect(await screen.findByText(/O gün vardığın cümle/)).toBeTruthy()
+  })
+
   it('carries an open weekly target into this week', async () => {
     const goal = (await getGoals())[0]!
     await saveEntry('2027-01-05', goal.id, { did: 'yes' })

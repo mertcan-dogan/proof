@@ -109,7 +109,7 @@ export function Progress({
   )
 }
 
-/** Every act counts as one small vote for the person being grown into. */
+/** Every act and every proof counts once towards the person being grown into. */
 function Votes({ entries }: { entries: Entry[] }) {
   const store = useStore()
   const parts = ([
@@ -123,7 +123,7 @@ function Votes({ entries }: { entries: Entry[] }) {
   return (
     <Card className="mt-6 text-center">
       <p className="font-serif text-7xl text-pen tabular-nums">{total}</p>
-      <p className="mt-1 font-serif text-xl">{total ? 'kez, olmak istediğin kişi gibi davrandın' : 'İlk küçük davranışın burada sayılmaya başlar'}</p>
+      <p className="mt-1 font-serif text-xl">{total ? 'küçük adım ve kanıt biriktirdin' : 'İlk küçük davranışın burada sayılmaya başlar'}</p>
       {parts.length > 0 && <p className="mt-2 text-sm text-soft">{parts.map(([name, n]) => `${n} ${name}`).join(', ')}</p>}
     </Card>
   )

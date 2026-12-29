@@ -61,6 +61,8 @@ export function DecisionPage({ id: opened }: { id?: string }) {
     else setId(store.add('decision', { ...d, ...changes }).id)
   }
 
+  const learned = store.of('decision').filter((x) => x.done && x.id !== id && x.learned.trim()).sort((a, b) => (b.lookedOn ?? b.date).localeCompare(a.lookedOn ?? a.date))[0]?.learned.trim()
+
   const remove = <Button kind="quiet" onClick={() => setAsking(true)}>Bu kararı sil</Button>
   const confirm = asking && (
         <Confirm title="Bu karar silinsin mi?" confirmLabel="Kararı sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(id!); back() }}>
@@ -78,13 +80,14 @@ export function DecisionPage({ id: opened }: { id?: string }) {
             title: 'Neye karar veriyorsun?', ready: !!d.question.trim(),
             body: (
               <>
+                {learned && <Card tone="wash"><p className="text-soft">Geçen kararından</p><p className="mt-1 font-serif text-xl break-words">{learned}</p></Card>}
                 <Field label="Karar" lines={2} placeholder="Yeni işe geçmeli miyim?" value={d.question} onChange={(question) => change({ question })} />
                 <Field label="Hangi seçeneklerin var?" hint="En az üç tane bulmaya çalış. “Hiçbir şey yapmamak” da bir seçenek." lines={3} value={d.options} onChange={(options) => change({ options })} />
               </>
             ),
           },
           {
-            title: 'Neyi seçiyorsun?', ready: !!d.choice.trim(),
+            title: 'Neyi seçiyorsun?', ready: !!d.choice.trim(), note: 'Bir arkadaşın sana bunu danışsa ona ne derdin? Bir de öyle bak.',
             body: (
               <>
                 <Field label="Seçimim" value={d.choice} onChange={(choice) => change({ choice })} />
@@ -94,7 +97,7 @@ export function DecisionPage({ id: opened }: { id?: string }) {
             ),
           },
           {
-            title: 'Ne olmasını bekliyorsun?', ready: !!d.expect.trim() && d.sure !== null, note: 'Bir arkadaşın sana bunu danışsa ona ne derdin? Bir de öyle bak.',
+            title: 'Ne olmasını bekliyorsun?', ready: !!d.expect.trim() && d.sure !== null,
             body: (
               <>
                 <Field label="Beklediğim" lines={2} value={d.expect} onChange={(expect) => change({ expect })} />
@@ -116,7 +119,7 @@ export function DecisionPage({ id: opened }: { id?: string }) {
       <Steps
         name="Karara dönüp bak" doneLabel="Değerlendirmeyi bitir" onBack={() => setReporting(false)}
         onDone={() => {
-          if (!d.done) celebrate({ art: <span className="scale-150 text-pen"><Fork /></span>, title: 'Bir kararından bir şey öğrendin', text: 'Bir sonraki kararını kendini biraz daha iyi tanıyarak vereceksin.' })
+          if (!d.done) celebrate({ art: <span className="scale-150 text-pen"><Fork /></span>, title: 'Bir kararından bir şey öğrendin', text: 'Yazdığın not bir sonraki kararında karşına çıkacak.' })
           change(d.done ? {} : { done: true, lookedOn: today })
           setReporting(false)
         }}
@@ -161,7 +164,7 @@ export function DecisionPage({ id: opened }: { id?: string }) {
         </dl>
       </Card>
       <Button wide={!d.done} kind={d.done ? 'quiet' : 'main'} onClick={() => setReporting(true)}>{d.done ? 'Değerlendirmeyi düzenle' : 'Bu karara dönüp bak'}</Button>
-      {remove}
+      <div>{remove}</div>
       {confirm}
     </Page>
   )

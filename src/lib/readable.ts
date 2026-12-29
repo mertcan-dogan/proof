@@ -76,7 +76,7 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
   })
   section('DÜŞÜNCE DENEYLERİ', byDate(ofKind(records, 'experiment').filter((e) => e.done)), (e) => {
     line('Tahminim', e.prediction)
-    line('Yaptığım deney', e.test)
+    line(e.done ? 'Yaptığım deney' : 'Yapacağım deney', e.test)
     line('Olan', e.result)
     line('Öğrendiğim', e.learned)
   })

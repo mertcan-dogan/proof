@@ -17,7 +17,7 @@ import { isStamped, stampsFor } from '../lib/stamps'
 import { useStore } from '../lib/store'
 import { useEntry } from '../lib/useEntry'
 import {
-  GOAL_DAYS, formatDay, goalDayNumber, isSunday, journalDay, phaseFor, weekOf, type DayKey, type Phase,
+  GOAL_DAYS, addDays, formatDay, goalDayNumber, isSunday, journalDay, phaseFor, weekOf, type DayKey, type Phase,
 } from '../lib/dates'
 import { isBlankReview, type Entry, type Goal } from '../lib/types'
 
@@ -203,6 +203,7 @@ function DayPages({
       {phase === 'morning' ? (
         <MorningPlan
           day={day} goal={goal} entry={entry} change={change} others={others} before={proofForToday(others, store.all, day)} onWish={onFinalReview}
+          ideas={[...store.of('compass'), ...store.of('thought')].filter((t) => t.done && t.step.trim() && t.date >= addDays(day, -3) && t.date <= day && !others.some((e) => e.date >= t.date && e.action.trim() === t.step.trim())).map((t) => t.step.trim()).slice(-1)}
           onEditGoal={onEditGoal}
           onDid={() => {
             if (entry.did === null) {

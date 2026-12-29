@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GOAL_DAYS, addDays, type DayKey } from '../lib/dates'
+import { GOAL_DAYS, addDays, journalDay, type DayKey } from '../lib/dates'
 import type { AnyRecord } from '../lib/records'
 import { isBlank, type Entry } from '../lib/types'
 import { Card } from './Page'
@@ -11,6 +11,8 @@ export function hasBeenAway(entries: Entry[], records: AnyRecord[], day: DayKey)
     ...entries.filter((e) => !isBlank(e)).map((e) => e.date),
     // A target is filed under its Monday, and "seen" is the app's own note.
     ...records.filter((r) => r.type !== 'target' && r.type !== 'seen').map((r) => r.date),
+    // Anything added to since, such as proof for an older story.
+    ...records.filter((r) => r.type !== 'seen' && Date.parse(r.updatedAt)).map((r) => journalDay(new Date(r.updatedAt))),
     ...records.flatMap((r) => (r.type === 'course' ? r.days.map((d) => d.date) : [])),
   ].filter((d) => d < day).sort().at(-1)
   return last !== undefined && last < addDays(day, -3)

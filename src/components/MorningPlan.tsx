@@ -9,7 +9,7 @@ import { Button, Chips, Field } from './ui'
 
 /** Choose one small step; after that, the step itself with a button to say it's done. */
 export function MorningPlan({
-  day, goal, entry, change, others, before, onEditGoal, onWish, onDid,
+  day, goal, entry, change, others, before, ideas, onEditGoal, onWish, onDid,
 }: {
   day: DayKey
   goal: Goal
@@ -18,6 +18,8 @@ export function MorningPlan({
   others: Entry[]
   /** Something already done, to read before starting. */
   before: ReturnType<typeof proofForToday>
+  /** Steps written lately in the thinking tools. */
+  ideas: string[]
   onEditGoal: () => void
   onWish: () => void
   onDid: () => void
@@ -81,11 +83,17 @@ export function MorningPlan({
             </div>
           </div>
         )}
+        {writing && !entry.action.trim() && ideas.length > 0 && (
+          <div className="mt-3">
+            <p aria-hidden className="text-soft">Kendine yazdığın adım</p>
+            <Chips label="Kendine yazdığın adım" options={ideas} onPick={(action) => { setOther(true); change({ action }) }} />
+          </div>
+        )}
       </section>
 
       {before && entry.did === null && (
         <section className="border-l-4 border-leaf py-1 pl-4">
-          <h2 className="text-soft">{before.ago ?? 'Bunu daha önce yaptın'}</h2>
+          <h2 className="text-soft">{before.ago ?? (before.lesson ? 'Bunu daha önce öğrendin' : 'Bunu daha önce yaptın')}</h2>
           <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{before.text}</p>
           {!before.ago && <p className="text-sm text-soft">{formatDay(before.date)}</p>}
         </section>

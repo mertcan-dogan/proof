@@ -4,7 +4,7 @@ import { Scales } from '../components/icons'
 import { Card, Empty, More, Page, Picks, Row, Slider, Steps, toggled } from '../components/Page'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import { trapOf, traps } from '../content/traps'
-import { formatDay } from '../lib/dates'
+import { addDays, formatDay } from '../lib/dates'
 import { useNav } from '../lib/nav'
 import type { Fields, RecordOf } from '../lib/records'
 import { useStore } from '../lib/store'
@@ -74,6 +74,8 @@ export function ThoughtPage({ id: opened }: { id?: string }) {
   const [asking, setAsking] = useState(false)
   const saved = store.of('thought').find((r) => r.id === id)
   const r = saved ?? blank
+  const plain = (t: string) => t.trim().toLocaleLowerCase('tr').replace(/[.!…]+$/, '')
+  const again = r.thought.trim() ? store.of('thought').filter((t) => t.id !== id && t.done && plain(t.thought) === plain(r.thought)).sort((a, b) => b.date.localeCompare(a.date))[0] : undefined
   // Where an unfinished record carries on from.
   const [start] = useState(() => !saved || saved.done ? 0 : !r.situation.trim() ? 0 : !r.thought.trim() || r.before === null ? 1 : !r.balanced.trim() ? 3 : 4)
 
@@ -100,6 +102,7 @@ export function ThoughtPage({ id: opened }: { id?: string }) {
           body: (
             <>
               <Field label="Düşünce" lines={2} placeholder="Bana kızgın, kesin bir şeyi mahvettim" value={r.thought} onChange={(thought) => change({ thought })} />
+              {again && <Card tone="wash"><p className="text-soft">Bunu {formatDay(again.date)} günü de tarttın. O gün vardığın cümle</p><p className="mt-1 font-serif text-xl break-words">{again.balanced}</p></Card>}
               <div>
                 <p className="mb-3 font-medium">Ne hissettirdi? <span className="font-normal text-soft">(isteğe bağlı)</span></p>
                 <Picks label="Duygular" options={feelings.map((name) => ({ id: name, name }))} on={r.feelings} onToggle={(f) => change({ feelings: toggled(r.feelings, f) })} />
@@ -155,6 +158,12 @@ export function ThoughtPage({ id: opened }: { id?: string }) {
 function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
   record: RecordOf<'thought'>; onEdit: () => void; onDelete: () => void; asking: boolean; onCancel: () => void; onConfirm: () => void
 }) {
+  const store = useStore()
+  const { open } = useNav()
+  const today = useToday()
+  const test = () => open('experiment', store.add('experiment', {
+    belief: r.thought.trim(), prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
+  }).id)
   const eased = (r.before ?? 0) - (r.after ?? 0)
   return (
     <Page title="Tartılmış düşünce" lead={formatDay(r.date)} action={<Button kind="quiet" onClick={onEdit}>Düzenle</Button>}>
@@ -180,7 +189,8 @@ function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
           ))}
         </dl>
       </Card>
-      <Button kind="quiet" onClick={onDelete}>Bu kaydı sil</Button>
+      {!store.of('experiment').some((e) => e.belief === r.thought.trim()) && <Button wide={eased < 10} kind={eased < 10 ? 'main' : 'quiet'} onClick={test}>Bunu bir deneyle sına</Button>}
+      <div><Button kind="quiet" onClick={onDelete}>Bu kaydı sil</Button></div>
       {asking && <Confirm title="Bu kayıt silinsin mi?" confirmLabel="Kaydı sil" cancelLabel="Vazgeç" onConfirm={onConfirm} onCancel={onCancel}>Bu düşünce kaydı silinir. Bu geri alınamaz.</Confirm>}
     </Page>
   )

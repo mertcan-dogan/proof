@@ -26,11 +26,11 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: 
   const letter = ofKind(records, 'letter').find((l) => l.sealed && !l.opened && l.openOn <= today)
   if (letter) yield { id: `letter-${letter.id}`, title: 'Geçmişten bir mektubun var', text: 'Kendine yazdığın mektubun günü geldi.', button: 'Mektubu gör', page: 'letter', target: letter.id }
 
-  const test = ofKind(records, 'experiment').find((e) => e.started && !e.done && e.due <= today)
-  if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id }
-
   const decision = ofKind(records, 'decision').find((d) => d.made && !d.done && d.due <= today)
   if (decision) yield { id: `decision-${decision.id}`, title: 'Bir kararına dönüp bakma zamanı', text: decision.question, button: 'Karara bak', page: 'decision', target: decision.id }
+
+  const test = ofKind(records, 'experiment').find((e) => e.started && !e.done && e.due <= today)
+  if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id }
 
   const recent = entries.filter((e) => e.date < today && e.date >= addDays(today, -7))
   // The plan belongs to this goal, so only its own days can judge it.

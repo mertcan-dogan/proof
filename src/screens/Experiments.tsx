@@ -9,7 +9,7 @@ import type { Fields } from '../lib/records'
 import { useStore } from '../lib/store'
 import { useToday } from '../lib/useToday'
 
-const verdicts = { better: 'Korktuğumdan iyi', same: 'Tahmin ettiğim gibi', worse: 'Daha zor' } as const
+const verdicts = { better: 'Korktuğumdan iyi', same: 'Tahmin ettiğim gibi', worse: 'Korktuğumdan kötü' } as const
 
 export function Experiments() {
   const store = useStore()
@@ -60,6 +60,8 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
     if (saved) store.patch(saved, changes)
     else setId(store.add('experiment', { ...e, ...changes }).id)
   }
+  const lesson = e.learned.trim() || e.result.trim()
+  const stories = store.of('belief').filter((b) => !b.archived && !b.evidence.some((x) => x.text === lesson))
   const when = [['Bugün', 0], ['Yarın', 1], ['3 gün sonra', 3], ['Bir hafta sonra', 7]] as const
 
   const remove = <Button kind="quiet" onClick={() => setAsking(true)}>Bu deneyi sil</Button>
@@ -148,15 +150,28 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
       <Card>
         <dl className="space-y-4">
           {([
-            ['Yaptığım deney', e.test], ['İnancım', e.belief], [`Tahminim, %${e.sure} emindim`, e.prediction],
+            [e.done ? 'Yaptığım deney' : 'Yapacağım deney', e.test], ['İnancım', e.belief], [`Tahminim, %${e.sure} emindim`, e.prediction],
             ['Olan', e.result], ['Sonuç', e.verdict ? verdicts[e.verdict] : ''], ['Öğrendiğim', e.learned],
           ] as const).filter(([, t]) => t.trim()).map(([label, t]) => (
             <div key={label}><dt className="text-soft">{label}</dt><dd className="font-serif text-xl break-words whitespace-pre-wrap">{t}</dd></div>
           ))}
         </dl>
       </Card>
+      {e.done && lesson && stories.length > 0 && (
+        <Card tone="wash">
+          <p aria-hidden>Bunu yeni hikâyene kanıt olarak ekle</p>
+          <Chips
+            label="Bunu yeni hikâyene kanıt olarak ekle" options={stories.map((b) => b.fresh)}
+            onPick={(fresh) => {
+              const story = stories.find((b) => b.fresh === fresh)!
+              store.patch(story, { evidence: [...story.evidence, { date: today, text: lesson }] })
+              celebrate({ art: <span className="text-pen"><Flask /></span>, title: `${story.evidence.length + 1}. kanıt`, text: story.fresh })
+            }}
+          />
+        </Card>
+      )}
       <Button wide={!e.done} kind={e.done ? 'quiet' : 'main'} onClick={() => setReporting(true)}>{e.done ? 'Sonucu düzenle' : 'Denedim, sonucu yaz'}</Button>
-      {remove}
+      <div>{remove}</div>
       {confirm}
     </Page>
   )
