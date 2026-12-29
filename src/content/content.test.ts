@@ -13,8 +13,8 @@ it('has complete content with nothing repeated', () => {
   unique(questions)
   unique(courses.map((c) => c.id))
   for (const c of courses) expect(c.lessons).toHaveLength(7)
-  // Enough of each level to finish a chapter without repeating one.
-  for (const t of traits) expect(t.missions.map((m) => m.length)).toEqual([5, 5, 4])
+  // Enough to finish two chapters without repeating one.
+  for (const t of traits) expect(t.missions.map((m) => m.length)).toEqual([7, 7, 6])
 })
 
 it('asks every question once before repeating', () => {

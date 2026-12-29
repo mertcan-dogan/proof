@@ -9,7 +9,7 @@ it('deals one mission of each level and does not repeat finished ones until all 
   expect(dealMissions('cesaret', [], 0).map((m) => m.level)).toEqual([1, 2, 3])
   expect(dealMissions('cesaret', [], 0)[0]!.text).toBe(easy[0])
   expect(dealMissions('cesaret', [], 1)[0]!.text).toBe(easy[1])
-  expect(dealMissions('cesaret', easy.slice(0, 4).map(mission), 7)[0]!.text).toBe(easy[4])
+  expect(dealMissions('cesaret', easy.slice(0, -1).map(mission), 7)[0]!.text).toBe(easy.at(-1))
   expect(easy).toContain(dealMissions('cesaret', easy.map(mission), 2)[0]!.text)
   expect(dealMissions('yok', [], 0)).toEqual([])
 })

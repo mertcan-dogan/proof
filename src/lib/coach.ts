@@ -12,8 +12,10 @@ export interface Nudge { id: string; title: string; text: string; button: string
  * stays away for a week.
  */
 export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey): Nudge | null {
-  const hidden = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7)).map((h) => h.text)
-  return candidates(entries, records, today).find((n) => !hidden.includes(n.id)) ?? null
+  const away = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7))
+  // Putting one new corner away is an answer for that day, not a call for the next one.
+  const enough = away.some((h) => h.date === today && h.text.startsWith('new-'))
+  return candidates(entries, records, today).find((n) => !away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) ?? null
 }
 
 function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generator<Nudge> {
@@ -32,6 +34,9 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
     yield { id: 'plan', title: 'Engel birkaç gündür karşına çıkıyor', text: 'Şimdiki planın o ana tam uymuyor olabilir. Daha küçük bir “o zaman” dene.', button: 'Plana bak', page: 'week' }
   }
 
+  const low = recent.filter((e) => e.mood !== null && e.mood <= 2)
+  if (low.length >= 3) yield { id: 'low', title: 'Son günler ağır geçmiş', text: 'Aklında dönen bir cümle varsa onu birlikte tartalım.', button: 'Düşünceyi tart', page: 'thought' }
+
   const checks = ofKind(records, 'check')
   for (const h of ofKind(records, 'habit') as Habit[]) {
     if (h.archived) continue
@@ -45,17 +50,19 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
     }
   }
 
-  const low = recent.filter((e) => e.mood !== null && e.mood <= 2)
-  if (low.length >= 3) yield { id: 'low', title: 'Son günler ağır geçmiş', text: 'Aklında dönen bir cümle varsa onu birlikte tartalım.', button: 'Düşünceyi tart', page: 'thought' }
+  const compass = ofKind(records, 'compass').filter((c) => c.done).map((c) => c.date).sort().at(-1)
+  if (compass && compass <= addDays(today, -30)) yield { id: 'compass', title: 'Pusulana bakalı bir ay oldu', text: 'İki dakikada yeniden bak, neyin değiştiğini gör.', button: 'Pusulayı aç', page: 'compass' }
 
   // One new corner of the app at a time, for someone who has settled in.
   const days = entries.length
   if (days >= 1 && !ofKind(records, 'habit').length) yield { id: 'new-habit', title: 'Bir tohum ekmeye ne dersin?', text: 'Adımının yanına iki dakikalık bir alışkanlık koy. Yaptıkça büyüsün.', button: 'Alışkanlık ek', page: 'habitForm' }
-  else if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
-  else if (days >= 4 && !ofKind(records, 'profile').length) yield { id: 'new-profile', title: 'Bir yıl sonraki sıradan bir günün nasıl?', text: 'Nereye gittiğini bilmek bugünkü adımı kolaylaştırır.', button: 'Yönümü yaz', page: 'profile' }
-  else if (days >= 5 && !ofKind(records, 'letter').length) yield { id: 'new-letter', title: '28 gün sonraki sana yaz', text: 'Kısa bir mektup. O gün gelene kadar mühürlü kalır.', button: 'Mektup yaz', page: 'letter' }
-  else if (days >= 6 && !ofKind(records, 'plan').length) yield { id: 'new-plan', title: 'Seni en çok zorlayan an hangisi?', text: 'O an için şimdiden küçük bir karar ver: eğer olursa, o zaman ne yapacaksın?', button: 'Plan yaz', page: 'plans', target: 'new' }
-  else if (days >= 7 && !ofKind(records, 'course').length) yield { id: 'new-course', title: 'Yedi duraklı bir yolculuk', text: 'Erteleme, öz güven, endişe… Birinde yürümek ister misin?', button: 'Yolculuklara bak', page: 'courses' }
+  if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
+  if (days >= 4 && !ofKind(records, 'profile').length) yield { id: 'new-profile', title: 'Bir yıl sonraki sıradan bir günün nasıl?', text: 'Nereye gittiğini bilmek bugünkü adımı kolaylaştırır.', button: 'Yönümü yaz', page: 'profile' }
+  if (days >= 5 && !ofKind(records, 'letter').length) yield { id: 'new-letter', title: '28 gün sonraki sana yaz', text: 'Kısa bir mektup. O gün gelene kadar mühürlü kalır.', button: 'Mektup yaz', page: 'letter' }
+  if (days >= 6 && !ofKind(records, 'plan').length) yield { id: 'new-plan', title: 'Seni en çok zorlayan an hangisi?', text: 'O an için şimdiden küçük bir karar ver: eğer olursa, o zaman ne yapacaksın?', button: 'Plan yaz', page: 'plans', target: 'new' }
+  if (days >= 7 && !ofKind(records, 'course').length) yield { id: 'new-course', title: 'Yedi duraklı bir yolculuk', text: 'Erteleme, öz güven, endişe… Birinde yürümek ister misin?', button: 'Yolculuklara bak', page: 'courses' }
+  if (days >= 10 && !ofKind(records, 'compass').some((c) => c.done)) yield { id: 'new-compass', title: 'Hayatının bütününe bir bak', text: 'Hayatının on alanına puan ver. Hangisinin ilgi istediğini görmene yardım eder.', button: 'Pusulayı aç', page: 'compass' }
+  if (days >= 12 && !ofKind(records, 'belief').length) yield { id: 'new-belief', title: 'Kendinle ilgili hangi cümle eskidi?', text: 'Eski cümlenin yanına yenisini yaz ve ona kanıt topla.', button: 'Cümleyi değiştir', page: 'beliefs' }
 }
 
 const candidates = (...args: Parameters<typeof found>) => [...found(...args)]

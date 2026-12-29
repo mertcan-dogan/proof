@@ -505,3 +505,31 @@ describe('the year at a glance', () => {
     expect(await screen.findByLabelText('Günlüğünde ara')).toBeTruthy()
   })
 })
+
+describe('doing habits one by one, and quiet questions', () => {
+  it('walks through the habits, and a skipped one stays open', async () => {
+    render(<App />)
+    await plantHabit()
+    const [h] = await kept('habit')
+    await saveRecord({ ...h!, id: 'b', name: 'Yürüyüş', order: 1 }, {})
+    fireEvent(window, new Event('focus'))
+    await tab('Bugün')
+    await press('Sırayla yap')
+    expect(await screen.findByRole('heading', { name: 'Kitap okumak' })).toBeTruthy()
+    await press(/^Küçük hâlini yaptım/)
+    expect(await screen.findByRole('heading', { name: 'Yürüyüş' })).toBeTruthy()
+    await press('Yaptım') // The second half of a double tap.
+    expect(await screen.findByRole('heading', { name: 'Yürüyüş' })).toBeTruthy()
+    setClock('2027-01-05T09:01:00Z')
+    await press('Şimdilik geç')
+    expect(await screen.findByRole('heading', { name: '1 alışkanlık tamam' })).toBeTruthy()
+    await waitFor(async () => expect((await kept('check')).map((c) => [c.habitId, c.size])).toEqual([[h!.id, 'tiny']]))
+  })
+
+  it('shows the next stop of a course on the following day', async () => {
+    await saveRecord({ type: 'course', id: 'c', date: '2027-01-04', createdAt: 'x', updatedAt: 'x', course: 'erteleme', days: [{ date: '2027-01-04', text: 'a' }], endedAt: null } as never, {})
+    render(<App />)
+    await press(/Sıradaki durak: İlk iki dakika/)
+    expect(await screen.findByRole('heading', { name: 'İlk iki dakika' })).toBeTruthy()
+  })
+})

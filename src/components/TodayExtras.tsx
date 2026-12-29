@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
+import { courseOf } from '../content/courses'
 import { nudgeFor } from '../lib/coach'
-import { GOAL_DAYS, goalDayNumber, type DayKey } from '../lib/dates'
+import { GOAL_DAYS, addDays, goalDayNumber, type DayKey } from '../lib/dates'
 import { currentFocus, doneMissions, openMission } from '../lib/growth'
 import { useNav } from '../lib/nav'
 import { useSeen } from '../lib/seen'
@@ -9,6 +10,7 @@ import { useStore } from '../lib/store'
 import type { Entry, Goal } from '../lib/types'
 import { GoodCard, QuestionCard } from '../screens/Self'
 import { HabitList, habitsFor } from './HabitList'
+import { Path } from './icons'
 import { Card, Row } from './Page'
 import { allProofs } from '../lib/proofs'
 import { proofFromBefore } from '../lib/story'
@@ -35,6 +37,12 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
   const mission = focus && openMission(missions, focus.id)
   const count = focus ? doneMissions(missions, focus.id).length : 0
   const doneToday = focus && missions.some((m) => m.focusId === focus.id && m.done && m.date === day)
+  const run = store.of('course').filter((c) => !c.endedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const course = run && courseOf(run.course)
+  const lesson = run && run.days.at(-1)?.date !== day ? course?.lessons[run.days.length] : undefined
+  // A walk that has been left alone for two weeks stops asking.
+  const stop = run && course && lesson && (run.days.at(-1)?.date ?? run.date) >= addDays(day, -14)
+    ? { id: course.id, title: `Sıradaki durak: ${lesson.title}`, note: `${course.name}, ${run.days.length} / ${course.lessons.length}` } : null
   const nudge = nudgeFor(entries, store.all, day)
   const memory = evening ? null : proofFromBefore(allProofs(entries, store.all).filter((p) => !p.id.startsWith('target:')), day)
 
@@ -49,19 +57,21 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
             {left === 0 && <p className="text-leaf-ink">Hepsi tamam</p>}
           </div>
           <HabitList day={day} habits={habits} showPlants />
+          {left >= 2 && <Button kind="quiet" onClick={() => open('routine', `${day} ${evening ? 'evening' : 'morning'}`)}>Sırayla yap</Button>}
           {waiting > 0 && <p className="border-t border-rule pt-3 text-sm text-soft">Akşam için {waiting} alışkanlığın daha var.</p>}
         </Card>
       )}
 
-      {focus && trait && (
-        <Card rows>
-          <h2 className="sr-only">Karakter görevi</h2>
-          <Row
+      {((focus && trait) || stop) && (
+        <Card rows className="divide-y divide-rule">
+          <h2 className="sr-only">Bugün için</h2>
+          {focus && trait && <Row
             icon={<TraitIcon id={trait.id} />}
             title={mission ? mission.text : count >= CHAPTER ? `${trait.name} bölümünü tamamla` : doneToday ? `Bugün ${trait.identity} biriydin` : `Bir ${trait.name.toLocaleLowerCase('tr')} görevi seç`}
             note={`${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
             onClick={() => open('mission', focus.id)}
-          />
+          />}
+          {stop && <Row icon={<Path />} title={stop.title} note={stop.note} onClick={() => open('course', stop.id)} />}
         </Card>
       )}
 

@@ -29,6 +29,7 @@ import { ReminderPage } from './screens/Reminder'
 import { CompassPage, GoodPage, ProfilePage, QuestionsPage } from './screens/Self'
 import { Setup } from './screens/Setup'
 import { ThoughtPage, Thoughts } from './screens/Thoughts'
+import { RoutinePage } from './screens/Routine'
 import { StoryPage } from './screens/Story'
 import { Today } from './screens/Today'
 import { Week } from './screens/Week'
@@ -272,6 +273,7 @@ function OpenPage({ page: { name, id }, goal, goals }: { page: Page; goal: Goal;
     case 'decision': return <DecisionPage id={id} />
     case 'good': return <GoodPage />
     case 'story': return <StoryPage goals={goals} id={id} />
+    case 'routine': return <RoutinePage id={id} />
     case 'year': return <YearPage />
     case 'week': return null
   }

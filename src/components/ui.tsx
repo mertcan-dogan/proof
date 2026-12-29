@@ -72,7 +72,8 @@ export function Field({
       <textarea
         ref={box}
         id={id}
-        rows={lines}
+        // Safari does not count a long example when it measures the box.
+        rows={value ? lines : Math.max(lines, (placeholder?.length ?? 0) > 28 ? 2 : 1)}
         value={value}
         placeholder={placeholder}
         autoCapitalize={midSentence ? 'none' : undefined}

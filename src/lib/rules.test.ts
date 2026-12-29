@@ -50,6 +50,10 @@ describe('suggestions', () => {
     const seen = rec('seen', today, { badges: [], hidden: [{ date: today, text: 'new-habit' }] })
     expect(nudgeFor(one, [seen], today)).toBeNull()
     expect(nudgeFor(one, [seen], addDays(today, 7))?.id).toBe('new-habit')
+    // Not wanting habits does not hide the rest.
+    const two = [...one, entry('2027-01-18', { did: 'yes' })]
+    expect(nudgeFor(two, [seen], today)).toBeNull()
+    expect(nudgeFor(two, [seen], addDays(today, 1))?.id).toBe('new-trait')
   })
 
   it('puts a waiting letter first', () => {

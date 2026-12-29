@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useQuiet } from './Celebrate'
 import { isStamped } from '../lib/stamps'
 import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
@@ -55,6 +56,8 @@ export function EveningFlow({
     void window.scrollTo(0, 0)
     heading.current?.focus({ preventScroll: true })
   }, [step])
+
+  useQuiet(step !== CLOSED && step > 0)
 
   const goTo = (next: number) => {
     moved.current = true

@@ -5,6 +5,17 @@ interface Party { id: number; art: ReactNode; title: string; text?: string }
 const Context = createContext<(p: Omit<Party, 'id'>) => void>(() => {})
 export const useCelebrate = () => useContext(Context)
 
+const Hold = createContext<(on: boolean) => void>(() => {})
+/** While "on", good news waits, so it never covers a question being answered. */
+export function useQuiet(on: boolean) {
+  const hold = useContext(Hold)
+  useEffect(() => {
+    if (!on) return
+    hold(true)
+    return () => hold(false)
+  }, [on, hold])
+}
+
 const colours = ['var(--color-stamp-1)', 'var(--color-stamp-2)', 'var(--color-stamp-3)', 'var(--color-stamp-4)', 'var(--color-sun)']
 
 function Confetti() {
@@ -32,7 +43,8 @@ function Confetti() {
 export function CelebrateProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Party[]>([])
   const add = useCallback((p: Omit<Party, 'id'>) => setQueue((q) => [...q, { ...p, id: (q.at(-1)?.id ?? 0) + 1 }]), [])
-  const now = queue[0]
+  const [held, setHeld] = useState(false)
+  const now = held ? undefined : queue[0]
   const close = () => setQueue((q) => q.slice(1))
   useEffect(() => {
     if (!now) return
@@ -41,7 +53,7 @@ export function CelebrateProvider({ children }: { children: ReactNode }) {
   }, [now])
   return (
     <Context.Provider value={add}>
-      {children}
+      <Hold.Provider value={setHeld}>{children}</Hold.Provider>
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
         {now && (
           <div key={now.id} className="pointer-events-auto relative animate-toast">
