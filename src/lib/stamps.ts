@@ -27,6 +27,16 @@ export function stampNumbers(entries: Entry[]): Map<DayKey, number> {
   return found
 }
 
+/** Steps to choose from again: what was really done, the usual ones before the one-offs. */
+export function usualSteps(entries: Entry[], goalId: string, before: DayKey, count = 3): string[] {
+  const done = new Map<string, number>()
+  for (const e of entries.filter((e) => e.goalId === goalId && e.date < before && e.did !== 'no').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 28)) {
+    const step = whole(e.action)
+    if (step) done.set(step, (done.get(step) ?? 0) + 1)
+  }
+  return [...done].sort((a, b) => Math.min(b[1], 5) - Math.min(a[1], 5)).map(([step]) => step).slice(0, count)
+}
+
 /** The latest different answers to one question, to reuse with a tap. */
 export function recentAnswers(entries: Entry[], field: 'action' | 'whenWhere', before: DayKey, count = 3): string[] {
   const answers = entries

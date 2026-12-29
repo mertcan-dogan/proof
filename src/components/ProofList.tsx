@@ -20,7 +20,7 @@ export function ProofList({ proofs, stamps }: { proofs: Proof[]; stamps: Map<str
                 ? <Stamp number={stamp} className="size-11 shrink-0" />
                 : <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-wash text-pen"><Star /></span>}
               <div className="min-w-0">
-                <p className="text-sm break-words text-soft">{formatFullDay(p.date)}{p.from && `. ${p.from}`}</p>
+                <p className="text-sm break-words text-soft">{formatFullDay(p.date)}{p.from && `, ${p.from}`}</p>
                 <p className="font-serif text-xl break-words whitespace-pre-wrap">{p.text}</p>
               </div>
             </li>

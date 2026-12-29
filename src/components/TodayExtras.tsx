@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
 import { courseOf } from '../content/courses'
 import { nudgeFor } from '../lib/coach'
@@ -46,8 +46,8 @@ export function HabitsCard({ day, evening }: { day: DayKey; evening: boolean }) 
 export interface Reminders { backup: string | null; sunday: boolean; onBackup: () => void; onReview: () => void }
 
 /** What sits under the day's one step. Nothing appears here until it has been started. */
-export function TodayExtras({ day, goal, entries, evening, closed, light, reminders }: {
-  day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; /** The evening's questions are behind them. */ closed: boolean; /** A hard day is over: nothing more is asked. */ light: boolean; reminders: Reminders
+export function TodayExtras({ day, goal, entries, evening, closed, light, calm, tomorrow, reminders }: {
+  day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; /** The evening's questions are behind them. */ closed: boolean; /** A hard day is over: nothing more is asked. */ light: boolean; /** Something else already asks for an answer. */ calm: boolean; tomorrow: ReactNode; reminders: Reminders
 }) {
   const store = useStore()
   const { open } = useNav()
@@ -68,28 +68,31 @@ export function TodayExtras({ day, goal, entries, evening, closed, light, remind
   // The evening is for closing the day: only what was already begun is shown.
   const character = focus && trait && (!evening || mission || doneToday)
   const target = !light && (number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={day} goal={goal} day={day} />
+  // Once the day is closed, only what is still open stays in sight.
+  const ticked = !habitsFor(store.of('habit'), day).some((h) => !store.of('check').some((c) => c.habitId === h.id && c.date === day))
+  const rows = !light && (character || stop) && (
+    <Card rows className="divide-y divide-rule">
+      <h2 className="sr-only">Bugün için</h2>
+      {character && <Row
+        icon={<TraitIcon id={trait.id} />}
+        title={mission ? mission.text : count >= CHAPTER ? `${trait.name} bölümünü tamamla` : doneToday ? `Bugün ${trait.identity} biriydin` : `Bir ${trait.name.toLocaleLowerCase('tr')} görevi seç`}
+        note={mission?.when?.trim() || `${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
+        onClick={() => open('mission', focus.id)}
+      />}
+      {stop && <Row icon={<CourseIcon id={stop.id} />} title={stop.title} note={stop.note} onClick={() => open('course', stop.id)} />}
+    </Card>
+  )
   return (
     <div className="mt-4 space-y-4">
       {!closed && target}
 
-      <HabitsCard day={day} evening={evening} />
+      {!(closed && ticked) && <HabitsCard day={day} evening={evening} />}
+      {tomorrow}
+      {!closed && rows}
 
-      {!light && (character || stop) && (
-        <Card rows className="divide-y divide-rule">
-          <h2 className="sr-only">Bugün için</h2>
-          {character && <Row
-            icon={<TraitIcon id={trait.id} />}
-            title={mission ? mission.text : count >= CHAPTER ? `${trait.name} bölümünü tamamla` : doneToday ? `Bugün ${trait.identity} biriydin` : `Bir ${trait.name.toLocaleLowerCase('tr')} görevi seç`}
-            note={mission?.when?.trim() || `${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
-            onClick={() => open('mission', focus.id)}
-          />}
-          {stop && <Row icon={<CourseIcon id={stop.id} />} title={stop.title} note={stop.note} onClick={() => open('course', stop.id)} />}
-        </Card>
-      )}
+      {!light && !calm && <Suggestion day={day} goal={goal} entries={entries} reminders={reminders} />}
 
-      {!light && <Suggestion day={day} goal={goal} entries={entries} reminders={reminders} />}
-
-      {evening && <More>{target}<EveningCard day={day} /></More>}
+      {evening && <More>{target}{closed && rows}{closed && ticked && <HabitsCard day={day} evening />}<EveningCard day={day} /></More>}
     </div>
   )
 }
@@ -106,11 +109,30 @@ function More({ children }: { children: ReactNode }) {
   return (
     <section>
       <button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-12 w-full items-center justify-between font-medium text-pen">
-        Biraz daha yazmak istersen<span aria-hidden className={`font-serif text-2xl text-soft transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+        Biraz daha yaz<span aria-hidden className={`font-serif text-2xl text-soft transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
       </button>
       {open && <div className="mt-1 animate-rise space-y-4">{children}</div>}
     </section>
   )
+}
+
+const SHOWN = 'proof-shown'
+const shownOn = (): Record<string, DayKey[]> => { try { return JSON.parse(localStorage.getItem(SHOWN) ?? '{}') } catch { return {} } }
+
+/** Seen on three days without an answer, a card rests for a week and lets another one speak. */
+const resting = (id: string, day: DayKey) => {
+  const days = (shownOn()[id] ?? []).filter((d) => d < day)
+  return days.length >= 3 && days.at(-1)! > addDays(day, -7)
+}
+function Shown({ id, day }: { id: string; day: DayKey }) {
+  useEffect(() => {
+    try {
+      const all = shownOn(), days = all[id] ?? []
+      if (days.includes(day)) return
+      localStorage.setItem(SHOWN, JSON.stringify({ ...all, [id]: days.length >= 3 ? [day] : [...days, day] }))
+    } catch { /* It simply keeps being shown. */ }
+  }, [id, day])
+  return null
 }
 
 /** At most one card a day asks for something. What belongs to this very day comes first. */
@@ -122,10 +144,11 @@ function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: G
   const away = (id: string, days: number) => hidden.some((h) => h.text === id && h.date > addDays(day, -days))
   // Worked out just after a tap has been shown, so ticking a habit stays instant.
   const records = useDeferredValue(store.all)
-  const nudge = useMemo(() => nudgeFor(entries, records, day, goal), [entries, records, day, goal])
+  const nudge = useMemo(() => nudgeFor(entries, records, day, goal, (id) => resting(id, day)), [entries, records, day, goal])
 
   const ask = (id: string, title: string, text: string, button: string, go: () => void) => (
     <Card tone="wash" key={id}>
+      <Shown id={id} day={day} />
       <h2 className="font-serif text-xl leading-tight break-words">{title}</h2>
       <p className="mt-1 break-words">{text}</p>
       <div className="mt-1 flex flex-wrap justify-between gap-x-6">
@@ -141,7 +164,7 @@ function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: G
   if (nudge?.due && (nudge.due === day || !looksBack)) return offer
   if (looksBack) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
   if (lastNews() !== null && !hasNewestCode() && !away('widget-code', 365)) return ask('widget-code', 'Widget’ın artık hatırlatabiliyor', 'Yeni kodu bir kez yapıştır, sabah ve akşam sana kendi adımını hatırlatsın.', 'Nasıl yapılır', () => open('widget'))
-  if (r.backup && !away('backup', 7)) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
+  if (r.backup && !away('backup', 7) && !resting('backup', day)) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
   return offer
 }
 

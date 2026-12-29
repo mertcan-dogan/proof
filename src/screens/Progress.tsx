@@ -12,8 +12,9 @@ import { GOAL_DAYS, formatDay, formatFullDay, goalDayNumber, journalDay } from '
 import { pastGoals, lastDayOf } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { allProofs } from '../lib/proofs'
-import { isStamped, proofOf, stampNumbers, stampsFor } from '../lib/stamps'
+import { isStamped, stampNumbers, stampsFor } from '../lib/stamps'
 import { useStore } from '../lib/store'
+import { storyOf } from '../lib/story'
 import type { Entry, Goal } from '../lib/types'
 import { summarise } from '../lib/weekly'
 import { finalQuestions, reachedNames } from './Final'
@@ -134,7 +135,8 @@ function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
   const { open } = useNav()
   const first = entries.reduce((d, e) => (e.date < d ? e.date : d), goal.startDate)
   const lastDay = lastDayOf(goal)
-  const proofs = entries.filter(proofOf).length
+  // Counted as in its story, which opens from here.
+  const proofs = storyOf(goal, entries, useStore().all, journalDay()).proofCount
   const facts = [
     ['Kimliğim', `Ben her gün ${goal.identity} biriyim.`],
     ['Sonuç', goal.outcome],

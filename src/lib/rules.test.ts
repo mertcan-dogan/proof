@@ -9,7 +9,8 @@ import { calendarFile } from './reminder'
 import { earliestStart, goalFor } from './goals'
 import { allProofs, proofForToday } from './proofs'
 import { storyOf } from './story'
-import { emptyEntry, planTried, type Entry, type Goal } from './types'
+import { usualSteps } from './stamps'
+import { emptyEntry, onlyPlanned, planTried, type Entry, type Goal } from './types'
 
 const at = '2027-01-01T08:00:00Z'
 let n = 0
@@ -78,10 +79,10 @@ describe('suggestions', () => {
     const days = [17, 18, 19].map((d) => entry(`2027-01-${d}`, { obstacleShowed: true, usedPlan: false }))
     const goal = { id: days[0]!.goalId, oldPlans: [] } as unknown as Goal
     expect(nudgeFor(days, [], today, goal)).toMatchObject({ id: 'plan', page: 'week' })
-    expect(planTried(goal, days)).toEqual({ met: 3, used: 0 })
+    expect(planTried(goal, days)).toEqual({ seen: 3, met: 3, used: 0 })
     // A plan that has just been changed gets its own chance.
     const changed = { ...goal, oldPlans: [{ ifText: 'a', thenText: 'b', replacedAt: '2027-01-18T20:00:00.000Z' }] }
-    expect(planTried(changed, days)).toEqual({ met: 1, used: 0 })
+    expect(planTried(changed, days)).toEqual({ seen: 1, met: 1, used: 0 })
     expect(nudgeFor(days, [], today, changed)?.id).not.toBe('plan')
   })
 })
@@ -185,4 +186,17 @@ describe('a lesson kept as proof of a new story', () => {
     const story = rec('belief', '2027-01-05', { old: '', fresh: 'Deneyen biriyim', evidence: [{ date: '2027-01-06', text: 'Sorabiliyorum' }, { date: '2027-01-07', text: 'Başvurdum' }], ratings: [], archived: false })
     expect(allProofs([], [test, story]).map((p) => [p.text, !!p.lesson])).toEqual([['Başvurdum', false], ['Sorabiliyorum', true]])
   })
+})
+
+it('offers the usual steps before the one-offs, and only those of this goal', () => {
+  const day = (date: string, action: string, goalId = 'g', did: Entry['did'] = 'yes'): Entry => ({ ...emptyEntry, date, goalId, action, did, updatedAt: `${date}T20:00:00.000Z` })
+  const days = [day('2027-01-04', 'Yürü'), day('2027-01-05', 'Yürü'), day('2027-01-06', 'Sahilde yürü'), day('2027-01-07', 'Koş', 'g', 'no'), day('2027-01-08', 'Oku', 'other')]
+  expect(usualSteps(days, 'g', '2027-01-09')).toEqual(['Yürü', 'Sahilde yürü'])
+})
+
+it('tells a day that was only planned from one that was opened', () => {
+  const e: Entry = { ...emptyEntry, date: '2027-01-05', goalId: 'g', action: 'Yürü', updatedAt: '2027-01-04T20:00:00.000Z' }
+  expect(onlyPlanned(e)).toBe(true)
+  expect(onlyPlanned({ ...e, updatedAt: '2027-01-05T09:00:00.000Z' })).toBe(false)
+  expect(onlyPlanned({ ...e, did: 'yes' })).toBe(false)
 })

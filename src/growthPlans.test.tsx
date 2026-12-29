@@ -270,7 +270,7 @@ describe('plans, decisions, good things and the story', () => {
     setClock('2027-01-05T20:00:00Z')
     await saveEntry('2027-01-05', (await getAllData()).goals[0]!.id, { did: 'yes' })
     render(<App />)
-    await press('Biraz daha yazmak istersen')
+    await press('Biraz daha yaz')
     await press('Üç iyi şey')
     type('1. iyi şey', 'Kahve')
     type('2. iyi şey', 'Yürüyüş')

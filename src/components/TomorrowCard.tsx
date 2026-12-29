@@ -1,21 +1,22 @@
 import { useState } from 'react'
-import { addDays, type DayKey } from '../lib/dates'
+import { DAY_STARTS_AT, addDays, hourOf, type DayKey } from '../lib/dates'
 import { whole } from '../lib/small'
-import { recentAnswers } from '../lib/stamps'
+import { usualSteps } from '../lib/stamps'
 import type { Entry, EntryFields } from '../lib/types'
 import { Card } from './Page'
 import { Button, Chips, Field } from './ui'
 
 /** The evening is a good time to decide, so the morning only has to begin. */
-export function TomorrowCard({ day, today, entry, change, others, quiet }: {
+export function TomorrowCard({ day, today, entry, change, others, goalId, same, quiet }: {
   day: DayKey; today: EntryFields; entry: EntryFields; change: (changes: Partial<EntryFields>) => void; others: Entry[]
+  goalId: string; /** Tomorrow still belongs to today's goal. */ same: boolean
   /** After a hard day it is one line, not a question. */
   quiet: boolean
 }) {
   const chosen = entry.action.trim()
   const [open, setOpen] = useState(false)
-  const again = whole(today.action)
-  const ideas = [...new Set([again, ...recentAnswers(others, 'action', day)])].filter(Boolean).slice(0, 3)
+  const again = same && today.did !== 'no' ? whole(today.action) : ''
+  const ideas = [...new Set([again, ...usualSteps(others, goalId, day)])].filter(Boolean).slice(0, 3)
 
   if (!open && chosen) {
     return (
@@ -30,7 +31,7 @@ export function TomorrowCard({ day, today, entry, change, others, quiet }: {
   if (!open && quiet) return <p className="text-center"><Button kind="quiet" onClick={() => setOpen(true)}>Yarın için küçük bir adım seç</Button></p>
   return (
     <Card>
-      <h2 className="font-serif text-2xl">Yarının adımı ne olsun?</h2>
+      <h2 className="font-serif text-2xl">{hourOf() < DAY_STARTS_AT ? 'Uyandığında ilk adımın ne olsun?' : 'Yarının adımı ne olsun?'}</h2>
       <p className="mt-1 text-soft">Şimdi seçersen sabah yalnızca başlaman kalır.</p>
       {!open ? (
         <>

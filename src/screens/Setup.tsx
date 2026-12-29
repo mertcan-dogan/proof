@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Plant } from '../components/Plant'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import {
-  createGoal, getEntry, getSetupDraft, requestPersistentStorage, saveEntry, saveSetupDraft, updateGoal,
+  createGoal, getEntry, getFinalReview, getSetupDraft, requestPersistentStorage, saveEntry, saveSetupDraft, updateGoal,
 } from '../lib/db'
 import { addDays, formatDay, goalEnd, isDayKey, journalDay, type DayKey } from '../lib/dates'
 import { useStore } from '../lib/store'
@@ -45,7 +45,7 @@ const steps: { title: string; asks: (keyof Errors)[] }[] = [
   { title: 'Nasıl biri olmak istiyorsun?', asks: ['identity'] },
   { title: '4 haftada ne başarmak istiyorsun?', asks: ['wish'] },
   { title: 'Başarırsan en güzel yanı ne olur?', asks: ['outcome'] },
-  { title: 'Seni içeriden en çok ne engelliyor?', asks: ['obstacle'] },
+  { title: 'Seni en çok hangi iç engel durduruyor?', asks: ['obstacle'] },
   { title: 'O an gelince ne yapacaksın?', asks: ['ifText', 'thenText'] },
   { title: 'Ne zaman başlıyorsun?', asks: ['startDate'] },
 ]
@@ -90,6 +90,13 @@ export function Setup({
   // Beginning today, the last question is the first step itself.
   const [typed, setTyped] = useDraft<string | null>(FIRST_STEP, null)
   const [otherDay, setOtherDay] = useState(false)
+  const [carry, setCarry] = useState('')
+  useEffect(() => {
+    if (goal || !previous) return
+    let live = true
+    getFinalReview(previous.id).then((r) => { if (live) setCarry(r?.carry.trim() ?? '') }, () => {})
+    return () => { live = false }
+  }, [goal, previous])
   const dreams = useStore().of('dream').filter((d) => !d.done).map((d) => d.text)
 
   useEffect(() => {
@@ -254,7 +261,7 @@ export function Setup({
     <Field
       label="Engel"
       hint="Bir günün içinde karşına çıkan bir alışkanlık, duygu ya da bahane."
-      placeholder="Her cümle kusursuz olsun istiyorum, sonra bırakıyorum"
+      placeholder="Yorgun olunca yarına bırakıyorum"
       value={fields.obstacle}
       error={errors.obstacle}
       onChange={(obstacle) => change({ obstacle })}
@@ -273,7 +280,7 @@ export function Setup({
       <Field
         label="Eğer"
         midSentence
-        placeholder="aynı cümleyi baştan yazmaya başlarsam"
+        placeholder="yarına bırakmak istersem"
         singleLine
         value={fields.plan.ifText}
         error={errors.ifText}
@@ -282,7 +289,7 @@ export function Setup({
       <Field
         label="O zaman"
         midSentence
-        placeholder="onu bırakıp bir sonrakini yazacağım"
+        placeholder="yalnızca iki dakika yapacağım"
         singleLine
         value={fields.plan.thenText}
         error={errors.thenText}
@@ -366,10 +373,16 @@ export function Setup({
               <p className="mb-3 text-soft">
                 {previous
                   ? 'Önceki hedefin, planların ve kanıtların arşivde kalır.'
-                  : 'Altı kısa soru. Yazdığın her şey bu cihazda kalır.'}
+                  : '28 gün boyunca her gün küçük bir adım atıp kanıtını yazacaksın. Önce altı kısa soru. Yazdıkların bu cihazda kalır.'}
               </p>
             )}
             <h1 className="mb-6 font-serif text-4xl">{step === LAST && startsToday ? 'Bugün nereden başlıyorsun?' : steps[step]!.title}</h1>
+            {step === 0 && carry && (
+              <div className="mb-6 border-l-4 border-leaf py-1 pl-4">
+                <p className="text-soft">Bu hedefe taşımak istediğin</p>
+                <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{carry}</p>
+              </div>
+            )}
             {step === LAST && (
               <div className="mb-7 rounded-2xl bg-wash p-5">
                 <p className="font-serif text-2xl leading-snug break-words">Ben her gün {tidy(fields).identity} biriyim.</p>
@@ -400,7 +413,7 @@ export function Setup({
           onConfirm={save}
           onCancel={() => setAsking(null)}
         >
-          “{previous.wish}” önceki hedeflerine taşınır. Hiçbir şey silinmez, ama son değerlendirmesini artık değiştiremezsin.
+          “{previous.wish}” önceki hedeflerine taşınır. Hiçbir şey silinmez, ama son değerlendirmeni artık değiştiremezsin.
         </Confirm>
       )}
       {asking === 'save' && (

@@ -10,6 +10,7 @@ import { Scene } from '../components/Scene'
 import { StampCard } from '../components/Stamp'
 import { RunningNote } from '../components/RunningNote'
 import { TomorrowCard } from '../components/TomorrowCard'
+import { Yesterday } from '../components/Yesterday'
 import { WidgetLink } from '../components/WidgetLink'
 import { widgetNews } from '../lib/widget'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
@@ -18,6 +19,7 @@ import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
 import { activeGoal, goalFor } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { isStamped, stampsFor } from '../lib/stamps'
+import { useSeen } from '../lib/seen'
 import { useStore } from '../lib/store'
 import { useEntries } from '../lib/useEntries'
 import { useEntry } from '../lib/useEntry'
@@ -117,10 +119,6 @@ export function Today({
         <p className="my-4 rounded-2xl bg-wash p-4 break-words">Yeni hedefin {formatDay(coming.startDate)} günü başlıyor: <span className="font-serif">{coming.wish}</span></p>
       )}
 
-      {number >= GOAL_DAYS && goal.status === 'active' && (
-        <FinishCard goal={goal} lastDay={number === GOAL_DAYS} onFinalReview={onFinalReview} />
-      )}
-
       <div role="group" aria-label="Günün bölümü" className="flex rounded-xl bg-wash p-1">
         {(['morning', 'evening'] as const).map((p) => (
           <button
@@ -192,11 +190,20 @@ function DayPages({
   const [justDid, setJustDid] = useState<'quick' | 'full' | null>(null)
   const [failed, setFailed] = useState(false)
   const [asking, setAsking] = useState<EveningStep>('closed')
+  // Yesterday had a step but no evening. Kept while the page is open, so answering doesn't take the card away.
+  const [missed, setMissed] = useState<DayKey | null>(null)
+  const { hide } = useSeen()
 
   useEffect(() => {
     let live = true
     // Only for stamps and suggestions, so the page still works without them.
-    getAllEntries().then((all) => { if (live) setOthers(all.filter((e) => e.date !== day)) }, () => {})
+    getAllEntries().then((all) => {
+      if (!live) return
+      setOthers(all.filter((e) => e.date !== day))
+      const before = all.find((e) => e.date === addDays(day, -1))
+      const put = store.of('seen').some((s) => s.hidden.some((h) => h.text === `evening-${before?.date}`))
+      setMissed(before && before.goalId === goal.id && before.did === null && before.action.trim() && !put ? before.date : null)
+    }, () => {})
     return () => { live = false }
   }, [day])
 
@@ -209,10 +216,23 @@ function DayPages({
   const back = goal.status === 'active' && number >= 1 && (number > 1 || stamps.length > 0) && number < GOAL_DAYS && entry.did === null && hasBeenAway(others, store.all, day)
   const evening = phase === 'evening'
   const closed = evening && asking === 'closed' && entry.did !== null
+  // The end of the 28 days waits until today's questions are over, and never stands before today's step.
+  const finish = number >= GOAL_DAYS && goal.status === 'active' && !(evening && asking === 'open')
+    && <div className="my-4"><FinishCard goal={goal} stamps={stamps} lastDay={number === GOAL_DAYS} written={entry.did !== null} onFinalReview={onFinalReview} /></div>
+  const before = !evening && number > GOAL_DAYS
 
   return (
     <div className="mt-5">
       <RunningNote />
+      {before && finish}
+      {missed && !back && !evening && (
+        <div className="mb-4">
+          <Yesterday
+            key={missed} day={missed} goalId={goal.id} onHide={() => { hide(`evening-${missed}`, day); setMissed(null) }}
+            onAnswer={(e) => setOthers((all) => all.map((o) => (o.date === missed ? { ...o, ...e } : o)))}
+          />
+        </div>
+      )}
       {back && asking !== 'open' && (
         <div className="mb-4">
           <WelcomeBack
@@ -248,17 +268,19 @@ function DayPages({
       {(entry.action.trim() || entry.did !== null) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
         <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal)} />
       )}
-      {closed && late && nextGoal && next.entry && next.entry.did === null && (
-        <div className="mt-4">
-          <TomorrowCard day={day} today={entry} entry={next.entry} change={next.change} others={others} quiet={entry.did === 'no'} />
-          {next.status === 'failed' && <SaveStatus status={next.status} retry={next.retry} />}
-        </div>
-      )}
+      {!before && finish}
       {evening && asking === 'open' ? null : back || (evening && asking === 'first') ? (
         <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
       ) : (
         <>
-          <TodayExtras closed={closed} day={day} goal={goal} entries={others.filter((e) => e.date < day)} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
+          <TodayExtras
+            tomorrow={closed && late && nextGoal && next.entry && next.entry.did === null && (
+              <div>
+                <TomorrowCard day={day} today={entry} entry={next.entry} change={next.change} others={others} goalId={nextGoal.id} same={nextGoal.id === goal.id} quiet={entry.did === 'no'} />
+                {next.status === 'failed' && <SaveStatus status={next.status} retry={next.retry} />}
+              </div>
+            )}
+            calm={!evening && others.some((e) => e.date === missed && e.did === null)} closed={closed} day={day} goal={goal} entries={others.filter((e) => e.date < day)} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
           {/* The page itself waits under İlerleme, and comes here when a row has just been filled. */}
           {(stamps.length === 0 || (closed && entry.did !== 'no' && stamps.length % 7 === 0)) && <div className="mt-4"><StampCard stamps={stamps} earlier={others.filter((e) => e.goalId !== goal.id && isStamped(e)).length} /></div>}
         </>

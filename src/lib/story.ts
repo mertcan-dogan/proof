@@ -58,7 +58,7 @@ export function storyOf(goal: Goal, entries: Entry[], records: AnyRecord[], toda
     returns: returnsOf(new Set(stamps.map((e) => e.date))),
     mood: summary.moodDays >= 3 ? summary.mood : null,
     plans: summary.planDays + ofKind(records, 'plan').reduce((n, p) => n + p.used.filter((d) => d >= first && d <= last).length, 0),
-    proofs: somePastProofs(proofs, 0),
+    proofs: somePastProofs(proofs.filter((p) => p.own !== ''), 0).map((p) => ({ ...p, text: p.own ?? p.text })),
     proofCount: proofs.length,
     thoughts: ofKind(inside, 'thought').filter((t) => t.done).length + ofKind(inside, 'experiment').filter((e) => e.done).length,
     minutes: ofKind(inside, 'session').reduce((n, s) => n + s.minutes, 0),

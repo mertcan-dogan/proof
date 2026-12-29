@@ -34,7 +34,7 @@ export function HabitPage({ id }: { id?: string }) {
       <section className="scene garden rounded-2xl p-5 text-center shadow-card" data-sky={sky}>
         <Plant key={stage} kind={habit.plant} stage={stage} low={stage <= 2} className={`mx-auto animate-grow ${stage <= 2 ? 'h-32 w-40' : 'h-48'}`} />
         <p className="mt-3 font-serif text-3xl">{stages[stage]!.name}</p>
-        <p className="text-soft">{timesDone(habit, count)}</p>
+        <p className="text-soft">{count ? timesDone(habit, count) : 'Tohumun hazır, ilk günü bekliyor'}</p>
         {untilNext(habit, count) && <p className="mt-1 text-soft">{untilNext(habit, count)}</p>}
       </section>
 

@@ -14,7 +14,7 @@ export interface Nudge { id: string; title: string; text: string; button: string
  * At most one suggestion for the day, the most useful first. Anything put away
  * stays away for a week.
  */
-export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, goal?: Goal): Nudge | null {
+export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, goal?: Goal, /** Shown a few times without an answer. */ resting: (id: string) => boolean = () => false): Nudge | null {
   const away = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7))
   // Putting one new corner away is an answer for that day, not a call for the next one.
   // So is having begun one: finishing it should not be rewarded with the next.
@@ -22,7 +22,7 @@ export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, 
   const enough = begun || away.some((h) => h.date === today && h.text.startsWith('new-'))
   // Looked for one at a time, so nothing is worked out that will not be shown.
   for (const n of found(entries, records, today, goal)) {
-    if (!away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) return n
+    if (!away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-')) && (n.due || !resting(n.id))) return n
   }
   return null
 }

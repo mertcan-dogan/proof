@@ -10,7 +10,7 @@ import { useNav } from '../lib/nav'
 import { notesFrom, searchEntries, searchNotes, type Piece } from '../lib/search'
 import { useStore } from '../lib/store'
 import { stampNumbers } from '../lib/stamps'
-import { isBlank, type Entry } from '../lib/types'
+import { isBlank, onlyPlanned, type Entry } from '../lib/types'
 import { DAY_CLOSED } from './PastDay'
 
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
@@ -139,7 +139,8 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
             {WEEKDAYS.map((d) => <span key={d} className="pb-1 text-sm text-soft">{d}</span>)}
             {monthGrid(month).map((day, i) => {
               if (!day) return <span key={`blank-${i}`} />
-              const mark = markFor(byDay.get(day))
+              const entry = byDay.get(day)
+              const mark = markFor(entry && day < today && onlyPlanned(entry) ? undefined : entry)
               const number = numbers.get(day)
               return (
                 <button

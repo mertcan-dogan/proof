@@ -43,7 +43,7 @@ export function insightsFor(entries: Entry[], records: AnyRecord[]): Insight[] {
     const done = new Set(checks.filter((c) => c.habitId === h.id).map((c) => c.date))
     const days = withMood.filter((e) => e.date >= h.date)
     compare(`habit-${h.id}`, days.filter((e) => done.has(e.date)), days.filter((e) => !done.has(e.date)),
-      (more) => `${h.kind === 'quit' ? `“${h.name}” için uzak durduğun günler` : `“${h.name}” yaptığın günler`} ruh hâlin genellikle ${more ? 'daha iyi' : 'daha düşük'}`)
+      (more) => `${h.kind === 'quit' ? `“${h.name}” alışkanlığından uzak durduğun günler` : `“${h.name}” alışkanlığını yaptığın günler`} ruh hâlin genellikle ${more ? 'daha iyi' : 'daha düşük'}`)
   }
 
   const answered = entries.filter((e) => e.did !== null)
@@ -51,10 +51,11 @@ export function insightsFor(entries: Entry[], records: AnyRecord[]): Insight[] {
     const rates = DAYS.map((name, i) => {
       const days = answered.filter((e) => weekday(e.date) === i)
       return { name, n: days.length, rate: days.length ? days.filter((e) => e.did !== 'no').length / days.length : 0 }
-    }).filter((r) => r.n >= 3).sort((a, b) => b.rate - a.rate)
-    const best = rates[0], last = rates.at(-1)
-    if (best && last && best.rate - last.rate >= 0.3) {
-      found.push({ id: 'weekday', title: `En rahat adım attığın gün ${best.name}`, text: `En zor geleni ${last.name}. O gün için daha küçük bir adım seçebilirsin.` })
+    }).filter((r) => r.n >= 4).sort((a, b) => b.rate - a.rate)
+    const last = rates.at(-1), next = rates.at(-2)
+    // Only when one day clearly stands apart from all the others.
+    if (last && next && next.rate - last.rate >= 0.25) {
+      found.push({ id: 'weekday', title: `Adım atmak en çok ${last.name} günleri zor geliyor`, text: `O gün için daha küçük bir adım seçebilirsin.` })
     }
   }
 

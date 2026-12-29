@@ -29,7 +29,7 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
   // On Sunday it can already move to the week that begins tomorrow.
   const to = addDays(week, 7)
   const aimed = targetFor(store.of('target'), goal.id, to)
-  const movable = (to === thisWeek || (week === thisWeek && isSunday(journalDay()))) && !aimed && to < goalEnd(goal.startDate)
+  const movable = (to === thisWeek || (week === thisWeek && isSunday(journalDay()))) && !aimed && target?.goalId === goal.id && to < goalEnd(goal.startDate)
   const others = counts.filter(([, n]) => n > 0)
   if (!habits.length && !missions.length && !others.length && !target) return null
   return (

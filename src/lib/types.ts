@@ -98,12 +98,16 @@ export function isBlank(e: EntryFields): boolean {
   )
 }
 
+/** Chosen the evening before, and then the day itself was never opened. */
+export const onlyPlanned = (e: Entry) =>
+  journalDay(new Date(e.updatedAt)) < e.date && isBlank({ ...e, action: '', whenWhere: '' })
+
 /** The days on which the present plan has been tried: how often it was needed, and how often used. */
 export function planTried(goal: Goal, entries: Entry[]) {
   const changed = goal.oldPlans.at(-1)
   const since = changed && journalDay(new Date(changed.replacedAt))
-  const met = entries.filter((e) => e.goalId === goal.id && e.obstacleShowed && e.usedPlan !== null && (!since || e.date > since))
-  return { met: met.length, used: met.filter((e) => e.usedPlan).length }
+  const met = entries.filter((e) => e.goalId === goal.id && e.obstacleShowed && (!since || e.date > since))
+  return { /** Every day it showed up. */ seen: met.length, /** Those with a word about the plan. */ met: met.filter((e) => e.usedPlan !== null).length, used: met.filter((e) => e.usedPlan).length }
 }
 
 /** The if-then plan that was in force at the end of a given day. */

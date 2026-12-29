@@ -14,7 +14,7 @@ import { targetFor, targetId } from '../components/Target'
 import { useStore } from '../lib/store'
 import { proofOf, stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
-import { isBlank, emptyReview, planTried, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
+import { isBlank, emptyReview, onlyPlanned, planTried, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
 import { useNav } from '../lib/nav'
 import { useReviewChange } from '../lib/useReviewChange'
 import { useAutosave } from '../lib/useAutosave'
@@ -61,9 +61,9 @@ export function Week({
 
       <Days week={week} entries={entries.filter((e) => e.date <= today)} />
       <Proofs proofs={entries.filter((e) => weekOf(e.date) === week && proofOf(e))} />
-      <SummaryList summary={summariseWeek(entries, week)} />
+      <Questions key={week} week={week} goalId={goal.id} canAim={weekGoal.id === goal.id && addDays(week, 7) < goalEnd(goal.startDate)} ending={week === thisWeek && addDays(week, 7) >= goalEnd(goal.startDate)} />
       <WeekRecords week={week} goal={goal} />
-      <Questions key={week} week={week} goalId={goal.id} canAim={addDays(week, 7) < goalEnd(goal.startDate)} />
+      <SummaryList summary={summariseWeek(entries, week)} />
       <PlanSection key={weekGoal.id} goal={weekGoal} tried={planTried(weekGoal, entries)} onGoalChange={onGoalChange} />
       <BackupCard />
     </div>
@@ -78,7 +78,7 @@ function Days({ week, entries }: { week: DayKey; entries: Entry[] }) {
       {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((name, i) => {
         const day = addDays(week, i)
         const number = numbers.get(day)
-        const noted = entries.some((e) => e.date === day && !isBlank(e))
+        const noted = entries.some((e) => e.date === day && !isBlank(e) && !onlyPlanned(e))
         return (
           <li key={day} className="text-center text-sm text-soft">
             <span aria-hidden>{name}</span>
@@ -110,7 +110,7 @@ function Proofs({ proofs }: { proofs: Entry[] }) {
   )
 }
 
-function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; canAim: boolean }) {
+function Questions({ week, goalId, canAim, ending }: { week: DayKey; goalId: string; canAim: boolean; /** No week of this goal is left. */ ending: boolean }) {
   const { value, change, status, retry } = useAutosave<ReviewFields>(
     emptyReview,
     useCallback(() => getReview(week), [week]),
@@ -123,7 +123,9 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
   // Looking back a few days late, the week to aim at is the one already running.
   const running = next === thisWeek
   const aim = targetFor(store.of('target'), goalId, next)
-  const wanted = useReviewChange(week)
+  const written = useReviewChange(week)
+  // Made into the week's target, it is already on the page.
+  const wanted = written && store.of('target').some((t) => t.date === week && t.text.trim() === written.trim()) ? '' : written
   if (status === 'unreadable') return <Unreadable retry={retry} />
   if (!value) return null
   return (
@@ -136,7 +138,7 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
         </div>
       )}
       <div>
-        <Field label={running ? 'Bu hafta neyi farklı yapacaksın?' : 'Gelecek hafta neyi farklı yapacaksın?'} hint="Tek bir şey yeter." lines={2} value={value.change} onChange={(next) => change({ change: next })} />
+        <Field label={ending ? 'Sonraki hedefinde neyi farklı yapacaksın?' : running ? 'Bu hafta neyi farklı yapacaksın?' : 'Gelecek hafta neyi farklı yapacaksın?'} hint="Tek bir şey yeter." lines={2} value={value.change} onChange={(next) => change({ change: next })} />
         {value.change.trim() && (
           <div className="mt-1 flex flex-wrap gap-x-6">
             {(week === thisWeek || running) && canAim && (aim
@@ -157,7 +159,7 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
   )
 }
 
-function PlanSection({ goal, tried, onGoalChange }: { goal: Goal; tried: { met: number; used: number }; onGoalChange: (goal: Goal) => void }) {
+function PlanSection({ goal, tried, onGoalChange }: { goal: Goal; tried: { seen: number; used: number }; onGoalChange: (goal: Goal) => void }) {
   const [draft, setDraft] = useState<IfThenPlan | null>(null)
   const [problem, setProblem] = useState<'empty' | 'failed' | null>(null)
 
@@ -198,11 +200,11 @@ function PlanSection({ goal, tried, onGoalChange }: { goal: Goal; tried: { met: 
     <section className="mt-6 rounded-2xl bg-wash p-5">
       <h2 className="font-serif text-2xl">Engel için planım</h2>
       <p className="mt-3 font-serif text-xl"><PlanLine plan={goal.plan} /></p>
-      {tried.met > 0 && (
+      {tried.seen > 0 && (
         <p className="mt-2 text-soft">
           {tried.used
-            ? `Engel ${tried.met} gün karşına çıktı, ${tried.used === tried.met ? 'hepsinde' : `${tried.used} gününde`} bu planı uyguladın.`
-            : `Engel ${tried.met} gün karşına çıktı. Planın o ana uymuyorsa daha küçük bir “o zaman” dene.`}
+            ? `Bu planı yazdığından beri engel ${tried.seen} gün karşına çıktı, ${tried.used < tried.seen ? `${tried.used} kez` : tried.seen === 1 ? 'o gün' : 'hepsinde'} planını uyguladın.`
+            : `Bu planı yazdığından beri engel ${tried.seen} gün karşına çıktı. Planın o ana uymuyorsa daha küçük bir “o zaman” dene.`}
         </p>
       )}
 

@@ -332,6 +332,8 @@ describe('weekly review', () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Sabah' }))
+    // Saturday's open evening is asked about first.
+    await user.click(await screen.findByRole('button', { name: 'Boş kalsın' }))
     await screen.findByText(sundayNote)
     await user.click(screen.getByRole('button', { name: 'Haftama bak' }))
     expect(await screen.findByRole('heading', { name: '4–10 Ocak' })).toBeTruthy()

@@ -263,7 +263,7 @@ function Closed({
       )}
 
       <ul className="mt-3 divide-y divide-rule text-left">
-        {rows.filter(([, value, step]) => all || value || (count > 0 && (step === 1 || (step === 2 && late)))).map(([label, value, step]) => (
+        {rows.filter(([, value, step]) => all || (step === 1 && (value || count > 0)) || (step === 2 && !value && count > 0 && late)).map(([label, value, step]) => (
           <li key={label}>
             <button type="button" onClick={() => onFix(step)} className="flex min-h-13 w-full items-center justify-between gap-4 py-3 text-left">
               <span className="shrink-0 text-soft">{label}</span>
@@ -274,8 +274,8 @@ function Closed({
           </li>
         ))}
       </ul>
-      {!all && rows.some(([, value]) => !value)
-        ? <Button kind="quiet" onClick={() => setAll(true)}>Bir şey ekle ya da değiştir</Button>
+      {!all
+        ? <Button kind="quiet" onClick={() => setAll(true)}>Günün cevapları</Button>
         : <p className="pt-2 text-sm text-soft">Değiştirmek için bir satıra dokun.</p>}
     </section>
   )

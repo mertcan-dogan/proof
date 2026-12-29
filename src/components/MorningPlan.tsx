@@ -6,7 +6,7 @@ import { useNav } from '../lib/nav'
 import { proofForToday } from '../lib/proofs'
 import { isShrunk, isSmall, smaller, whole } from '../lib/small'
 import { useStore } from '../lib/store'
-import { recentAnswers } from '../lib/stamps'
+import { recentAnswers, usualSteps } from '../lib/stamps'
 import type { Entry, EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
 import { PictureTimer } from './PictureTimer'
@@ -41,8 +41,9 @@ export function MorningPlan({
 
         {writing && !other && last ? (
           <div className="mt-5">
-            <h2 className="text-soft">{last.date === addDays(day, -1) ? 'Dünkü adımın' : 'Son adımın'}</h2>
+            <h2 className="text-soft">{last.did === null ? 'Son seçtiğin adım' : last.date === addDays(day, -1) ? 'Dünkü adımın' : 'Son adımın'}</h2>
             <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{whole(last.action)}</p>
+            {last.whenWhere.trim() && <p className="mt-2 break-words whitespace-pre-wrap">{last.whenWhere.trim()}</p>}
             <div className="mt-5 space-y-1">
               <Button wide onClick={() => { change({ action: whole(last.action), whenWhere: last.whenWhere.trim() }); setOther(true); setWriting(false) }}>Bugün de bu</Button>
               <p className="text-center"><Button kind="quiet" onClick={() => { setOther(true); setDeclined(whole(last.action)) }}>Başka bir adım</Button></p>
@@ -59,7 +60,7 @@ export function MorningPlan({
                 onChange={(action) => { setOther(true); change({ action }) }}
               />
               {!entry.action.trim() && (
-                <Chips label="Son adımların" options={recentAnswers(others.filter((e) => e.goalId === goal.id), 'action', day, 4).filter((a) => a !== declined).slice(0, 3)} onPick={(action) => change({ action })} />
+                <Chips label="Son adımların" options={usualSteps(others, goal.id, day, 4).filter((a) => a !== declined).slice(0, 3)} onPick={(action) => change({ action })} />
               )}
             </div>
             {entry.action.trim() && (
@@ -80,7 +81,8 @@ export function MorningPlan({
         ) : (
           <div className="mt-4 animate-rise">
             <h2 className="text-soft">Bugünkü adımın</h2>
-            <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{entry.action.trim()}</p>
+            <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{whole(entry.action)}</p>
+            {isShrunk(entry.action) && <p className="mt-1 text-leaf-ink">Bugün iki dakikası yeter.</p>}
             {entry.whenWhere.trim() && <p className="mt-2 break-words whitespace-pre-wrap">{entry.whenWhere.trim()}</p>}
             <div className="mt-5 space-y-1">
               <Button wide onClick={onDid}>{entry.did === null ? 'Yaptım!' : 'Bugünün kaydını gör'}</Button>
