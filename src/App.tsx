@@ -23,6 +23,7 @@ import { HabitPage } from './screens/HabitPage'
 import { Habits } from './screens/Habits'
 import { History } from './screens/History'
 import { LetterPage, Letters } from './screens/Letters'
+import { PastDay } from './screens/PastDay'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { WallpaperPage } from './screens/Wallpaper'
@@ -81,35 +82,86 @@ export function App() {
   )
 }
 
+type Form = 'edit' | 'new' | 'backup' | null
+/** What is kept in the phone's own history. */
+type Step = { pages?: number; at?: number }
+
 function Journal({ onReplaced }: { onReplaced: () => void }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
-  const [form, setForm] = useState<'edit' | 'new' | 'backup' | null>(null)
+  const [form, setForm] = useState<Form>(null)
   // "visit" changes on every tap, so tapping the open tab returns to its start.
   const [at, setAt] = useState<At>({ tab: 'today', visit: 0 })
   const [pages, setPages] = useState<Page[]>([])
   const scrolled = useRef<{ y: number; from: Element | null }[]>([])
   const returning = useRef(false)
 
-  /** How many pages lie on the tab. The phone's own history follows it, so swiping back from the edge closes one page. */
+  /**
+   * How many pages and forms lie on the tab. The phone's own history follows it, so a swipe from
+   * the edge closes one. Each step there also has a place, which tells going back from going forward.
+   */
   const depth = useRef(0)
+  const place = useRef(0)
+  const opened = useRef<Form>(null)
+  const closing = useRef(false)
+  /** Goes up when the swipe asks to leave a goal being edited; the form then asks about unsaved changes. */
+  const [leaving, setLeaving] = useState(0)
+  const push = useCallback(() => {
+    scrolled.current.push({ y: window.scrollY, from: document.activeElement })
+    depth.current += 1
+    place.current += 1
+    window.history.pushState({ pages: depth.current, at: place.current }, '')
+  }, [])
+  const drop = useCallback((left: number) => {
+    depth.current = left
+    closing.current = false
+    scrolled.current.length = Math.min(scrolled.current.length, left + 1)
+    returning.current = true
+    if (opened.current) {
+      opened.current = null
+      setForm(null)
+    }
+    setPages((p) => p.slice(0, left))
+  }, [])
   useEffect(() => {
     // Whatever was open before a reload is not open now.
-    if (window.history.state?.pages) window.history.replaceState(null, '')
+    const before = window.history.state as Step | null
+    place.current = before?.at ?? 0
+    if (before?.pages) window.history.replaceState({ pages: 0, at: place.current }, '')
     const went = (e: PopStateEvent) => {
-      const to = (e.state as { pages?: number } | null)?.pages ?? 0
-      if (to >= depth.current) return
-      depth.current = to
-      scrolled.current.length = to + 1
-      returning.current = true
-      setPages((p) => p.slice(0, to))
+      const { pages: to = 0, at = 0 } = (e.state as Step | null) ?? {}
+      const backwards = at < place.current
+      place.current = at
+      if (backwards && depth.current) {
+        if (opened.current === 'edit' && !closing.current) {
+          place.current = at + 1
+          window.history.pushState({ pages: depth.current, at: place.current }, '')
+          return setLeaving((n) => n + 1)
+        }
+        drop(Math.min(to, depth.current - 1))
+      }
+      // A step left over from before says something else than what is showing.
+      if (to !== depth.current) window.history.replaceState({ pages: depth.current, at }, '')
     }
     window.addEventListener('popstate', went)
     return () => window.removeEventListener('popstate', went)
-  }, [])
+  }, [drop])
+  /** Closes the page or form on top. The answer comes through "popstate", exactly as it does for a swipe. */
+  const back = useCallback(() => {
+    if (!depth.current) return
+    closing.current = true
+    if ((window.history.state as Step | null)?.pages === depth.current) return window.history.back()
+    drop(depth.current - 1)
+  }, [drop])
+  const openForm = useCallback((which: 'edit' | 'new' | 'backup') => {
+    if (!opened.current) push()
+    opened.current = which
+    setForm(which)
+  }, [push])
 
   const go = useCallback((tab: Tab, week?: boolean) => {
-    const under = window.history.state?.pages as number | undefined
+    const under = (window.history.state as Step | null)?.pages
     depth.current = 0
+    opened.current = null
     if (under) window.history.go(-under)
     scrolled.current = []
     setPages([])
@@ -119,21 +171,13 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
   const nav = useMemo<Nav>(() => ({
     open: (name, id) => {
       if (name === 'week') return go('history', true)
-      scrolled.current.push({ y: window.scrollY, from: document.activeElement })
-      depth.current += 1
-      window.history.pushState({ pages: depth.current }, '')
+      push()
       setPages((p) => [...p, { name, id }])
     },
     swap: (name, id) => setPages((p) => [...p.slice(0, -1), { name, id }]),
-    back: () => {
-      if (!depth.current) return
-      // The answer comes back through "popstate", exactly as it does for a swipe.
-      if (window.history.state?.pages === depth.current) return window.history.back()
-      depth.current -= 1
-      returning.current = true
-      setPages((p) => p.slice(0, -1))
-    },
-  }), [go])
+    back,
+    today: () => go('today'),
+  }), [go, push, back])
 
   const refresh = useCallback(() => {
     return getGoals().then(
@@ -169,7 +213,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
   if (form === 'backup') {
     return shell(
       <BackupPage
-        onBack={() => setForm(null)}
+        onBack={back}
         onReplaced={onReplaced}
       />,
     )
@@ -182,10 +226,11 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
         earliest={earliestStart(form === 'new' ? goals : pastGoals(goals))}
         onDone={() => {
           if (form !== 'edit') go('today')
-          void refresh().then(() => setForm(null))
+          void refresh().then(() => (form === 'edit' ? back() : setForm(null)))
         }}
-        onCancel={() => setForm(null)}
-        onRestore={() => setForm('backup')}
+        leaving={leaving}
+        onCancel={back}
+        onRestore={() => openForm('backup')}
       />,
     )
   }
@@ -201,14 +246,14 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                 {at.tab === 'today' ? (
                   <Today
                     goals={goals}
-                    onEditGoal={() => setForm('edit')}
+                    onEditGoal={() => openForm('edit')}
                     onGoalChange={() => void refresh()}
                     onReview={() => go('history', true)}
                     onFinalReview={() => nav.open('final')}
-                    onBackup={() => setForm('backup')}
+                    onBackup={() => openForm('backup')}
                   />
                 ) : at.tab === 'habits' ? <Habits /> : at.tab === 'grow' ? <Grow /> : at.tab === 'progress' ? (
-                  <Progress goal={goal} goals={goals} onBackup={() => setForm('backup')} />
+                  <Progress goal={goal} goals={goals} onBackup={() => openForm('backup')} />
                 ) : (
                   <Past
                     week={at.week} firstStart={firstStart} goal={goal} goals={goals}
@@ -216,7 +261,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                   />
                 )}
               </div>
-              {page && <div className="animate-page" key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} onNewGoal={() => setForm('new')} onGoalChange={refresh} /></div>}
+              {page && <div className="animate-page" key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} onNewGoal={() => openForm('new')} onGoalChange={refresh} /></div>}
             </>,
           )}
           <Watcher goals={goals} />
@@ -296,6 +341,7 @@ function OpenPage({ page: { name, id }, goal, goals, onNewGoal, onGoalChange }: 
     case 'hard': return <HardPage id={id} goal={goal} />
     case 'breath': return <BreathPage />
     case 'focus': return <FocusPage id={id} />
+    case 'day': return <PastDay day={id!} />
     case 'wallpaper': return <WallpaperPage goal={goal} />
     case 'badges': return <BadgesPage goals={goals} />
     case 'insights': return <InsightsPage />

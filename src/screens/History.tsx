@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
 import { Button, StepButton } from '../components/ui'
 import { More } from '../components/Page'
 import { Stamp } from '../components/Stamp'
@@ -11,7 +11,7 @@ import { notesFrom, searchEntries, searchNotes, type Piece } from '../lib/search
 import { useStore } from '../lib/store'
 import { stampNumbers } from '../lib/stamps'
 import { isBlank, type Entry } from '../lib/types'
-import { PastDay } from './PastDay'
+import { DAY_CLOSED } from './PastDay'
 
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 
@@ -31,8 +31,6 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   const [today, setToday] = useState(() => journalDay())
   const [month, setMonth] = useState(() => monthOf(journalDay()))
   const [query, setQuery] = useState('')
-  const [openDay, setOpenDay] = useState<DayKey | null>(null)
-  const scrolledTo = useRef(0)
   const searchId = useId()
 
   const load = useCallback(() => {
@@ -49,13 +47,12 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
       if (document.visibilityState === 'visible') setToday(journalDay())
     }
     document.addEventListener('visibilitychange', onReturn)
-    return () => document.removeEventListener('visibilitychange', onReturn)
+    window.addEventListener(DAY_CLOSED, load)
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener(DAY_CLOSED, load)
+    }
   }, [load])
-
-  // Coming back from a day returns you to the same place in the list.
-  useLayoutEffect(() => {
-    void window.scrollTo(0, openDay ? 0 : scrolledTo.current)
-  }, [openDay])
 
   const byDay = useMemo(() => new Map(entries?.map((e) => [e.date, e])), [entries])
   const numbers = useMemo(() => stampNumbers(entries ?? []), [entries])
@@ -65,22 +62,9 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   const results = useMemo(() => searchEntries(entries ?? [], wanted), [entries, wanted])
   const others = useMemo(() => searchNotes(notes, wanted), [notes, wanted])
 
-  if (openDay) {
-    return (
-      <PastDay
-        day={openDay}
-        onBack={() => {
-          load()
-          setOpenDay(null)
-        }}
-      />
-    )
-  }
-
   const open = (day: DayKey) => {
     if (day === today) return onOpenToday()
-    scrolledTo.current = window.scrollY
-    setOpenDay(day)
+    openPage('day', day)
   }
 
   const earliest = [startDate, today, ...byDay.keys()].reduce((a, b) => (a < b ? a : b))

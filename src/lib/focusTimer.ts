@@ -27,6 +27,23 @@ export function noteSession(store: Store, r: Running, minutes: number) {
   store.add('session', { label: r.label, minutes }, { id: `focus:${r.endsAt}`, date: journalDay(new Date(Math.min(r.endsAt, Date.now()))) })
 }
 
+/** Stops a running timer, keeping the whole minutes already spent. */
+export function endEarly(store: Store) {
+  const r = readRunning()
+  if (!r) return
+  const spent = Math.floor((r.minutes * 60_000 - Math.max(0, r.endsAt - Date.now())) / 60_000)
+  if (spent >= 1) noteSession(store, r, spent)
+  keepRunning(null)
+}
+
+/** Starts a new one. One that was still running ends here. */
+export function startTimer(store: Store, minutes: number, label: string): Running {
+  endEarly(store)
+  const r = { endsAt: Date.now() + minutes * 60_000, minutes, label }
+  keepRunning(r)
+  return r
+}
+
 /** Finishes a timer that ran out while another page was open or the app was closed. */
 export function useSettledTimer() {
   const store = useStore()

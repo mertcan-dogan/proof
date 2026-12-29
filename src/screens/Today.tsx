@@ -8,6 +8,7 @@ import { MorningPlan } from '../components/MorningPlan'
 import { HabitsCard, TodayExtras, type Reminders } from '../components/TodayExtras'
 import { Scene } from '../components/Scene'
 import { StampCard } from '../components/Stamp'
+import { RunningNote } from '../components/RunningNote'
 import { TomorrowCard } from '../components/TomorrowCard'
 import { WidgetLink } from '../components/WidgetLink'
 import { widgetNews } from '../lib/widget'
@@ -113,7 +114,7 @@ export function Today({
       )}
 
       {coming && coming.id !== goal.id && coming.startDate > day && (
-        <p className="mt-4 rounded-2xl bg-wash p-4 break-words">Yeni hedefin {formatDay(coming.startDate)} günü başlıyor: <span className="font-serif">{coming.wish}</span></p>
+        <p className="my-4 rounded-2xl bg-wash p-4 break-words">Yeni hedefin {formatDay(coming.startDate)} günü başlıyor: <span className="font-serif">{coming.wish}</span></p>
       )}
 
       {number >= GOAL_DAYS && goal.status === 'active' && (
@@ -211,6 +212,7 @@ function DayPages({
 
   return (
     <div className="mt-5">
+      <RunningNote />
       {back && asking !== 'open' && (
         <div className="mb-4">
           <WelcomeBack

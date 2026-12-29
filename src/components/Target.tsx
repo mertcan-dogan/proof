@@ -45,7 +45,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
   if (writing) {
     return (
       <Card>
-        <Field label="Bu haftanın tek hedefi" hint="Pazar akşamı “oldu” ya da “olmadı” diyebileceğin bir sonuç." placeholder="İlk iki sahneyi bitirmek" value={text} onChange={setText} />
+        <Field label="Bu haftanın tek hedefi" hint="Hafta bitince olup olmadığını görebileceğin bir sonuç." placeholder="İlk iki sahneyi bitirmek" value={text} onChange={setText} />
         {wanted && !saved && !text.trim() && (
           <div className="mt-3">
             <p aria-hidden className="text-soft">Geçen hafta değiştirmek istediğin</p>

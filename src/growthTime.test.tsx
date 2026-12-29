@@ -124,8 +124,26 @@ describe('getting around', () => {
     await press('Bir özellik seç')
     await tab('Bugün')
     expect(await screen.findByLabelText('Bugünkü tek adımım')).toBeTruthy()
-    await waitFor(() => expect(history.state).toBeNull())
+    await waitFor(() => expect(history.state?.pages ?? 0).toBe(0))
+    // Forward to a page that is no longer open, then a new one: one tap still closes it.
+    history.forward()
+    await waitFor(() => expect(history.state).not.toBeNull())
+    await press('Zorlanıyorum')
+    await press('‹ Geri')
+    expect(await screen.findByLabelText('Bugünkü tek adımım')).toBeTruthy()
   })
+})
+
+describe('swiping back from a form', () => {
+  it('asks before unsaved changes to the goal are lost', async () => {
+    render(<App />)
+    await userEvent.click(await screen.findByText('Hedefim ve planım'))
+    await press('Hedefi düzenle')
+    type('Dilek', 'Bambaşka bir şey')
+    history.back()
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect((screen.getByLabelText('Dilek') as HTMLTextAreaElement).value).toBe('Bambaşka bir şey')
+  }, 10_000)
 })
 
 describe('a hard day', () => {

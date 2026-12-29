@@ -1,10 +1,16 @@
 import { traitOf } from '../content/traits'
-import { addDays, type DayKey } from './dates'
+import { addDays, journalDay, type DayKey } from './dates'
 import { ofKind, type AnyRecord } from './records'
 import { proofOf } from './stamps'
 import type { Entry } from './types'
 
 export interface Proof { id: string; date: DayKey; text: string; /** Where it came from, or null for the evening page. */ from: string | null; /** Something understood, not something done. */ lesson?: true }
+
+/** A target carries the Monday of its week; it was reached on the day it was last touched, or when its week ended. */
+const tickedOn = (t: { date: DayKey; updatedAt: string }) => {
+  const day = journalDay(new Date(t.updatedAt)), end = addDays(t.date, 6)
+  return day < t.date ? t.date : day > end ? end : day
+}
 
 /** Everything the user has done and written down, from every part of the app, newest first. */
 export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
@@ -20,7 +26,7 @@ export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
     ...ofKind(records, 'decision').filter((d) => d.done && d.learned.trim()).map((d) => ({ id: d.id, date: d.lookedOn ?? d.date, text: d.learned.trim(), from: 'Karardan öğrendiğim', lesson: true as const })),
     // The first stop of this walk asks for three proofs in writing.
     ...ofKind(records, 'course').filter((c) => c.course === 'ozguven' && c.days[0]?.text.trim()).map((c) => ({ id: `${c.id}-0`, date: c.days[0]!.date, text: c.days[0]!.text.trim(), from: 'Elindeki kanıtlar' })),
-    ...ofKind(records, 'target').filter((t) => t.done).map((t) => ({ id: t.id, date: t.date, text: t.text, from: 'Haftanın hedefi' })),
+    ...ofKind(records, 'target').filter((t) => t.done).map((t) => ({ id: t.id, date: tickedOn(t), text: t.text, from: 'Haftanın hedefi' })),
   ].sort((a, b) => b.date.localeCompare(a.date))
 }
 

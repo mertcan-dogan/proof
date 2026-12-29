@@ -58,8 +58,10 @@ const same = (a: GoalFields, b: GoalFields) =>
   a.plan.ifText === b.plan.ifText && a.plan.thenText === b.plan.thenText
 
 export function Setup({
-  goal, previous, earliest, onDone, onCancel, onRestore,
+  goal, previous, earliest, leaving = 0, onDone, onCancel, onRestore,
 }: {
+  /** Goes up when a swipe back asks to leave. */
+  leaving?: number
   /** The goal being edited, or null when starting one. */
   goal: Goal | null
   /** The goal a new one will follow. It is archived only when the new one is saved. */
@@ -90,8 +92,6 @@ export function Setup({
       plan: { ifText: '', thenText: '' }, startDate: earliest && earliest > journalDay() ? earliest : journalDay(),
     }
     let live = true
-    // A new goal on a day that already has a step begins with that step.
-    getEntry(journalDay()).then((e) => { if (live && e?.action.trim() && !readDraft(`first-step:${journalDay()}`, '')) setFirst(e.action.trim()) }, () => {})
     getSetupDraft().catch(() => null).then((draft) => {
       if (!live) return
       // The first possible day moves on while an unfinished draft waits.
@@ -104,6 +104,28 @@ export function Setup({
     })
     return () => { live = false }
   }, [goal, previous, earliest])
+
+  // A first day that already has a step begins with that step, to be kept or changed.
+  const firstDay = goal || !fields ? null : !otherDay && fields.startDate <= journalDay() ? journalDay() : isDayKey(fields.startDate) ? fields.startDate : null
+  const planned = useRef('')
+  useEffect(() => {
+    if (!firstDay) return
+    let live = true
+    getEntry(firstDay).then((e) => {
+      if (!live) return
+      planned.current = e?.did === null ? e.action.trim() : ''
+      if (e?.action.trim() && !readDraft(`first-step:${journalDay()}`, '')) setFirst(e.action.trim())
+    }, () => {})
+    return () => { live = false }
+  }, [firstDay])
+
+  const left = useRef(leaving)
+  useEffect(() => {
+    if (leaving === left.current || !goal || !fields) return
+    left.current = leaving
+    if (same(tidy(fields), goal)) onCancel()
+    else setAsking('discard')
+  }, [leaving])
 
   useEffect(() => {
     if (Object.keys(errors).length) {
@@ -147,7 +169,8 @@ export function Setup({
         const made = await createGoal(clean, previous?.id)
         const action = first.trim()
         // The goal is safe by now, so a step that can't be saved doesn't undo it.
-        const kept = action && clean.startDate === journalDay() ? await saveEntry(clean.startDate, made.id, { action }).then(() => true, () => false) : true
+        const wanted = clean.startDate >= journalDay() && (action || (planned.current && clean.startDate > journalDay()))
+        const kept = wanted ? await saveEntry(clean.startDate, made.id, { action }).then(() => true, () => false) : true
         if (kept) setFirst('')
       }
       if (!goal) void requestPersistentStorage()
@@ -277,6 +300,9 @@ export function Setup({
       {errors.startDate && <p className="mt-1 text-alert">{errors.startDate}</p>}
       {isDayKey(fields.startDate) && (
         <p className="mt-2 text-soft">28 gün sürer. Son günün: {formatDay(addDays(goalEnd(fields.startDate), -1))}.</p>
+      )}
+      {!goal && isDayKey(fields.startDate) && fields.startDate > journalDay() && (
+        <div className="mt-6"><Field label="O günkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="Gerekenleri hazırlamak" value={first} onChange={setFirst} /></div>
       )}
     </div>,
   ]

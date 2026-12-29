@@ -41,13 +41,13 @@ export function RoutinePage({ id }: { id?: string }) {
     const done = queue.filter(doneOn).length
     return (
       <Page title={done ? `${done} alışkanlık tamam` : 'Bugünlük bu kadar'}>
+        <p className="text-lg">{done ? 'Bahçen biraz daha büyüdü.' : 'Geçtiklerin seni bekler. Günün başka bir anında da yapabilirsin.'}</p>
+        <Button wide onClick={back}>Bugüne dön</Button>
         <ul aria-hidden className="flex flex-wrap items-end justify-center gap-2">
           {store.of('habit').filter((h) => queue.includes(h.id) && doneOn(h.id)).map((h) => (
             <li key={h.id}><Plant kind={h.plant} stage={stageOf(checks.filter((c) => c.habitId === h.id).length)} className="h-36 w-24 animate-grow" /></li>
           ))}
         </ul>
-        <p className="text-lg">{done ? 'Bahçen biraz daha büyüdü.' : 'Geçtiklerin seni bekler. Günün başka bir anında da yapabilirsin.'}</p>
-        <Button wide onClick={back}>Bugüne dön</Button>
       </Page>
     )
   }

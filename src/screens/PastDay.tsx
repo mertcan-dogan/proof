@@ -5,10 +5,17 @@ import { ActionFields, EveningFields, SaveStatus, Unreadable } from '../componen
 import { deleteEntry, getGoalForDay } from '../lib/db'
 import { formatDay, type DayKey } from '../lib/dates'
 import { isBlank, planOn, type Goal } from '../lib/types'
+import { useNav } from '../lib/nav'
 import { useEntry } from '../lib/useEntry'
 
+/** Told to the calendar when a day has been read or changed. */
+export const DAY_CLOSED = 'proof-day-closed'
+
 /** One earlier day, morning and evening together, for reading or editing. */
-export function PastDay({ day, onBack }: { day: DayKey; onBack: () => void }) {
+export function PastDay({ day }: { day: DayKey }) {
+  const { back: onBack } = useNav()
+  // The calendar underneath reads again, once the last change is on its way to storage.
+  useEffect(() => () => { setTimeout(() => window.dispatchEvent(new Event(DAY_CLOSED))) }, [])
   const [goal, setGoal] = useState<Goal | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)

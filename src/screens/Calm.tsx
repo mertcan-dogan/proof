@@ -6,9 +6,10 @@ import { Button, Chips, Choice, Field } from '../components/ui'
 import { chime, readyChime } from '../lib/chime'
 import { formatDay } from '../lib/dates'
 import { getAllEntries } from '../lib/db'
-import { keepRunning, noteSession, readRunning, type Running } from '../lib/focusTimer'
+import { endEarly, readRunning, startTimer, type Running } from '../lib/focusTimer'
 import { useNav } from '../lib/nav'
 import { allProofs, somePastProofs, type Proof } from '../lib/proofs'
+import { whole } from '../lib/small'
 import { useStore } from '../lib/store'
 import type { Entry, Goal } from '../lib/types'
 import { PlanList } from './Plans'
@@ -91,25 +92,22 @@ export function BreathPage() {
 
 export function FocusPage({ id: start }: { id?: string }) {
   const store = useStore()
-  const { back } = useNav()
+  const { today: home } = useNav()
   const today = useToday()
   const [running, setRunning] = useState<Running | null>(readRunning)
   const [label, setLabel] = useState(start ?? '')
   const [minutes, setMinutes] = useState(10)
   const [action, setAction] = useState('')
+  const [ended, setEnded] = useState<Running | null>(null)
 
   useEffect(() => {
     let live = true
-    getAllEntries().then((all) => { if (live) setAction(all.find((e) => e.date === today)?.action.trim() ?? '') }, () => {})
+    getAllEntries().then((all) => { if (live) setAction(whole(all.find((e) => e.date === today)?.action ?? '')) }, () => {})
     return () => { live = false }
   }, [today])
 
-  const stop = () => {
-    keepRunning(null)
-    setRunning(null)
-  }
   // The watcher in App notes the minutes, whatever page is open.
-  const left = useCountdown(running?.endsAt ?? null, () => setRunning(null))
+  const left = useCountdown(running?.endsAt ?? null, () => { setRunning(null); setEnded(running) })
 
   if (running) {
     return (
@@ -118,12 +116,21 @@ export function FocusPage({ id: start }: { id?: string }) {
         <Dial left={left} total={running.minutes * 60}><p role="timer" tabIndex={-1} ref={startHere} className="font-serif text-6xl tabular-nums outline-none">{clock(left)}</p></Dial>
         <p className="text-soft">Aklın dağılırsa fark et ve geri dön. Dönmek de alıştırmanın bir parçası.</p>
         <Button kind="quiet" onClick={() => {
-          const minutesDone = Math.floor((running.minutes * 60 - left) / 60)
-          if (minutesDone >= 1) noteSession(store, running, minutesDone)
-          stop()
+          endEarly(store)
+          setRunning(null)
         }}>Bitir</Button>
-        <Button kind="quiet" onClick={back}>Süre işlerken Proof’a dön</Button>
+        <Button kind="quiet" onClick={home}>Süre işlerken Proof’a dön</Button>
       </Immersive>
+    )
+  }
+
+  if (ended) {
+    return (
+      <Page title="Süre doldu" lead="Başlamak çoğu zaman en zor kısmıdır. Burada bırakmak da, devam etmek de serbest.">
+        {ended.label && <p className="font-serif text-2xl break-words">{ended.label}</p>}
+        <Button wide onClick={home}>Bugüne dön</Button>
+        <p className="text-center"><Button kind="quiet" onClick={() => { readyChime(); setEnded(null); setRunning(startTimer(store, 10, ended.label)) }}>On dakika daha</Button></p>
+      </Page>
     )
   }
 
@@ -139,9 +146,7 @@ export function FocusPage({ id: start }: { id?: string }) {
       <Choice label="Kaç dakika?" value={minutes} onChange={setMinutes} options={[2, 10, 25, 45].map((value) => ({ value, label: `${value}` }))} />
       <Button wide onClick={() => {
         readyChime()
-        const r = { endsAt: Date.now() + minutes * 60_000, minutes, label: label.trim() }
-        keepRunning(r)
-        setRunning(r)
+        setRunning(startTimer(store, minutes, label.trim()))
       }}>Başlat</Button>
       <p className="text-soft">Süre dolunca uygulama açıksa kısa bir ses duyarsın. Telefon sessizdeyse ya da kilitliyse ses çalmaz, ama süre işlemeye devam eder.</p>
       {sessions.length > 0 && (
@@ -211,8 +216,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
   /** Starts at once: at a hard moment a form to fill in is one thing too many. */
   const begin = (minutes: number) => {
     readyChime()
-    const label = entries.find((e) => e.date === today)?.action.trim() ?? ''
-    if (!readRunning()) keepRunning({ endsAt: Date.now() + minutes * 60_000, minutes, label })
+    startTimer(store, minutes, whole(entries.find((e) => e.date === today)?.action ?? ''))
     swap('focus')
   }
 
@@ -316,6 +320,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
   }
 
   if (hard.id === 'kaygi') {
+    const unfinished = store.of('thought').filter((t) => !t.done && t.date === today).at(-1)
     return (
       <Page title={hard.title} lead="Bu his rahatsız edici ama geçici. Üç küçük basamak:">
         <Card>
@@ -330,7 +335,7 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
             </li>
             <li>
               <h2 className="font-serif text-xl">3. Düşünceyi kâğıda indir</h2>
-              <Button kind="quiet" onClick={() => open('thought')}>Bu düşünceyi tart</Button>
+              <Button kind="quiet" onClick={() => open('thought', unfinished?.id)}>{unfinished ? 'Yarım kalan düşünceyi tart' : 'Bu düşünceyi tart'}</Button>
             </li>
           </ol>
         </Card>

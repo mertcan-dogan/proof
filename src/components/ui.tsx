@@ -74,7 +74,7 @@ export function Field({
         ref={box}
         id={id}
         // Safari does not count a long example when it measures the box.
-        rows={value ? lines : Math.max(lines, (placeholder?.length ?? 0) > 28 ? 2 : 1)}
+        rows={value ? lines : Math.max(lines, (placeholder?.length ?? 0) > (window.innerWidth < 360 ? 20 : 28) ? 2 : 1)}
         value={value}
         placeholder={placeholder}
         autoCapitalize={midSentence ? 'none' : undefined}
@@ -110,7 +110,7 @@ export function Choice<T extends string | number | boolean>({
         {options.map((o) => (
           <label
             key={String(o.value)}
-            className="relative flex min-h-13 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper text-center has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
+            className="relative flex min-h-13 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper text-center max-[359px]:text-[0.9375rem] has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
           >
             <input
               type="radio"

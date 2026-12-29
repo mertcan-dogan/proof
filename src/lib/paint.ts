@@ -76,6 +76,27 @@ export function wrap(text: string, size: number, width: number, measure: (t: str
   return best
 }
 
+/** The largest letters with which a sentence fits, or the smallest ones and an end cut short. */
+export function fitWords(text: string, width: number, height: number, measureAt: (size: number) => (t: string) => number = measureSerif) {
+  for (const size of [27, 24, 21, 18, 16, 14]) {
+    const measure = measureAt(size)
+    const lines = wrap(text, size, width, measure)
+    if (lines.length * size * 1.37 <= height && lines.every((l) => measure(l) <= width)) return { size, lines, cut: false }
+  }
+  const measure = measureAt(14)
+  const letters = wrap(text, 14, width, measure).flatMap((line) => {
+    const parts = ['']
+    for (const c of line) {
+      if (measure(parts.at(-1)! + c) > width) parts.push(c)
+      else parts[parts.length - 1] += c
+    }
+    return parts
+  })
+  const most = Math.floor(height / (14 * 1.37))
+  const cut = letters.length > most
+  return { size: 14, lines: cut ? [...letters.slice(0, most - 1), `${letters[most - 1]!.slice(0, -2).trimEnd()}…`] : letters, cut }
+}
+
 function breakAt(text: string, width: number, measure: (t: string) => number): string[] {
   const lines: string[] = []
   for (const word of text.trim().split(/\s+/)) {
