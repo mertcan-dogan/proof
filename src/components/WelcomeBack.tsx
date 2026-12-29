@@ -7,14 +7,17 @@ import { isBlank, type Entry } from '../lib/types'
 import { Card } from './Page'
 import { Button, Confirm } from './ui'
 
+/** Fetched from the watch, which says nothing about writing here. */
+const fromWatch = (r: AnyRecord) => r.type === 'watch' || r.type === 'watchset'
+
 /** True when nothing was written or done in the last three days, but something was before that. */
 export function hasBeenAway(entries: Entry[], records: AnyRecord[], day: DayKey): boolean {
   const last = [
     ...entries.filter((e) => !isBlank(e)).map((e) => e.date),
     // A target is filed under its Monday, and "seen" is the app's own note.
-    ...records.filter((r) => r.type !== 'target' && r.type !== 'seen').map((r) => r.date),
+    ...records.filter((r) => r.type !== 'target' && r.type !== 'seen' && !fromWatch(r)).map((r) => r.date),
     // Anything added to since, such as proof for an older story.
-    ...records.filter((r) => r.type !== 'seen' && Date.parse(r.updatedAt)).map((r) => journalDay(new Date(r.updatedAt))),
+    ...records.filter((r) => r.type !== 'seen' && !fromWatch(r) && Date.parse(r.updatedAt)).map((r) => journalDay(new Date(r.updatedAt))),
     ...records.flatMap((r) => (r.type === 'course' ? r.days.map((d) => d.date) : r.type === 'belief' ? r.evidence.map((e) => e.date) : r.type === 'plan' ? r.used : [])),
   ].filter((d) => d < day).sort().at(-1)
   return last !== undefined && last < addDays(day, -3)

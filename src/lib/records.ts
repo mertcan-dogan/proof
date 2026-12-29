@@ -82,12 +82,29 @@ const kinds = {
   }),
   /** Three things that went well. One record a day. */
   good: shape({ items: listOf(text) }),
+  /** What the watch said about one day, by the id of each number. One record a day. */
+  watch: shape({ values: numbersReader }),
+  /** Which of the watch's numbers are shown, in what order and how. One record. */
+  watchset: shape({
+    /** On the page of today, and where. */
+    card: flag, place: oneOf('top', 'bottom'),
+    metrics: listOf(shape({
+      id: filled, name: filled, unit: text, today: flag, big: flag,
+      target: orNull(between(0, 1e7)), /** What the target is: a least or a most. */ aim: oneOf('least', 'most'),
+      /** Offered to be ticked once the target is reached. */
+      habitId: text,
+    })),
+  }),
   /** What has already been shown, so nothing is repeated. One record. */
   seen: shape({ badges: listOf(text), hidden: dated }),
 }
 
 function scoresReader(v: unknown): Record<string, number> {
   return Object.fromEntries(Object.entries(object(v)).map(([k, n]) => [k, between(1, 10)(n)]))
+}
+
+function numbersReader(v: unknown): Record<string, number> {
+  return Object.fromEntries(Object.entries(object(v)).map(([k, n]) => [k, between(0, 1e7)(n)]))
 }
 
 export type Kind = keyof typeof kinds

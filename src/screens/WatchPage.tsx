@@ -1,33 +1,240 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { LineChart } from '../components/charts'
 import { Card, Page } from '../components/Page'
-import { Button, Field } from '../components/ui'
-import { readWatch, runShortcut, SHORTCUT, template } from '../lib/watch'
+import { Button, Choice, Confirm, Field, Fold } from '../components/ui'
+import { WatchFetch } from '../components/WatchFetch'
+import { addDays, dayParts, type DayKey } from '../lib/dates'
+import { useStore } from '../lib/store'
+import { useEntries } from '../lib/useEntries'
+import { useToday } from '../lib/useToday'
+import { useWatch } from '../lib/useWatch'
+import { headingOf, isOwn, moodWith, nameTaken, readNumber, show, SHORTCUT, template, type Metric } from '../lib/watch'
 
-const count = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 })
 const En = ({ children }: { children: string }) => <strong lang="en">{children}</strong>
+const one = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const RANGE = 'proof-watch-range'
 
-/** A trial: shows what reaches the phone from the watch. Nothing here is kept. */
 export function WatchPage() {
-  const [text, setText] = useState('')
-  const [byHand, setByHand] = useState(false)
+  const watch = useWatch()
+  const today = useToday()
+  const { entries } = useEntries()
+  const [editing, setEditing] = useState(false)
+  const [unclear, setUnclear] = useState(false)
+  const [range, setRange] = useState<number>(() => { try { return Number(localStorage.getItem(RANGE)) || 7 } catch { return 7 } })
+  const moods = useMemo(() => new Map((entries ?? []).flatMap((e) => (e.mood === null ? [] : [[e.date, e.mood] as const]))), [entries])
+  if (editing) return <Arrange onBack={() => setEditing(false)} />
+  const { days, settings } = watch
+  const none = days.length === 0
+  const slept = days.some((d) => d.values.sleep !== undefined)
+  return (
+    <Page
+      title="Saatin" action={<Button kind="quiet" onClick={() => setEditing(true)}>Düzenle</Button>}
+      lead={none ? 'Adımların, uykun ve nabzın her gün Proof’a gelebilir. Önce aşağıdaki kurulumu bir kez yap.' : undefined}
+    >
+      <Card><WatchFetch onUnclear={setUnclear} /></Card>
+      {(unclear || (!none && !slept)) && <SleepLine />}
+      {(!none || settings.metrics.some(isOwn)) && (
+        <>
+          <Choice
+            label="Ne kadarını göreyim?" value={range} options={[{ value: 7, label: '7 gün' }, { value: 28, label: '28 gün' }, { value: 90, label: '90 gün' }]}
+            onChange={(n) => { setRange(n); try { localStorage.setItem(RANGE, String(n)) } catch { /* A week again next time. */ } }}
+          />
+          {settings.metrics.map((m) => <MetricCard key={m.id} metric={m} range={range} today={today} moods={moods} />)}
+        </>
+      )}
+      {none ? <Setup /> : <Fold label="Kurulum" open={false}><Setup /></Fold>}
+      <p className="text-soft">Bu sayılar yalnızca telefonunda durur ve yedeğine girer. Proof onları hiçbir yere göndermez.</p>
+    </Page>
+  )
+}
+
+function MetricCard({ metric: m, range, today, moods }: { metric: Metric; range: number; today: DayKey; moods: Map<DayKey, number> }) {
+  const { days, put } = useWatch()
+  const from = addDays(today, 1 - range)
+  const by = new Map(days.map((d) => [d.date, d.values[m.id]]))
+  const values = Array.from({ length: range }, (_, i) => by.get(addDays(from, i)) ?? null)
+  const known = values.filter((v) => v !== null)
+  const last = days.findLast((d) => d.values[m.id] !== undefined && d.date <= today)
+  const own = isOwn(m)
+  if (!known.length && !own) return null
+  const low = Math.min(...known, ...(m.target !== null ? [m.target] : [])), high = Math.max(...known, ...(m.target !== null ? [m.target] : []))
+  const room = Math.max((high - low) * 0.15, high * 0.02, 1)
+  const mood = moodWith(m.id, days, moods)
+  return (
+    <Card>
+      <h2 className="font-serif text-2xl break-words">{m.name}</h2>
+      {last && (
+        <p className="mt-1"><span className="font-serif text-4xl">{show(m, last.values[m.id]!)}</span> <span className="text-soft">{last.date === today ? 'bugün' : dayParts(last.date).date}</span></p>
+      )}
+      {known.length > 0 && (
+        <p className="text-soft">{known.length} günün ortalaması {show(m, known.reduce((a, b) => a + b, 0) / known.length)}{m.target !== null && `, hedefin ${m.aim === 'least' ? 'en az' : 'en çok'} ${show(m, m.target)}`}</p>
+      )}
+      {known.length > 1 && (
+        <div className="mt-4">
+          <LineChart values={values} min={Math.max(0, low - room)} max={high + room} goal={m.target} label={`${m.name}, son ${range} gün: en az ${show(m, Math.min(...known))}, en çok ${show(m, Math.max(...known))}`} start={dayParts(from).date} end="Bugün" />
+        </div>
+      )}
+      {own && <div className="mt-4"><NumberBox key={today} label={`Bugünkü ${m.name.toLocaleLowerCase('tr')}`} unit={m.unit} value={by.get(today) ?? null} onChange={(v) => put(today, m.id, v)} /></div>}
+      {mood && (
+        <div className="mt-4 border-t border-rule pt-3">
+          <h3 className="font-medium">Ruh hâlinle yan yana</h3>
+          <p className="mt-1">{Math.abs(mood.more - mood.less) < 0.3
+            ? 'Daha yüksek ve daha düşük olduğu günlerde ruh hâlin birbirine yakın.'
+            : `Daha yüksek olduğu günlerde ruh hâlin ortalama ${one.format(mood.more)}, daha düşük olduğu günlerde ${one.format(mood.less)}.`}</p>
+          <p className="mt-1 text-sm text-soft">{mood.days} güne bakıldı. Bu bir örüntü, neden değil.</p>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/** A number typed by hand. Kept as soon as it can be read; emptied, it is taken away. */
+function NumberBox({ label, unit, value, onChange }: { label: string; unit?: string; value: number | null; onChange: (value: number | null) => void }) {
+  const [text, setText] = useState(value === null ? '' : String(value).replace('.', ','))
+  const bad = text.trim() !== '' && (readNumber(text) === null || readNumber(text)! > 1e7)
+  return (
+    <label className="block">
+      <span className="font-medium">{label}</span>
+      <span className="mt-2 flex items-center gap-3">
+        <input
+          inputMode="decimal" value={text} aria-invalid={bad || undefined}
+          onChange={(e) => {
+            setText(e.target.value)
+            const n = readNumber(e.target.value)
+            if (!e.target.value.trim()) onChange(null)
+            else if (n !== null && n <= 1e7) onChange(n)
+          }}
+          className={`min-h-12 w-32 rounded-xl border bg-paper px-4 font-serif text-xl outline-none focus:border-pen ${bad ? 'border-alert' : 'border-edge'}`}
+        />
+        {unit && <span className="text-soft">{unit}</span>}
+      </span>
+    </label>
+  )
+}
+
+function Tick({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
+      <span>{children}</span>
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="size-6 shrink-0 accent-pen" />
+    </label>
+  )
+}
+
+/** Everything about how the numbers are shown. Each change is kept straight away. */
+function Arrange({ onBack }: { onBack: () => void }) {
+  const store = useStore()
+  const { settings, days, set, metric } = useWatch()
+  const [asking, setAsking] = useState<'all' | Metric | null>(null)
+  const [name, setName] = useState('')
+  const [unit, setUnit] = useState('')
+  const list = settings.metrics
+  const habits = store.of('habit').filter((h) => !h.archived)
+  const move = (i: number, by: number) => {
+    const next = [...list]
+    next.splice(i + by, 0, ...next.splice(i, 1))
+    set({ metrics: next })
+  }
+  const taken = nameTaken(name, list)
+  const drop = (m: Metric) => {
+    for (const d of days) if (m.id in d.values) { const { [m.id]: _, ...values } = d.values; store.patch(d, { values }) }
+    set({ metrics: list.filter((x) => x.id !== m.id) })
+  }
+  return (
+    <Page title="Saatini düzenle" lead="Neyi, nerede ve hangi sırayla göreceğini sen seç." onBack={onBack}>
+      <Card>
+        <Tick on={settings.card} onChange={(card) => set({ card })}>Bugün sayfasında göster</Tick>
+        {settings.card && <div className="mt-3"><Choice label="Yeri" value={settings.place} options={[{ value: 'top', label: 'Alışkanlıklardan önce' }, { value: 'bottom', label: 'Alışkanlıklardan sonra' }]} onChange={(place) => set({ place })} /></div>}
+      </Card>
+      {list.map((m, i) => (
+        <Card key={m.id}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="min-w-0 font-serif text-2xl break-words">{m.name}</h2>
+            <div className="flex shrink-0">
+              <button type="button" aria-label={`${m.name}, yukarı taşı`} disabled={i === 0} onClick={() => move(i, -1)} className="size-12 text-xl text-pen disabled:opacity-30">↑</button>
+              <button type="button" aria-label={`${m.name}, aşağı taşı`} disabled={i === list.length - 1} onClick={() => move(i, 1)} className="size-12 text-xl text-pen disabled:opacity-30">↓</button>
+            </div>
+          </div>
+          <Tick on={m.today} onChange={(today) => metric(m.id, { today })}>Bugün’de göster</Tick>
+          {m.today && <Tick on={m.big} onChange={(big) => metric(m.id, { big })}>Büyük göster</Tick>}
+          <div className="mt-2 space-y-4">
+            <NumberBox label="Hedefim (isteğe bağlı)" unit={m.id === 'sleep' ? 'saat' : m.unit} value={m.target === null ? null : m.id === 'sleep' ? Math.round((m.target / 60) * 100) / 100 : m.target} onChange={(v) => metric(m.id, { target: v === null ? null : m.id === 'sleep' ? Math.min(v * 60, 1440) : v })} />
+            {m.target !== null && (
+              <>
+                <Choice label="Bu hedef" value={m.aim} options={[{ value: 'least', label: 'En az' }, { value: 'most', label: 'En çok' }]} onChange={(aim) => metric(m.id, { aim })} />
+                {habits.length > 0 && (
+                  <label className="block">
+                    <span className="font-medium">Hedefe ulaşınca işaretlemeyi öner</span>
+                    <select value={habits.some((h) => h.id === m.habitId) ? m.habitId : ''} onChange={(e) => metric(m.id, { habitId: e.target.value })} className="mt-2 min-h-12 w-full rounded-xl border border-edge bg-paper px-3 text-base">
+                      <option value="">Hiçbiri</option>
+                      {habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+                    </select>
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+          {isOwn(m) && (
+            <div className="mt-3 border-t border-rule pt-3">
+              <p className="text-sm text-soft">Kısayoldan gelmesi için metnine <strong>{headingOf(m)}</strong> ve <strong>{headingOf(m)} GÜNÜ</strong> satırlarını ekle.</p>
+              <Button kind="danger" onClick={() => setAsking(m)}>Bu sayıyı sil</Button>
+            </div>
+          )}
+        </Card>
+      ))}
+      <Card>
+        <h2 className="font-serif text-2xl">Kendi sayını ekle</h2>
+        <p className="mt-1 text-soft">Body Battery, kilo ya da izlemek istediğin başka bir şey. Her gün elle yazabilir ya da kısayoldan getirebilirsin.</p>
+        <div className="mt-4 space-y-4">
+          <Field label="Adı" singleLine placeholder="Body Battery" value={name} onChange={setName} error={name.trim() && taken ? 'Bu ad zaten kullanılıyor.' : undefined} />
+          <Field label="Birimi (isteğe bağlı)" singleLine midSentence placeholder="kg" value={unit} onChange={setUnit} />
+          <Button
+            wide disabled={!name.trim() || taken}
+            onClick={() => {
+              set({ metrics: [...list, { id: crypto.randomUUID(), name: name.trim(), unit: unit.trim(), today: true, big: false, target: null, aim: 'least', habitId: '' }] })
+              setName(''); setUnit('')
+            }}
+          >
+            Ekle
+          </Button>
+        </div>
+      </Card>
+      {days.length > 0 && <p className="text-center"><Button kind="danger" onClick={() => setAsking('all')}>Saatten gelen her şeyi sil</Button></p>}
+      {asking && (
+        <Confirm
+          title={asking === 'all' ? 'Saat bilgileri silinsin mi?' : `“${asking.name}” silinsin mi?`} confirmLabel="Sil" cancelLabel="Vazgeç" onCancel={() => setAsking(null)}
+          onConfirm={() => { if (asking === 'all') store.remove(...days.map((d) => d.id)); else drop(asking); setAsking(null) }}
+        >
+          {asking === 'all' ? `${days.length} günün sayıları silinir. Günlüğüne ve düzenine dokunulmaz.` : 'Yazdığın bütün günleri de silinir.'}
+        </Confirm>
+      )}
+    </Page>
+  )
+}
+
+/** For a shortcut made before nights were told apart. */
+function SleepLine() {
+  return (
+    <Card tone="wash">
+      <h2 className="font-serif text-xl">Uyku için bir satır daha</h2>
+      <p className="mt-1">Uykunun hangi geceye ait olduğunu bilmek için kısayoluna bir satır eklemen gerekiyor.</p>
+      <ol className="mt-3 list-inside list-decimal space-y-2">
+        <li>Kısayollar’da {SHORTCUT} üstündeki üç noktaya dokun.</li>
+        <li><En>Text</En> kutusunun en altına, yeni bir satıra <strong>UYKU GÜNÜ</strong> yaz.</li>
+        <li>Altındaki satıra <En>Sleep</En> aramasının sonucunu koy, ona dokun ve <En>Start Date</En> seç.</li>
+        <li>Buraya dönüp yeniden getir.</li>
+      </ol>
+    </Card>
+  )
+}
+
+function Setup() {
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
   const copy = () => {
     try { navigator.clipboard.writeText(template).then(() => setCopied('yes'), () => setCopied('no')) } catch { setCopied('no') }
   }
-  const paste = () => {
-    try { navigator.clipboard.readText().then((t) => { setText(t); if (!t) setByHand(true) }, () => setByHand(true)) } catch { setByHand(true) }
-  }
-  const result = useRef<HTMLDivElement>(null)
-  // Pasted by a button the answer is below the fold; typed by hand the keyboard keeps its place.
-  useEffect(() => { if (text && !byHand) result.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [text, byHand])
-  const news = text.trim() ? readWatch(text) : null
-  const days = (list: { day: string; value: number | null; raw: string }[]) => (
-    <ul className="mt-1 divide-y divide-rule">
-      {list.map((d, i) => <li key={i} className="flex justify-between gap-4 py-2"><span className="min-w-0 break-words text-soft">{d.day || 'Günü gelmedi'}</span><span>{d.value === null ? d.raw : count.format(d.value)}</span></li>)}
-    </ul>
-  )
   return (
-    <Page title="Saatin" lead="Bu bir deneme. Garmin saatinden Proof’a hangi bilgilerin ulaştığını gösterir. Hiçbir şey kaydedilmez, telefonundan dışarı çıkmaz.">
+    <>
       <Card>
         <h2 className="font-serif text-xl">1. Garmin’i Sağlık’a bağla</h2>
         <ol className="mt-2 list-inside list-decimal space-y-1">
@@ -44,45 +251,16 @@ export function WatchPage() {
         {copied === 'no' && <textarea readOnly value={template} aria-label="Kısayol metni" rows={6} className="mt-3 w-full rounded-xl border border-edge bg-paper p-3 text-base" />}
         <ol className="mt-3 list-inside list-decimal space-y-2">
           <li>Kısayollar uygulamasında + işaretine dokun, adını tam olarak <strong>{SHORTCUT}</strong> yap.</li>
-          <li><En>Find Health Samples</En> ekle. Tür <En>Steps</En>, <En>Start Date is in the last 7 days</En>, <En>Group By Day</En>. Filtre ekle: <En>Source</En> Garmin’in adı olsun.</li>
+          <li><En>Find Health Samples</En> ekle. Tür <En>Steps</En>, <En>Start Date is in the last 7 days</En>, <En>Group By Day</En>, <En>Fill Missing</En> kapalı. Filtre ekle: <En>Source is Connect</En>.</li>
           <li>Bir tane daha ekle. Tür <En>Resting Heart Rate</En>, yine son 7 gün.</li>
-          <li>Bir tane daha ekle. Tür <En>Sleep</En>, son 1 gün, <En>Source</En> yine Garmin.</li>
+          <li>Bir tane daha ekle. Tür <En>Sleep</En>, son 1 gün. Buna kaynak filtresi koyma.</li>
+          <li>Üç kutu da <En>Find</En> ile başlamalı. <En>Filter</En> yazıyorsa yanındaki mavi <En>Health Samples</En> yazısına dokunup <En>Clear</En> seç.</li>
           <li><En>Text</En> ekle ve kopyaladığın metni yapıştır.</li>
-          <li>Her başlığın altındaki boş satıra o aramanın sonucunu koy. Sonuca dokunup neyi göstereceğini seç: ADIM, NABIZ ve UYKU için <En>Value</En>, GÜNÜ için <En>Start Date</En>, SÜRESİ için <En>Duration</En>.</li>
+          <li>Her başlığın altındaki boş satıra dokun, klavyenin üstünden <En>Select Variable</En> seç ve o aramanın sonucuna dokun.</li>
+          <li>Koyduğun sonuca dokunup neyi göstereceğini seç: ADIM, NABIZ ve UYKU için <En>Value</En>, GÜNÜ satırları için <En>Start Date</En>, UYKU SÜRESİ için <En>Duration</En>.</li>
           <li><En>Copy to Clipboard</En> ekle ve kapat.</li>
         </ol>
       </Card>
-      <Card>
-        <h2 className="font-serif text-xl">3. Dene</h2>
-        <p className="mt-1 text-soft">Kısayol sağlık bilgilerini okumak için izin isterse ver. Bitince Proof’a dön ve yapıştır.</p>
-        <a href={runShortcut} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-pen px-5 font-medium text-on-pen">Kısayolu çalıştır</a>
-        <div className="mt-3 text-center"><Button kind="quiet" onClick={paste}>Geleni yapıştır</Button></div>
-        {byHand && <div className="mt-3"><Field label="Buraya basılı tut ve yapıştır" lines={4} value={text} onChange={setText} /></div>}
-      </Card>
-      {text.trim() && (
-        <div ref={result} className="scroll-mt-16"><Card>
-          <div role="status">
-            <h2 className="font-serif text-xl">{news ? 'Gelenler' : 'Bu, kısayolun metni değil'}</h2>
-            {!news && <p className="mt-1">Kısayolu çalıştır, sonra yeniden yapıştır.</p>}
-          </div>
-          {news && (
-            <div className="mt-4 space-y-6">
-              <section><h3 className="font-medium">Adım</h3>{news.steps.length ? days(news.steps) : <p className="text-soft">Gelmedi.</p>}</section>
-              <section><h3 className="font-medium">Dinlenme nabzı</h3>{news.pulse.length ? days(news.pulse) : <p className="text-soft">Gelmedi.</p>}</section>
-              <section>
-                <h3 className="font-medium">Uyku</h3>
-                {!news.sleep.length ? <p className="text-soft">Gelmedi.</p>
-                  : news.asleep !== null ? <p>Toplam {Math.floor(news.asleep / 60)} saat {news.asleep % 60} dakika, {news.sleep.length} parça hâlinde.</p>
-                  : <p>{news.sleep.length} parça geldi ama süresi okunamadı.</p>}
-              </section>
-            </div>
-          )}
-          <details className="mt-5">
-            <summary className="min-h-12 cursor-pointer py-3 font-medium text-pen">Geldiği gibi göster</summary>
-            <pre className="text-sm break-words whitespace-pre-wrap">{text}</pre>
-          </details>
-        </Card></div>
-      )}
-    </Page>
+    </>
   )
 }

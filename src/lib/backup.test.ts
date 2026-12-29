@@ -81,7 +81,7 @@ describe('checking a backup file', () => {
       return problemWith(JSON.stringify(copy))
     }
     expect(change(() => {})).toBe('accepted')
-    expect(change((b) => (b.format = 5))).toBe('newer')
+    expect(change((b) => (b.format = 6))).toBe('newer')
     // Files from before a goal's outcome and a mission's time were asked.
     expect(change((b) => { b.format = 3; for (const g of b.goals) if (g.finalReview) delete g.finalReview.reached; for (const r of b.records) delete r.when })).toBe('accepted')
     expect(change((b) => delete b.entries)).toBe('damaged')

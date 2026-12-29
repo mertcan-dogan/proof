@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { getAllData, getGoals, saveEntry, saveRecord } from './lib/db'
+import { readBackup, toBackup } from './lib/backup'
+import { journalDay } from './lib/dates'
 import { setClock, type, tab, press, kept, plantHabit } from './growthHelp'
 
 describe('the year at a glance', () => {
@@ -242,17 +244,33 @@ it('goes back in the compass without losing a score', async () => {
   await waitFor(async () => expect((await getAllData()).records.find((r) => r.type === 'compass')).toMatchObject({ scores: { saglik: 5, zihin: 8, aile: 7 } }))
 })
 
-it('shows what the watch sent, and keeps none of it', async () => {
+/** Dates as the iPhone writes them. */
+const phoneDate = (day: string, clock: string) => `${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${day}T00:00:00Z`))} at ${clock}`
+
+it('keeps what the watch sent, shows it on today and lets it be arranged', async () => {
+  const today = journalDay()
+  await saveRecord({ id: 'h1', type: 'habit', date: today, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), name: 'Yürüyüş', kind: 'build', tiny: '', anchor: '', days: [0, 1, 2, 3, 4, 5, 6], when: 'any', plant: 0, order: 0, archived: false } as never, {})
   render(<App />)
   await press('İlerleme')
   await press(/^Saatin/)
-  const before = JSON.stringify(await getAllData())
   await press('Geleni yapıştır')
-  const box = await screen.findByLabelText('Buraya basılı tut ve yapıştır')
-  fireEvent.change(box, { target: { value: 'kedi' } })
-  expect(await screen.findByText('Bu, kısayolun metni değil')).toBeTruthy()
-  fireEvent.change(box, { target: { value: 'ADIM\n8234\nADIM GÜNÜ\n29 Dec 2026\nUYKU\nCore\nUYKU SÜRESİ\n7:05:00' } })
+  const paste = async (text: string) => { fireEvent.change(await screen.findByLabelText('Buraya basılı tut ve yapıştır'), { target: { value: text } }); await press('Ekle') }
+  await paste('kedi')
+  expect(await screen.findByText(/kısayoldan gelmemiş/)).toBeTruthy()
+  await paste(`ADIM\n8234\nADIM GÜNÜ\n${phoneDate(today, '00:15')}\nUYKU\nCore\nUYKU SÜRESİ\n7:05:00\nUYKU GÜNÜ\n${phoneDate(today, '01:30')}`)
+  expect(await screen.findByText('1 günün bilgisi alındı.')).toBeTruthy()
+  await waitFor(async () => expect((await getAllData()).records.find((r) => r.type === 'watch')).toMatchObject({ id: `watch:${today}`, date: today, values: { steps: 8234, sleep: 425 } }))
+  await press('Düzenle')
+  fireEvent.change((await screen.findAllByLabelText(/^Hedefim/))[0]!, { target: { value: '8.000' } })
+  fireEvent.change(await screen.findByLabelText('Hedefe ulaşınca işaretlemeyi öner'), { target: { value: 'h1' } })
+  await press('Bugün')
   expect(await screen.findByText('8.234')).toBeTruthy()
-  expect(screen.getByText('Toplam 7 saat 5 dakika, 1 parça hâlinde.')).toBeTruthy()
-  expect(JSON.stringify(await getAllData())).toBe(before)
+  expect(screen.getByText('7 sa 5 dk')).toBeTruthy()
+  expect(screen.getByText('Hedefinde')).toBeTruthy()
+  await press('“Yürüyüş” alışkanlığını işaretle')
+  await waitFor(async () => expect((await getAllData()).records.some((r) => r.type === 'check' && r.habitId === 'h1')).toBe(true))
+  expect(screen.queryByText('“Yürüyüş” alışkanlığını işaretle')).toBeNull()
+  // And all of it survives a backup.
+  const data = await getAllData()
+  expect(readBackup(JSON.stringify(toBackup(data))).records).toHaveLength(data.records.length)
 })

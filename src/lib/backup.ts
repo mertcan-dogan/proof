@@ -16,12 +16,12 @@ export interface JournalData {
 
 export interface Backup extends JournalData {
   app: 'proof'
-  format: 4
+  format: 5
   exportedAt: string
 }
 
 export function toBackup(data: JournalData, now = new Date()): Backup {
-  return { app: 'proof', format: 4, exportedAt: now.toISOString(), ...data }
+  return { app: 'proof', format: 5, exportedAt: now.toISOString(), ...data }
 }
 
 const yesNoOrBlank = orNull(flag)
@@ -96,14 +96,15 @@ export function readBackup(contents: string): Backup {
     throw new BackupError('not-proof')
   }
   const v = raw as Loose
-  if (typeof v.format === 'number' && v.format > 4) throw new BackupError('newer')
-  if (![1, 2, 3, 4].includes(v.format as number)) damaged()
+  if (typeof v.format === 'number' && v.format > 5) throw new BackupError('newer')
+  if (![1, 2, 3, 4, 5].includes(v.format as number)) damaged()
 
   const goals = list(v.goals).map(readGoal)
   const entries = list(v.entries).map(readEntry)
   const reviews = list(v.reviews).map(readReview)
   // The first format had no records, the second had fewer kinds of them,
-  // and the third had no outcome for a goal and no time for a mission.
+  // the third had no outcome for a goal and no time for a mission,
+  // and the fourth had nothing from a watch.
   const records = v.format === 1 ? [] : list(v.records).map(readRecord)
   noRepeats(goals.map((g) => g.id))
   noRepeats(records.map((r) => r.id))
@@ -111,7 +112,7 @@ export function readBackup(contents: string): Backup {
   noRepeats(reviews.map((r) => r.week))
   if (goals.filter((g) => g.status === 'active').length > 1) damaged()
   if (entries.length && !goals.length) damaged()
-  return { app: 'proof', format: 4, exportedAt: time(v.exportedAt), goals, entries, reviews, records }
+  return { app: 'proof', format: 5, exportedAt: time(v.exportedAt), goals, entries, reviews, records }
 }
 
 const WEEK_MS = 7 * 86_400_000

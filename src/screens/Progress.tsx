@@ -82,7 +82,7 @@ export function Progress({
           <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam kısa bir uyarı" onClick={() => open('reminder')} /></li>
           <li><Row icon={<Moon />} title="Kilit ekranın" note="Yıldızlarından bir duvar kâğıdı" onClick={() => open('wallpaper')} /></li>
           <li><Row icon={<Tiles />} title="Widget" note="Bugünkü adımın ana ekranında" onClick={() => open('widget')} /></li>
-          <li><Row icon={<Timer />} title="Saatin" note="Garmin denemesi" onClick={() => open('watch')} /></li>
+          <li><Row icon={<Timer />} title="Saatin" note="Adım, uyku ve nabız" onClick={() => open('watch')} /></li>
         </ul>
       </Card>
 

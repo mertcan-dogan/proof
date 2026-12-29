@@ -15,6 +15,7 @@ import { CourseIcon } from './CourseIcon'
 import { Card, Row } from './Page'
 import { TargetCard, targetFor } from './Target'
 import { TraitIcon } from './TraitIcon'
+import { WatchCard } from './WatchCard'
 import { Button } from './ui'
 
 /** Today's habits for this half of the day, or nothing when there are none. */
@@ -85,14 +86,16 @@ export function TodayExtras({ day, goal, entries, evening, closed, light, calm, 
   return (
     <div className="space-y-4">
       {!closed && target}
+      {!closed && <WatchCard day={day} place="top" />}
 
       {!(closed && ticked) && <HabitsCard day={day} evening={evening} />}
       {tomorrow}
       {!closed && rows}
+      {!closed && <WatchCard day={day} place="bottom" />}
 
       {!light && !calm && <Suggestion day={day} goal={goal} entries={entries} reminders={reminders} />}
 
-      {evening && <More>{target}{closed && rows}{closed && ticked && <HabitsCard day={day} evening />}<EveningCard day={day} /></More>}
+      {evening && <More>{target}{closed && <WatchCard day={day} />}{closed && rows}{closed && ticked && <HabitsCard day={day} evening />}<EveningCard day={day} /></More>}
     </div>
   )
 }

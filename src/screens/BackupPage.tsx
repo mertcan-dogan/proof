@@ -22,7 +22,7 @@ function contents(d: JournalData): string {
   const days = d.entries.filter((e) => !isBlank(e)).length
   const reviews = d.reviews.filter((r) => !isBlankReview(r)).length
   // Habits and the rest. What the app keeps for itself isn't counted.
-  const records = d.records.filter((r) => r.type !== 'seen').length
+  const records = d.records.filter((r) => r.type !== 'seen' && r.type !== 'watchset').length
   return `${d.goals.length} hedef, ${days} gün, ${reviews} haftalık değerlendirme ve ${records} başka kayıt`
 }
 
