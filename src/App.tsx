@@ -25,6 +25,7 @@ import { History } from './screens/History'
 import { LetterPage, Letters } from './screens/Letters'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
+import { WidgetPage } from './screens/WidgetPage'
 import { ReminderPage } from './screens/Reminder'
 import { CompassPage, GoodPage, ProfilePage, QuestionsPage } from './screens/Self'
 import { Setup } from './screens/Setup'
@@ -271,6 +272,7 @@ function OpenPage({ page: { name, id }, goal, goals, onNewGoal, onGoalChange }: 
     case 'badges': return <BadgesPage goals={goals} />
     case 'insights': return <InsightsPage />
     case 'reminder': return <ReminderPage />
+    case 'widget': return <WidgetPage goals={goals} />
     case 'dreams': return <Dreams />
     case 'guide': return <Guide />
     case 'plans': return <Plans goal={goal} id={id} />

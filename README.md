@@ -24,7 +24,7 @@ journals.
   plans, a decision notebook, letters to your future self, seven-stop courses, focus timer, breathing, hard moments.
 - **Geçmiş** (Past): calendar, search, the weekly review and the year at a
   glance.
-- **İlerleme** (Progress): evidence, badges, the story of your 28 days, tips, reminders and backup.
+- **İlerleme** (Progress): evidence, badges, the story of your 28 days, tips, reminders, the home screen widget and backup.
 
 Only Today is needed. Everything else is optional.
 

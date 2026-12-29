@@ -7,6 +7,8 @@ import { Moon, Sun } from '../components/icons'
 import { MorningPlan } from '../components/MorningPlan'
 import { HabitsCard, TodayExtras, type Reminders } from '../components/TodayExtras'
 import { StampCard } from '../components/Stamp'
+import { WidgetLink } from '../components/WidgetLink'
+import { widgetNews } from '../lib/widget'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
 import { backupDue } from '../lib/backup'
 import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
@@ -222,6 +224,7 @@ function DayPages({
         />
       )}
       <SaveStatus status={status} retry={retry} />
+      {(entry.action.trim() || entry.did !== null) && !(evening && asking === 'open') && <WidgetLink news={widgetNews(goal, day, entry, stamps.length)} />}
       {evening && asking === 'open' ? null : back || (evening && asking === 'first') ? (
         <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
       ) : (

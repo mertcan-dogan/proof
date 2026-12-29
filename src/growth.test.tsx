@@ -477,6 +477,28 @@ describe('plans, decisions, good things and the story', () => {
     expect(await screen.findByText(/O gün vardığın cümle/)).toBeTruthy()
   })
 
+  it('offers to update the widget only once it is set up, and only when it is behind', async () => {
+    const id = (await getGoals())[0]!.id
+    await saveEntry('2027-01-05', id, { action: 'Bir paragraf yaz' })
+    render(<App />)
+    await screen.findByText('Alışkanlıkların', {}, { timeout: 500 }).catch(() => null)
+    expect(screen.queryByRole('link', { name: 'Widget’ı güncelle' })).toBeNull()
+    await tab('İlerleme')
+    await press(/^Widget/)
+    const link = await screen.findByRole('link', { name: 'Widget’ı güncelle' })
+    expect(decodeURIComponent(link.getAttribute('href')!)).toMatch(/^scriptable:\/\/\/run\/Proof\?d=.*"action":"Bir paragraf yaz"/)
+    link.addEventListener('click', (e) => e.preventDefault())
+    await userEvent.click(link)
+    cleanup()
+    render(<App />)
+    await screen.findByText('Bir paragraf yaz')
+    expect(screen.queryByRole('link', { name: 'Widget’ı güncelle' })).toBeNull()
+    cleanup()
+    await saveEntry('2027-01-05', id, { did: 'yes' })
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Widget’ı güncelle' })).toBeTruthy()
+  })
+
   it('carries an open weekly target into this week', async () => {
     const goal = (await getGoals())[0]!
     await saveEntry('2027-01-05', goal.id, { did: 'yes' })
