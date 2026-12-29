@@ -5,7 +5,9 @@ import { getAllEntries } from '../lib/db'
 import {
   addMonths, formatDay, formatFullDay, formatMonth, journalDay, monthGrid, monthOf, type DayKey,
 } from '../lib/dates'
-import { searchEntries } from '../lib/search'
+import { useNav } from '../lib/nav'
+import { notesFrom, searchEntries, searchNotes, type Piece } from '../lib/search'
+import { useStore } from '../lib/store'
 import { stampNumbers } from '../lib/stamps'
 import { isBlank, type Entry } from '../lib/types'
 import { PastDay } from './PastDay'
@@ -21,6 +23,8 @@ const marks: Record<Mark, string> = {
 const markFor = (entry?: Entry): Mark => (entry ? (entry.did ?? 'open') : 'none')
 
 export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenToday: () => void }) {
+  const store = useStore()
+  const { open: openPage } = useNav()
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [today, setToday] = useState(() => journalDay())
@@ -55,6 +59,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   const byDay = useMemo(() => new Map(entries?.map((e) => [e.date, e])), [entries])
   const numbers = useMemo(() => stampNumbers(entries ?? []), [entries])
   const results = useMemo(() => searchEntries(entries ?? [], query), [entries, query])
+  const others = useMemo(() => searchNotes(notesFrom(store.all), query), [store.all, query])
 
   if (openDay) {
     return (
@@ -79,9 +84,8 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
 
   return (
     <div>
-      <h1 className="font-serif text-4xl">Geçmiş</h1>
 
-      <div className="mt-5">
+      <div>
         <label htmlFor={searchId} className="sr-only">Günlüğünde ara</label>
         <input
           id={searchId}
@@ -104,7 +108,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
       {entries && searching && (
         <section aria-label="Arama sonuçları" className="mt-8">
           <p role="status" className="text-soft">
-            {results.length ? `${results.length} gün bulundu` : 'Eşleşen bir kayıt yok. Başka bir kelime dene.'}
+            {results.length + others.length ? [results.length && `${results.length} gün`, others.length && `${others.length} not`].filter(Boolean).join(' ve ') + ' bulundu' : 'Eşleşen bir kayıt yok. Başka bir kelime dene.'}
           </p>
           <ul className="mt-2 divide-y divide-rule">
             {results.map(({ entry, matches }) => (
@@ -116,13 +120,18 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
                   {matches.map((m) => (
                     <span key={m.label} className="mt-2 block">
                       <span className="block text-soft">{m.label}</span>
-                      <span className="block font-serif text-lg break-words">
-                        {m.pieces.map((p, i) =>
-                          p.hit ? <mark key={i} className="bg-partly text-ink">{p.text}</mark> : p.text,
-                        )}
-                      </span>
+                      <Found pieces={m.pieces} />
                     </span>
                   ))}
+                </button>
+              </li>
+            ))}
+            {others.map((n) => (
+              <li key={n.id}>
+                <button type="button" onClick={() => openPage(n.page, n.target)} className="block w-full py-5 text-left">
+                  <span className="block font-medium text-pen">{n.label}</span>
+                  <span className="block text-sm text-soft">{formatFullDay(n.date)}</span>
+                  <Found pieces={n.pieces} />
                 </button>
               </li>
             ))}
@@ -173,3 +182,9 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
     </div>
   )
 }
+
+const Found = ({ pieces }: { pieces: Piece[] }) => (
+  <span className="block font-serif text-lg break-words whitespace-pre-line">
+    {pieces.map((p, i) => (p.hit ? <mark key={i} className="bg-partly text-ink">{p.text}</mark> : p.text))}
+  </span>
+)

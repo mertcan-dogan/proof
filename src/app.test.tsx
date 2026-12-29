@@ -55,7 +55,7 @@ describe('setup', () => {
     type('O zaman', 'O zaman tek bir kötü cümle yazacağım.')
     await next()
     type('Başlangıç tarihi', goal.startDate)
-    expect(screen.getByText('Bitiş: 1 Şubat Pazartesi, 28 gün sonra.')).toBeTruthy()
+    expect(screen.getByText('28 gün sürer. Son günün: 31 Ocak Pazar.')).toBeTruthy()
     expect(await getGoals()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: '28 günüme başla' }))
 
@@ -291,11 +291,15 @@ describe('weekly review', () => {
   it('changes the plan, keeps the old one, and remembers an unfinished change', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Hafta' }))
+    const openWeek = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Geçmiş' }))
+      await user.click(screen.getByRole('button', { name: 'Hafta' }))
+    }
+    await openWeek()
     await user.click(await screen.findByRole('button', { name: 'Planı değiştir' }))
     type('O zaman', 'beş dakika yürüyeceğim')
     await user.click(screen.getByRole('button', { name: 'Bugün' }))
-    await user.click(screen.getByRole('button', { name: 'Hafta' }))
+    await openWeek()
     expect(await screen.findByDisplayValue('beş dakika yürüyeceğim')).toBeTruthy()
 
     type('Eğer', ' ')
@@ -442,7 +446,7 @@ describe('backup', () => {
 
   it('restores onto a new phone from the first screen', async () => {
     const user = userEvent.setup()
-    const source = { goals: [{ ...goal, id: 'g', status: 'active' as const, oldPlans: [], createdAt: '2027-01-04T08:00:00Z', updatedAt: '2027-01-04T08:00:00Z' }], entries: [], reviews: [] }
+    const source = { goals: [{ ...goal, id: 'g', status: 'active' as const, oldPlans: [], createdAt: '2027-01-04T08:00:00Z', updatedAt: '2027-01-04T08:00:00Z' }], entries: [], reviews: [], records: [] }
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Yedeğim var, geri yükle' }))
     await screen.findByRole('heading', { name: 'Yedekten geri yükle' })

@@ -47,11 +47,11 @@ export function PictureTimer({
     const step =
       left > 40
         ? action.trim()
-          ? `Başladığın anda nerede olduğunu gör: ${action.trim()}`
-          : 'Adımına başladığın anda nerede olduğunu gör.'
+          ? `Başladığın anı gözünde canlandır: ${action.trim()}`
+          : 'Adımına başladığın anı gözünde canlandır.'
         : left > 20
           ? 'Şimdi zor gelen kısım. Sende bırakma isteği uyandıran şeyi fark et.'
-          : `Yine de devam ettiğini gör. Hatırla: Eğer ${plan.ifText}, o zaman ${plan.thenText}.`
+          : `Yine de devam ettiğini gözünde canlandır. Hatırla: Eğer ${plan.ifText}, o zaman ${plan.thenText}.`
     return (
       <section className="rounded-2xl bg-wash p-6 text-center">
         <div className="relative mx-auto grid size-40 place-items-center">

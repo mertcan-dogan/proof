@@ -21,3 +21,22 @@ export const Face = ({ mood }: { mood: number }) => (
     <path d={mouths[mood - 1]} />
   </Line>
 )
+
+// Pages and tools
+export const Sprout = () => <Line><path d="M12 20v-8M12 13c0-4-3-6-7.500-6 0 4 3 6.500 7.500 6zM12 11c0-4 3-6.500 7.500-6.500C19.500 9 16.500 11 12 11zM7 20h10" /></Line>
+export const Compass = () => <Line><circle cx="12" cy="12" r="8.500" /><path d="M15.500 8.500l-2 5-5 2 2-5z" /></Line>
+export const Scales = () => <Line><path d="M12 4v16M8 20h8M5 7h14M5 7l-2.500 6h5zM19 7l-2.500 6h5z" /></Line>
+export const Flask = () => <Line><path d="M10 4h4M10.500 4v6L5.500 18a1.500 1.500 0 0 0 1.300 2h10.400a1.500 1.500 0 0 0 1.300-2l-5-8V4M8 15h8" /></Line>
+export const Swap = () => <Line><path d="M5 9h13l-3.500-3.500M19 15H6l3.500 3.500" /></Line>
+export const Envelope = () => <Line><rect x="3.500" y="6" width="17" height="12.500" rx="2" /><path d="M4 7.500l8 6 8-6" /></Line>
+export const Wind = () => <Line><path d="M4 9h10a2.500 2.500 0 1 0-2.500-2.500M4 13h14a2.500 2.500 0 1 1-2.500 2.500M4 17h6" /></Line>
+export const Timer = () => <Line><circle cx="12" cy="13" r="7.500" /><path d="M12 9v4l2.500 2M10 3h4" /></Line>
+export const Ring = () => <Line><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="3.500" /><path d="M6 6l3.500 3.500M18 6l-3.500 3.500M6 18l3.500-3.500M18 18l-3.500-3.500" /></Line>
+export const Path = () => <Line><path d="M6 20c0-4 12-4 12-8S6 8 6 4" /><circle cx="6" cy="20" r="1" /><circle cx="6" cy="4" r="1" /></Line>
+export const Bubble = () => <Line><path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 16h-7l-4.500 4v-4H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 5zM10 9a2 2 0 1 1 2 2v.8M12 13.500v.1" /></Line>
+export const Person = () => <Line><circle cx="12" cy="8" r="3.800" /><path d="M4.500 20c.6-4 3.700-6 7.500-6s6.900 2 7.500 6" /></Line>
+export const Chart = () => <Line><path d="M4 4v16h16M7.500 15l3.500-4 3 2.500L19 7" /></Line>
+export const Medal = () => <Line><circle cx="12" cy="14.500" r="5.500" /><path d="M9 9.500L6.500 4h11L15 9.500M12 12v5M10.500 13l1.500-1" /></Line>
+export const Bell = () => <Line><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4" /></Line>
+export const Rise = () => <Line><path d="M3.500 19.500h4.500V15h4.500v-4.500H17V6h3.500M14 6h3M4 11l5-5M9 9.500V6H5.500" /></Line>
+export const Star = () => <Line><path d="M12 4l2.400 5 5.500.7-4 3.800 1 5.500L12 16.300 7.100 19l1-5.500-4-3.800 5.500-.7z" /></Line>

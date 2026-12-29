@@ -1,0 +1,57 @@
+import { addDays, type DayKey } from './dates'
+import { habitStats, type Habit } from './habits'
+import { currentFocus } from './growth'
+import type { PageName } from './nav'
+import { ofKind, type AnyRecord } from './records'
+import type { Entry } from './types'
+
+export interface Nudge { id: string; title: string; text: string; button: string; page: PageName; target?: string }
+
+/**
+ * At most one suggestion for the day, the most useful first. Anything put away
+ * stays away for a week.
+ */
+export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey): Nudge | null {
+  const hidden = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7)).map((h) => h.text)
+  return candidates(entries, records, today).find((n) => !hidden.includes(n.id)) ?? null
+}
+
+function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generator<Nudge> {
+  const letter = ofKind(records, 'letter').find((l) => l.sealed && !l.opened && l.openOn <= today)
+  if (letter) yield { id: `letter-${letter.id}`, title: 'Geçmişten bir mektubun var', text: 'Kendine yazdığın mektubun günü geldi.', button: 'Mektubu gör', page: 'letter', target: letter.id }
+
+  const test = ofKind(records, 'experiment').find((e) => e.started && !e.done && e.due <= today)
+  if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id }
+
+  const recent = entries.filter((e) => e.date < today && e.date >= addDays(today, -7))
+  const plans = recent.filter((e) => e.obstacleShowed)
+  if (plans.length >= 3 && plans.filter((e) => e.usedPlan).length <= 1) {
+    yield { id: 'plan', title: 'Engel birkaç gündür karşına çıkıyor', text: 'Şimdiki planın o ana tam uymuyor olabilir. Daha küçük bir “o zaman” dene.', button: 'Plana bak', page: 'week' }
+  }
+
+  const checks = ofKind(records, 'check')
+  for (const h of ofKind(records, 'habit') as Habit[]) {
+    if (h.archived) continue
+    const { hint } = habitStats(h, checks, today)
+    if (hint) {
+      yield {
+        id: `${hint}-${h.id}`, page: 'habit', target: h.id, button: 'Alışkanlığa bak',
+        title: hint === 'shrink' ? `“${h.name}” için daha küçük bir hâl?` : `“${h.name}” büyümeye hazır`,
+        text: hint === 'shrink' ? 'Son günlerde pek yer bulamadı. Küçültmek çoğu zaman işe yarar.' : 'Küçük hâli artık kolay geliyor.',
+      }
+    }
+  }
+
+  const low = recent.filter((e) => e.mood !== null && e.mood <= 2)
+  if (low.length >= 3) yield { id: 'low', title: 'Son günler ağır geçmiş', text: 'Aklında dönen bir cümle varsa onu birlikte tartalım.', button: 'Düşünceyi tart', page: 'thought' }
+
+  // One new corner of the app at a time, for someone who has settled in.
+  const days = entries.length
+  if (days >= 1 && !ofKind(records, 'habit').length) yield { id: 'new-habit', title: 'Bir tohum ekmeye ne dersin?', text: 'Adımının yanına iki dakikalık bir alışkanlık koy. Yaptıkça büyüsün.', button: 'Alışkanlık ek', page: 'habitForm' }
+  else if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
+  else if (days >= 4 && !ofKind(records, 'profile').length) yield { id: 'new-profile', title: 'Bir yıl sonraki sıradan bir günün nasıl?', text: 'Nereye gittiğini bilmek bugünkü adımı kolaylaştırır.', button: 'Yönümü yaz', page: 'profile' }
+  else if (days >= 5 && !ofKind(records, 'letter').length) yield { id: 'new-letter', title: '28 gün sonraki sana yaz', text: 'Kısa bir mektup. O gün gelene kadar mühürlü kalır.', button: 'Mektup yaz', page: 'letter' }
+  else if (days >= 7 && !ofKind(records, 'course').length) yield { id: 'new-course', title: 'Yedi duraklı bir yolculuk', text: 'Erteleme, öz güven, endişe… Birinde yürümek ister misin?', button: 'Yolculuklara bak', page: 'courses' }
+}
+
+const candidates = (...args: Parameters<typeof found>) => [...found(...args)]

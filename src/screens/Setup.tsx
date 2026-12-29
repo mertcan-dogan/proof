@@ -3,7 +3,8 @@ import { Button, Chips, Confirm, Field } from '../components/ui'
 import {
   createGoal, getSetupDraft, requestPersistentStorage, saveSetupDraft, updateGoal,
 } from '../lib/db'
-import { formatDay, goalEnd, isDayKey, journalDay, type DayKey } from '../lib/dates'
+import { addDays, formatDay, goalEnd, isDayKey, journalDay, type DayKey } from '../lib/dates'
+import { useStore } from '../lib/store'
 import { tidyPlan, trimEnd } from '../lib/tidy'
 import type { Goal, GoalFields } from '../lib/types'
 
@@ -26,7 +27,7 @@ function check(f: GoalFields, earliest: DayKey | null): Errors {
   if (!f.identity) e.identity = 'Cümleyi tamamla, örneğin “yazan”.'
   if (!f.wish) e.wish = 'Bu 4 haftada istediğin tek şeyi yaz.'
   if (!f.outcome) e.outcome = 'Bunun getireceği en güzel şeyi yaz.'
-  if (!f.obstacle) e.obstacle = 'Sende buna en çok engel olan şeyi yaz.'
+  if (!f.obstacle) e.obstacle = 'Seni en çok engelleyen şeyi yaz.'
   if (!f.plan.ifText) e.ifText = 'Engelin ortaya çıktığı anı anlat.'
   if (!f.plan.thenText) e.thenText = 'O anda yapacağın küçük şeyi yaz.'
   if (!isDayKey(f.startDate)) e.startDate = 'Bir başlangıç tarihi seç.'
@@ -41,7 +42,7 @@ const steps: { title: string; asks: (keyof Errors)[] }[] = [
   { title: 'Nasıl biri olmak istiyorsun?', asks: ['identity'] },
   { title: '4 haftada ne başarmak istiyorsun?', asks: ['wish'] },
   { title: 'Başarırsan en güzel yanı ne olur?', asks: ['outcome'] },
-  { title: 'Sende buna ne engel oluyor?', asks: ['obstacle'] },
+  { title: 'Seni içeriden en çok ne engelliyor?', asks: ['obstacle'] },
   { title: 'O an gelince ne yapacaksın?', asks: ['ifText', 'thenText'] },
   { title: 'Ne zaman başlıyorsun?', asks: ['startDate'] },
 ]
@@ -75,6 +76,7 @@ export function Setup({
   const form = useRef<HTMLFormElement>(null)
   const moved = useRef(false)
   const dateId = useId()
+  const dreams = useStore().of('dream').filter((d) => !d.done).map((d) => d.text)
 
   useEffect(() => {
     if (goal) return
@@ -171,15 +173,19 @@ export function Setup({
         />
       )}
     </div>,
+    <div key="wish">
     <Field
-      key="wish"
       label="Dilek"
       hint="Tek bir şey seç. Zor ama mümkün olsun."
       placeholder="Kısa öykümün ilk taslağını bitirmek"
       value={fields.wish}
       error={errors.wish}
       onChange={(wish) => change({ wish })}
-    />,
+    />
+    {!goal && !fields.wish.trim() && dreams.length > 0 && (
+      <Chips label="Sıradaki hedeflerin" options={dreams} onPick={(wish) => change({ wish })} />
+    )}
+    </div>,
     <Field
       key="outcome"
       label="Sonuç"
@@ -236,7 +242,7 @@ export function Setup({
       />
       {errors.startDate && <p className="mt-1 text-alert">{errors.startDate}</p>}
       {isDayKey(fields.startDate) && (
-        <p className="mt-2 text-soft">Bitiş: {formatDay(goalEnd(fields.startDate))}, 28 gün sonra.</p>
+        <p className="mt-2 text-soft">28 gün sürer. Son günün: {formatDay(addDays(goalEnd(fields.startDate), -1))}.</p>
       )}
     </div>,
   ]

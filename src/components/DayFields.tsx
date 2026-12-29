@@ -67,7 +67,7 @@ export function EveningFields({
       </section>
 
       <Choice
-        label="Ruh halim"
+        label="Ruh hâlim"
         value={entry.mood}
         options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: <Face mood={n} />, name: `5 üzerinden ${n}` }))}
         onChange={(mood) => change({ mood })}
@@ -88,7 +88,7 @@ export function SaveStatus({
   status, retry,
 }: Pick<ReturnType<typeof useEntry>, 'status' | 'retry'>) {
   return (
-    <div className="mt-6 min-h-12">
+    <div className="mt-4 min-h-8">
       {status === 'failed' ? (
         <div role="alert">
           <p className="text-alert">Son değişikliğin kaydedilmedi. Bu sayfayı açık tut.</p>
@@ -106,7 +106,7 @@ export function SaveStatus({
 export function Unreadable({ retry }: { retry: () => void }) {
   return (
     <div role="alert" className="mt-10 space-y-4">
-      <p>Bu gün açılamadı. Hiçbir şey silinmedi.</p>
+      <p>Bu sayfa açılamadı. Hiçbir şey silinmedi.</p>
       <Button onClick={retry}>Tekrar dene</Button>
     </div>
   )

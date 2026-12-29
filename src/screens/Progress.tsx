@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Field } from '../components/ui'
 import { PlanLine, SaveStatus, Unreadable } from '../components/DayFields'
-import { Stamp, StampCard } from '../components/Stamp'
+import { Bell, Chart, Medal } from '../components/icons'
+import { Card, Row } from '../components/Page'
+import { ProofList } from '../components/ProofList'
+import { StampCard } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
+import { badgesFor, earned } from '../lib/badges'
 import { getAllEntries, getFinalReview, saveFinalReview } from '../lib/db'
 import { GOAL_DAYS, addDays, formatDay, formatFullDay, goalDayNumber, goalEnd, journalDay } from '../lib/dates'
 import { pastGoals } from '../lib/goals'
-import { stampNumbers, stampsFor } from '../lib/stamps'
+import { useNav } from '../lib/nav'
+import { allProofs } from '../lib/proofs'
+import { isStamped, stampNumbers, stampsFor } from '../lib/stamps'
+import { useStore } from '../lib/store'
 import { emptyFinalReview, type Entry, type FinalReviewFields, type Goal } from '../lib/types'
 import { useAutosave } from '../lib/useAutosave'
 import { summarise } from '../lib/weekly'
@@ -20,6 +27,8 @@ const finalQuestions = [
 export function Progress({
   goal, goals, onNewGoal, onBackup,
 }: { goal: Goal; goals: Goal[]; onNewGoal: () => void; onBackup: () => void }) {
+  const store = useStore()
+  const { open } = useNav()
   const [today] = useState(() => journalDay())
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -34,9 +43,10 @@ export function Progress({
   if (!entries) return null
 
   const number = goalDayNumber(goal.startDate, today)
-  const proofs = entries.filter((e) => e.proof.trim()).sort((a, b) => b.date.localeCompare(a.date))
+  const proofs = allProofs(entries, store.all)
   const past = pastGoals(goals)
   const numbers = stampNumbers(entries)
+  const won = earned(badgesFor(goals, entries, store.all, today), store.of('seen')[0]?.badges)
 
   return (
     <div>
@@ -44,6 +54,15 @@ export function Progress({
         <h1 className="font-serif text-4xl">İlerleme</h1>
         <Button kind="quiet" onClick={onBackup}>Yedekleme</Button>
       </div>
+
+      <Votes entries={entries} />
+      <Card rows className="mt-5">
+        <ul className="divide-y divide-rule">
+          <li><Row icon={<Medal />} title="Rozetler" note={`${won.length} rozet kazandın`} onClick={() => open('badges')} /></li>
+          <li><Row icon={<Chart />} title="İpuçları" note="Kayıtlarında birlikte görülenler" onClick={() => open('insights')} /></li>
+          <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam için takvim uyarısı" onClick={() => open('reminder')} /></li>
+        </ul>
+      </Card>
 
       <section className="mt-8">
         <p className="text-xl">
@@ -76,22 +95,12 @@ export function Progress({
         <h2 className="font-serif text-2xl">Kanıtlarım</h2>
         {proofs.length === 0 ? (
           <p className="mt-2 text-soft">
-            Akşam sayfasında “Bugün bunu şöyle kanıtladım” satırına yazdıkların burada birikir.
+            Akşam yazdığın kanıtlar ve tamamladığın görevler burada birikir.
           </p>
         ) : (
           <>
             <p className="mt-1 text-soft">Toplam {proofs.length} kanıt topladın.</p>
-            <ol className="mt-4 divide-y divide-rule border-y border-rule">
-              {proofs.map((e) => (
-                <li key={e.date} className="flex items-start gap-4 py-5">
-                  <Stamp number={numbers.get(e.date) ?? 0} className="size-11 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-soft">{formatFullDay(e.date)}</p>
-                    <p className="font-serif text-xl break-words whitespace-pre-wrap">{e.proof.trim()}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <ProofList proofs={proofs} stamps={numbers} />
           </>
         )}
       </section>
@@ -109,6 +118,26 @@ export function Progress({
         </section>
       )}
     </div>
+  )
+}
+
+/** Every act counts as one small vote for the person being grown into. */
+function Votes({ entries }: { entries: Entry[] }) {
+  const store = useStore()
+  const parts = ([
+    ['günlük adım', entries.filter(isStamped).length],
+    ['alışkanlık işareti', store.of('check').length],
+    ['karakter görevi', store.of('mission').filter((m) => m.done).length],
+    ['tartılmış düşünce ve deney', store.of('thought').filter((t) => t.done).length + store.of('experiment').filter((e) => e.done).length],
+    ['yeni hikâye kanıtı', store.of('belief').reduce((n, b) => n + b.evidence.length, 0)],
+  ] as const).filter(([, n]) => n > 0)
+  const total = parts.reduce((n, [, x]) => n + x, 0)
+  return (
+    <Card className="mt-6 text-center">
+      <p className="font-serif text-7xl text-pen tabular-nums">{total}</p>
+      <p className="mt-1 font-serif text-xl">{total ? 'kez, olmak istediğin kişi gibi davrandın' : 'İlk küçük davranışın burada sayılmaya başlar'}</p>
+      {parts.length > 0 && <p className="mt-2 text-sm text-soft">{parts.map(([name, n]) => `${n} ${name}`).join(', ')}</p>}
+    </Card>
   )
 }
 

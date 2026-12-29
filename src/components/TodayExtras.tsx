@@ -1,0 +1,78 @@
+import { CHAPTER, traitOf } from '../content/traits'
+import { nudgeFor } from '../lib/coach'
+import { GOAL_DAYS, goalDayNumber, type DayKey } from '../lib/dates'
+import { currentFocus, doneMissions, openMission } from '../lib/growth'
+import { useNav } from '../lib/nav'
+import { useSeen } from '../lib/seen'
+import { useStore } from '../lib/store'
+import type { Entry, Goal } from '../lib/types'
+import { QuestionCard } from '../screens/Self'
+import { HabitList, habitsFor } from './HabitList'
+import { Card, Row } from './Page'
+import { TargetCard } from './Target'
+import { TraitIcon } from './TraitIcon'
+import { Button } from './ui'
+
+/** What sits under the day's one step. Nothing appears here until it has been started. */
+export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal: Goal; entries: Entry[]; evening: boolean }) {
+  const store = useStore()
+  const { open } = useNav()
+  const { hide } = useSeen()
+  // Evening habits wait for the evening. In the evening everything can still be ticked.
+  const all = habitsFor(store.of('habit'), day)
+  const order = evening ? ['evening', 'any', 'morning'] : ['morning', 'any']
+  const habits = order.flatMap((when) => all.filter((h) => h.when === when))
+  const checks = store.of('check')
+  const isDone = (id: string) => checks.some((c) => c.habitId === id && c.date === day)
+  const waiting = all.filter((h) => !habits.includes(h) && !isDone(h.id)).length
+  const left = habits.filter((h) => !isDone(h.id)).length
+  const focus = currentFocus(store.of('focus'))
+  const trait = focus && traitOf(focus.trait)
+  const missions = store.of('mission')
+  const mission = focus && openMission(missions, focus.id)
+  const count = focus ? doneMissions(missions, focus.id).length : 0
+  const doneToday = focus && missions.some((m) => m.focusId === focus.id && m.done && m.date === day)
+  const nudge = nudgeFor(entries, store.all, day)
+
+  return (
+    <div className="mt-4 space-y-4">
+      {goalDayNumber(goal.startDate, day) >= 1 && goalDayNumber(goal.startDate, day) <= GOAL_DAYS && <TargetCard goal={goal} day={day} />}
+
+      {habits.length > 0 && (
+        <Card>
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="font-serif text-2xl">Alışkanlıkların</h2>
+            {left === 0 && <p className="text-leaf-ink">Hepsi tamam</p>}
+          </div>
+          <HabitList day={day} habits={habits} showPlants />
+          {waiting > 0 && <p className="border-t border-rule pt-3 text-sm text-soft">Akşam için {waiting} alışkanlığın daha var.</p>}
+        </Card>
+      )}
+
+      {focus && trait && (
+        <Card rows>
+          <h2 className="sr-only">Karakter görevi</h2>
+          <Row
+            icon={<TraitIcon id={trait.id} />}
+            title={mission ? mission.text : count >= CHAPTER ? `${trait.name} bölümünü tamamla` : doneToday ? `Bugün ${trait.identity} biriydin` : `Bir ${trait.name.toLocaleLowerCase('tr')} görevi seç`}
+            note={`${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
+            onClick={() => open('mission', focus.id)}
+          />
+        </Card>
+      )}
+
+      {evening && <Card><p className="mb-1 text-soft">Günün sorusu (isteğe bağlı)</p><QuestionCard day={day} /></Card>}
+
+      {nudge && (
+        <Card tone="wash" key={nudge.id}>
+          <h2 className="font-serif text-xl leading-tight break-words">{nudge.title}</h2>
+          <p className="mt-1 break-words">{nudge.text}</p>
+          <div className="mt-1 flex flex-wrap justify-between gap-x-6">
+            <Button kind="quiet" onClick={() => open(nudge.page, nudge.target)}>{nudge.button}</Button>
+            <button type="button" onClick={() => hide(nudge.id)} className="min-h-12 text-soft">Şimdi değil</button>
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}

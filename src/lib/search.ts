@@ -1,3 +1,5 @@
+import type { PageName } from './nav'
+import type { AnyRecord } from './records'
 import type { Entry } from './types'
 
 /**
@@ -70,6 +72,41 @@ function excerpt(pieces: Piece[]): Piece[] {
     room -= p.text.length
   }
   return kept
+}
+
+export interface Note { id: string; date: string; label: string; text: string; page: PageName; target?: string }
+export interface NoteResult extends Note { pieces: Piece[] }
+
+/** Everything written outside the daily pages. A sealed letter stays out until it is opened. */
+export function notesFrom(records: AnyRecord[]): Note[] {
+  const notes: Note[] = []
+  const add = (r: AnyRecord, label: string, page: PageName, target: string | undefined, ...texts: string[]) =>
+    notes.push({ id: r.id, date: r.date, label, text: texts.map((t) => t.trim()).filter(Boolean).join('\n'), page, target })
+  for (const r of records) {
+    switch (r.type) {
+      case 'habit': add(r, 'Alışkanlık', 'habit', r.id, r.name, r.tiny, r.anchor); break
+      case 'mission': if (r.done) add(r, 'Karakter görevi', 'trait', r.trait, r.text, r.note); break
+      case 'thought': add(r, 'Tartılan düşünce', 'thought', r.id, r.situation, r.thought, r.supports, r.against, r.balanced, r.step); break
+      case 'experiment': add(r, 'Düşünce deneyi', 'experiment', r.id, r.belief, r.prediction, r.test, r.result, r.learned); break
+      case 'belief': add(r, 'Yeni hikâye', 'belief', r.id, r.old, r.fresh, ...r.evidence.map((e) => e.text)); break
+      case 'letter': if (r.opened || !r.sealed) add(r, 'Mektup', 'letter', r.id, r.text); break
+      case 'answer': add(r, 'Günün sorusu', 'questions', undefined, r.question, r.text); break
+      case 'course': add(r, 'Yolculuk', 'course', r.course, ...r.days.map((d) => d.text)); break
+      case 'profile': add(r, 'Olmak istediğim kişi', 'profile', undefined, r.vision, ...r.values, ...r.rules, r.note); break
+      case 'dream': add(r, 'Sıradaki hedef', 'dreams', undefined, r.text, r.why); break
+      case 'target': add(r, 'Haftanın hedefi', 'week', undefined, r.text); break
+    }
+  }
+  return notes
+}
+
+export function searchNotes(notes: Note[], query: string): NoteResult[] {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  return notes
+    .filter((n) => words.every((w) => fold(n.text).includes(w)))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((n) => ({ ...n, pieces: excerpt(markMatches(n.text, words)) }))
 }
 
 /** Entries containing every word, newest first. */

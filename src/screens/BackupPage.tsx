@@ -6,6 +6,8 @@ import {
 } from '../lib/db'
 import { BackupError, readBackup, toBackup, type Backup, type JournalData } from '../lib/backup'
 import { formatFullDay, journalDay } from '../lib/dates'
+import { readableJournal } from '../lib/readable'
+import { handOver } from '../lib/share'
 import { isBlank, isBlankReview } from '../lib/types'
 
 const problems = {
@@ -19,10 +21,12 @@ const dateOf = (iso: string) => formatFullDay(journalDay(new Date(iso)))
 function contents(d: JournalData): string {
   const days = d.entries.filter((e) => !isBlank(e)).length
   const reviews = d.reviews.filter((r) => !isBlankReview(r)).length
-  return `${d.goals.length} hedef, ${days} gün ve ${reviews} haftalık değerlendirme`
+  // Habits and the rest. What the app keeps for itself isn't counted.
+  const records = d.records.filter((r) => r.type !== 'seen').length
+  return `${d.goals.length} hedef, ${days} gün, ${reviews} haftalık değerlendirme ve ${records} başka kayıt`
 }
 
-const holdsAnything = (d: JournalData) => d.goals.length + d.entries.length + d.reviews.length > 0
+const holdsAnything = (d: JournalData) => d.goals.length + d.entries.length + d.reviews.length + d.records.length > 0
 
 type Page = { data: JournalData; last: string | null; undo: JournalData | null; safe: boolean }
 
@@ -56,23 +60,23 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
       `proof-yedek-${journalDay(now)}.json`,
       { type: 'application/json' },
     )
-    const onPhone = window.matchMedia('(pointer: coarse)').matches
     try {
-      if (onPhone && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] })
-      } else {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(file)
-        link.download = file.name
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
-      }
+      if (!(await handOver(file))) return setNote({ text: 'Yedekleme iptal edildi.' })
       await setLastBackup(now.toISOString())
       setNote({ text: 'Yedeğin hazırlandı. Dosyayı bulabileceğin bir yere kaydettiğinden emin ol.' })
       load()
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') setNote({ text: 'Yedekleme iptal edildi.' })
-      else setNote({ text: 'Yedek hazırlanamadı. Lütfen tekrar dene.', bad: true })
+    } catch {
+      setNote({ text: 'Yedek hazırlanamadı. Lütfen tekrar dene.', bad: true })
+    }
+  }
+
+  const exportText = async () => {
+    setNote(null)
+    try {
+      const file = new File([readableJournal(page.data)], `proof-gunlugum-${journalDay()}.txt`, { type: 'text/plain' })
+      setNote({ text: (await handOver(file)) ? 'Okunabilir kopyan hazır.' : 'Vazgeçtin, bir şey kaydedilmedi.' })
+    } catch {
+      setNote({ text: 'Kopya hazırlanamadı. Lütfen tekrar dene.', bad: true })
     }
   }
 
@@ -91,7 +95,7 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
     setIncoming(null)
     setUndoing(false)
     work.then(onReplaced, () =>
-      setNote({ text: 'İçe aktarılamadı. Günlüğün olduğu gibi duruyor.', bad: true }),
+      setNote({ text: 'Geri yüklenemedi. Günlüğün olduğu gibi duruyor.', bad: true }),
     )
   }
 
@@ -120,6 +124,8 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
             kaybolsa da yedeğin kalır. Dosyayı açan herkes yazdıklarını okuyabilir.
           </p>
           <Button onClick={() => void exportNow()}>Yedek dosyası oluştur</Button>
+          <p className="mt-6 text-soft">Okumak ya da yazdırmak için düz metin hâlini de alabilirsin. Bu dosya yedeğin yerini tutmaz, geri yüklenemez.</p>
+          <Button kind="quiet" onClick={() => void exportText()}>Okunabilir kopya al</Button>
         </section>
       )}
 

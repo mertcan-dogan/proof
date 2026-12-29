@@ -1,32 +1,105 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CelebrateProvider } from './components/Celebrate'
+import { Calendar, Pencil, Rise, Seal, Sprout } from './components/icons'
+import { Button } from './components/ui'
 import { getGoals, requestPersistentStorage } from './lib/db'
 import { activeGoal, earliestStart, pastGoals } from './lib/goals'
+import { NavContext, type Nav, type Page } from './lib/nav'
+import { StoreProvider } from './lib/store'
 import type { Goal } from './lib/types'
 import { BackupPage } from './screens/BackupPage'
+import { BadgesPage, Watcher, InsightsPage } from './screens/Badges'
+import { BeliefPage, Beliefs } from './screens/Beliefs'
+import { BreathPage, FocusPage, HardPage } from './screens/Calm'
+import { MissionPage, TraitPage, Traits } from './screens/Character'
+import { CoursePage, Courses } from './screens/Courses'
+import { Dreams } from './screens/Dreams'
+import { ExperimentPage, Experiments } from './screens/Experiments'
+import { Grow } from './screens/Grow'
+import { Guide } from './screens/Guide'
+import { HabitForm } from './screens/HabitForm'
+import { HabitPage } from './screens/HabitPage'
+import { Habits } from './screens/Habits'
 import { History } from './screens/History'
+import { LetterPage, Letters } from './screens/Letters'
 import { Progress } from './screens/Progress'
+import { ReminderPage } from './screens/Reminder'
+import { CompassPage, ProfilePage, QuestionsPage } from './screens/Self'
 import { Setup } from './screens/Setup'
+import { ThoughtPage, Thoughts } from './screens/Thoughts'
 import { Today } from './screens/Today'
 import { Week } from './screens/Week'
-import { Calendar, Look, Pencil, Seal } from './components/icons'
-import { Button } from './components/ui'
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; goals: Goal[] }
 
 const tabs = [
   { id: 'today', label: 'Bugün', Icon: Pencil },
+  { id: 'habits', label: 'Alışkanlık', Icon: Sprout },
+  { id: 'grow', label: 'Gelişim', Icon: Rise },
   { id: 'history', label: 'Geçmiş', Icon: Calendar },
-  { id: 'week', label: 'Hafta', Icon: Look },
   { id: 'progress', label: 'İlerleme', Icon: Seal },
 ] as const
 type Tab = (typeof tabs)[number]['id']
+type At = { tab: Tab; visit: number; week?: boolean }
 
+function CantOpen({ retry }: { retry: () => void }) {
+  return (
+    <div className="space-y-6 pt-12">
+      <h1 className="font-serif text-3xl">Günlüğün açılamadı</h1>
+      <p>
+        Hiçbir şey silinmedi. Açık olan diğer Proof pencerelerini kapatıp tekrar dene. Gizli
+        sekmedeysen Proof’u normal bir pencerede aç.
+      </p>
+      <Button onClick={retry}>Tekrar dene</Button>
+    </div>
+  )
+}
+
+const Shell = ({ children }: { children: ReactNode }) => (
+  <main className="mx-auto max-w-xl px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
+    {children}
+  </main>
+)
+
+/** One store for every screen, so a change still waiting to be saved survives moving between them. */
 export function App() {
+  // Changes when a backup replaces everything, so all of it is read again.
+  const [journal, setJournal] = useState(0)
+  const reopen = () => setJournal((n) => n + 1)
+  return (
+    <StoreProvider key={journal} onUnreadable={<Shell><CantOpen retry={reopen} /></Shell>}>
+      <Journal onReplaced={reopen} />
+    </StoreProvider>
+  )
+}
+
+function Journal({ onReplaced }: { onReplaced: () => void }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [form, setForm] = useState<'edit' | 'new' | 'backup' | null>(null)
   // "visit" changes on every tap, so tapping the open tab returns to its start.
-  const [at, setAt] = useState<{ tab: Tab; visit: number }>({ tab: 'today', visit: 0 })
-  const go = (tab: Tab) => setAt((a) => ({ tab, visit: a.visit + 1 }))
+  const [at, setAt] = useState<At>({ tab: 'today', visit: 0 })
+  const [pages, setPages] = useState<Page[]>([])
+  const scrolled = useRef<number[]>([])
+  const returning = useRef(false)
+
+  const go = useCallback((tab: Tab, week?: boolean) => {
+    scrolled.current = []
+    setPages([])
+    setAt((a) => ({ tab, visit: a.visit + 1, week }))
+  }, [])
+
+  const nav = useMemo<Nav>(() => ({
+    open: (name, id) => {
+      if (name === 'week') return go('history', true)
+      scrolled.current.push(window.scrollY)
+      setPages((p) => [...p, { name, id }])
+    },
+    swap: (name, id) => setPages((p) => [...p.slice(0, -1), { name, id }]),
+    back: () => {
+      returning.current = true
+      setPages((p) => p.slice(0, -1))
+    },
+  }), [go])
 
   const refresh = useCallback(() => {
     return getGoals().then(
@@ -39,10 +112,11 @@ export function App() {
     // An installed app may be granted protection it was refused in the browser.
     if (window.matchMedia?.('(display-mode: standalone)').matches) void requestPersistentStorage()
   }, [])
-  useEffect(() => {
-    // Newer browsers return a promise here, which an effect must not return.
-    void window.scrollTo(0, 0)
-  }, [form, at])
+  useLayoutEffect(() => {
+    // Going back returns to the same place; anything else starts at the top.
+    void window.scrollTo(0, returning.current ? (scrolled.current.pop() ?? 0) : 0)
+    returning.current = false
+  }, [form, at, pages])
 
   if (load.state === 'loading') return null
 
@@ -50,75 +124,80 @@ export function App() {
   const goal = activeGoal(goals)
   const showTabs = goal !== null && !form
   const firstStart = goals.map((g) => g.startDate).sort()[0]!
+  const page = pages.at(-1)
+
+  const shell = (children: ReactNode) => <Shell>{children}</Shell>
+
+  if (load.state === 'failed') return shell(<CantOpen retry={() => void refresh()} />)
+  if (form === 'backup') {
+    return shell(
+      <BackupPage
+        onBack={() => setForm(null)}
+        onReplaced={onReplaced}
+      />,
+    )
+  }
+  if (!goal || form) {
+    return shell(
+      <Setup
+        goal={form === 'new' ? null : goal}
+        previous={form === 'new' ? goal : null}
+        earliest={earliestStart(form === 'new' ? goals : pastGoals(goals))}
+        onDone={() => {
+          if (form !== 'edit') go('today')
+          void refresh().then(() => setForm(null))
+        }}
+        onCancel={() => setForm(null)}
+        onRestore={() => setForm('backup')}
+      />,
+    )
+  }
 
   return (
     <>
-      <main className="mx-auto max-w-xl px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
-        {load.state === 'failed' ? (
-          <div className="space-y-6 pt-12">
-            <h1 className="font-serif text-3xl">Günlüğün açılamadı</h1>
-            <p>
-              Hiçbir şey silinmedi. Açık olan diğer Proof pencerelerini kapatıp tekrar dene. Gizli
-              sekmedeysen Proof’u normal bir pencerede aç.
-            </p>
-            <Button onClick={() => void refresh()}>Tekrar dene</Button>
-          </div>
-        ) : form === 'backup' ? (
-          <BackupPage
-            onBack={() => setForm(null)}
-            onReplaced={() => {
-              go('today')
-              void refresh().then(() => setForm(null))
-            }}
-          />
-        ) : !goal || form ? (
-          <Setup
-            goal={form === 'new' ? null : goal}
-            previous={form === 'new' ? goal : null}
-            earliest={earliestStart(form === 'new' ? goals : pastGoals(goals))}
-            onDone={() => {
-              if (form !== 'edit') go('today')
-              void refresh().then(() => setForm(null))
-            }}
-            onCancel={() => setForm(null)}
-            onRestore={() => setForm('backup')}
-          />
-        ) : at.tab === 'today' ? (
-          <Today
-            key={at.visit}
-            goals={goals}
-            onEditGoal={() => setForm('edit')}
-            onReview={() => go('week')}
-            onFinalReview={() => go('progress')}
-            onBackup={() => setForm('backup')}
-          />
-        ) : at.tab === 'week' ? (
-          <Week
-            key={at.visit}
-            goal={goal}
-            firstStart={firstStart}
-            onGoalChange={() => void refresh()}
-          />
-        ) : at.tab === 'progress' ? (
-          <Progress key={at.visit} goal={goal} goals={goals} onNewGoal={() => setForm('new')} onBackup={() => setForm('backup')} />
-        ) : (
-          <History key={at.visit} startDate={firstStart} onOpenToday={() => go('today')} />
-        )}
-      </main>
+      <CelebrateProvider>
+        <NavContext value={nav}>
+          {shell(
+            <>
+              {/* The tab stays as it was underneath an open page. */}
+              <div hidden={!!page} key={at.visit}>
+                {at.tab === 'today' ? (
+                  <Today
+                    goals={goals}
+                    onEditGoal={() => setForm('edit')}
+                    onReview={() => go('history', true)}
+                    onFinalReview={() => go('progress')}
+                    onBackup={() => setForm('backup')}
+                  />
+                ) : at.tab === 'habits' ? <Habits /> : at.tab === 'grow' ? <Grow /> : at.tab === 'progress' ? (
+                  <Progress goal={goal} goals={goals} onNewGoal={() => setForm('new')} onBackup={() => setForm('backup')} />
+                ) : (
+                  <Past
+                    week={at.week} firstStart={firstStart} goal={goal}
+                    onOpenToday={() => go('today')} onGoalChange={() => void refresh()}
+                  />
+                )}
+              </div>
+              {page && <div key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} /></div>}
+            </>,
+          )}
+          <Watcher goals={goals} />
+        </NavContext>
+      </CelebrateProvider>
 
       {showTabs && (
         <nav
           aria-label="Sayfalar"
-          className="fixed inset-x-0 bottom-0 border-t border-rule bg-raised pb-[env(safe-area-inset-bottom)]"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="mx-auto flex max-w-xl px-2">
+          <div className="mx-auto flex max-w-xl px-1">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 aria-current={at.tab === t.id ? 'page' : undefined}
                 onClick={() => go(t.id)}
-                className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-sm ${at.tab === t.id ? 'font-medium text-pen' : 'text-soft'}`}
+                className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[0.8125rem] ${at.tab === t.id ? 'font-medium text-pen' : 'text-soft'}`}
               >
                 <t.Icon />
                 {t.label}
@@ -129,4 +208,61 @@ export function App() {
       )}
     </>
   )
+}
+
+/** The calendar and the week, side by side under one tab. */
+function Past({ week, firstStart, goal, onOpenToday, onGoalChange }: {
+  week?: boolean; firstStart: string; goal: Goal; onOpenToday: () => void; onGoalChange: () => void
+}) {
+  const [showing, setShowing] = useState<'days' | 'week'>(week ? 'week' : 'days')
+  return (
+    <div>
+      <h1 className="font-serif text-4xl">Geçmiş</h1>
+      <div role="group" aria-label="Görünüm" className="mt-4 mb-6 flex rounded-xl bg-wash p-1">
+        {([['days', 'Takvim'], ['week', 'Hafta']] as const).map(([id, label]) => (
+          <button
+            key={id} type="button" aria-pressed={showing === id} onClick={() => setShowing(id)}
+            className={`min-h-11 flex-1 rounded-lg ${showing === id ? 'bg-raised font-medium text-pen shadow-card' : 'text-soft'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {showing === 'week'
+        ? <Week goal={goal} firstStart={firstStart} onGoalChange={onGoalChange} />
+        : <History startDate={firstStart} onOpenToday={onOpenToday} />}
+    </div>
+  )
+}
+
+function OpenPage({ page: { name, id }, goal, goals }: { page: Page; goal: Goal; goals: Goal[] }) {
+  switch (name) {
+    case 'habit': return <HabitPage id={id} />
+    case 'habitForm': return <HabitForm id={id} />
+    case 'traits': return <Traits />
+    case 'trait': return <TraitPage id={id} />
+    case 'mission': return <MissionPage id={id} />
+    case 'thoughts': return <Thoughts />
+    case 'thought': return <ThoughtPage id={id} />
+    case 'experiments': return <Experiments />
+    case 'experiment': return <ExperimentPage id={id} />
+    case 'beliefs': return <Beliefs />
+    case 'belief': return <BeliefPage id={id} />
+    case 'letters': return <Letters />
+    case 'letter': return <LetterPage id={id} />
+    case 'compass': return <CompassPage />
+    case 'profile': return <ProfilePage />
+    case 'courses': return <Courses />
+    case 'course': return <CoursePage id={id} />
+    case 'questions': return <QuestionsPage />
+    case 'hard': return <HardPage id={id} goal={goal} />
+    case 'breath': return <BreathPage />
+    case 'focus': return <FocusPage id={id} />
+    case 'badges': return <BadgesPage goals={goals} />
+    case 'insights': return <InsightsPage />
+    case 'reminder': return <ReminderPage />
+    case 'dreams': return <Dreams />
+    case 'guide': return <Guide />
+    case 'week': return null
+  }
 }

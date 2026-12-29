@@ -1,0 +1,189 @@
+import { useState } from 'react'
+import { Wheel } from '../components/charts'
+import { Card, Page, Picks, toggled } from '../components/Page'
+import { Button, Field } from '../components/ui'
+import { areas, values } from '../content/compass'
+import { questionFor } from '../content/questions'
+import { daysBetween, formatDay, formatFullDay } from '../lib/dates'
+import type { Fields } from '../lib/records'
+import { useStore } from '../lib/store'
+import { useDraft } from '../lib/useDraft'
+import { useToday } from '../lib/useToday'
+
+export const PROFILE = 'profile'
+
+/** Who the user is growing into, in their own words. */
+export function ProfilePage() {
+  const store = useStore()
+  const saved = store.of('profile')[0]
+  const p: Fields<'profile'> = saved ?? { vision: '', values: [], rules: [], note: '' }
+  const [own, setOwn] = useDraft('value', '')
+  const [rule, setRule] = useDraft('rule', '')
+  const change = (changes: Partial<Fields<'profile'>>) =>
+    saved ? store.patch(saved, changes) : store.add('profile', { ...p, ...changes }, { id: PROFILE })
+  const options = [...new Set([...values, ...p.values])].map((v) => ({ id: v, name: v }))
+  const full = p.values.length >= 3
+  return (
+    <Page title="Olmak istediğim kişi" lead="Burası varacağın yer değil, yönün. İstediğin zaman değiştirebilirsin.">
+      <Card>
+        <Field
+          label="Bir yıl sonraki sıradan bir günüm" lines={6}
+          hint="Nasıl uyanıyorsun? Neye zaman ayırıyorsun? Zorlanınca ne yapıyorsun? İnsanlara nasıl davranıyorsun?"
+          value={p.vision} onChange={(vision) => change({ vision })}
+        />
+      </Card>
+      <Card>
+        <h2 className="font-serif text-2xl">Üç değerim</h2>
+        <p className="mb-4 text-soft">{full ? 'Üçünü seçtin. Değiştirmek için önce birine dokunup seçimini kaldır.' : 'Zor bir kararda sana yol gösterecek üç kelime seç.'}</p>
+        <Picks label="Değerler" options={options} on={p.values} onToggle={(v) => { if (!full || p.values.includes(v)) change({ values: toggled(p.values, v) }) }} />
+        {!full && (
+          <div className="mt-5 space-y-3">
+            <Field label="Listede yoksa kendin yaz" singleLine value={own} onChange={setOwn} />
+            {own.trim() && <Button kind="quiet" onClick={() => { if (!p.values.includes(own.trim())) change({ values: [...p.values, own.trim()] }); setOwn('') }}>Ekle</Button>}
+          </div>
+        )}
+      </Card>
+      <Card>
+        <h2 className="font-serif text-2xl">Kurallarım</h2>
+        <p className="text-soft">Kısa, açık ve sana ait. “Yatakta telefon yok” gibi.</p>
+        <ul className="mt-2 divide-y divide-rule">
+          {p.rules.map((r, i) => (
+            <li key={i} className="flex items-center justify-between gap-4 py-2">
+              <span className="min-w-0 font-serif text-xl break-words">{r}</span>
+              <button type="button" aria-label={`Kuralı kaldır: ${r}`} onClick={() => change({ rules: p.rules.filter((_, j) => j !== i) })} className="min-h-11 shrink-0 text-soft underline underline-offset-4">Kaldır</button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 space-y-3">
+          <Field label="Yeni kural" singleLine value={rule} onChange={setRule} />
+          {rule.trim() && <Button kind="quiet" onClick={() => { change({ rules: [...p.rules, rule.trim()] }); setRule('') }}>Kuralı ekle</Button>}
+        </div>
+      </Card>
+      <Card>
+        <Field label="Zor bir andaki bana not" hint="Sakinken yaz. “Zorlanıyorum”a dokunduğunda ilk bunu görürsün." lines={3} value={p.note} onChange={(note) => change({ note })} />
+      </Card>
+      <p className="text-center text-soft">Yazdıkça kaydedilir</p>
+    </Page>
+  )
+}
+
+export function CompassPage() {
+  const store = useStore()
+  const today = useToday()
+  const all = store.of('compass').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const done = all.filter((c) => c.done)
+  const draft = all.find((c) => !c.done)
+  const [filling, setFilling] = useState(false)
+  const now = done.at(-1)
+  const before = done.at(-2)
+
+  if (filling || !now) {
+    const c: Fields<'compass'> = draft ?? { scores: {}, area: '', step: '', done: false }
+    const change = (changes: Partial<Fields<'compass'> & { date: string }>) =>
+      draft ? store.patch(draft, changes) : store.add('compass', { ...c, ...changes })
+    // Leaves out the last score given, so its question comes back.
+    const undo = () => {
+      const last = areas.findLast(([id]) => c.scores[id])
+      if (last) change({ scores: Object.fromEntries(Object.entries(c.scores).filter(([id]) => id !== last[0])) })
+    }
+    const next = areas.find(([id]) => !c.scores[id])
+    if (next) {
+      const [id, name] = next
+      const at = areas.indexOf(next)
+      return (
+        <Page
+          title={name}
+          lead="1 çok zor, 10 çok iyi. İlk aklına gelen sayı yeter."
+          action={at > 0 && (
+            <Button kind="quiet" onClick={undo}>Öncekine dön</Button>
+          )}
+        >
+          <p className="text-soft">{at + 1} / {areas.length}</p>
+          <div key={id} role="group" aria-label={name} className="grid animate-rise grid-cols-5 gap-2">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <button
+                key={n} type="button"
+                // A quick double tap must not answer the next question too.
+                onClick={(e) => { if (e.detail < 2) change({ scores: { ...c.scores, [id]: n } }) }}
+                className="grid aspect-square place-items-center rounded-xl bg-raised font-serif text-2xl text-pen shadow-card transition-transform active:scale-90"
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </Page>
+      )
+    }
+    return (
+      <Page title="Hangisi biraz ilgi istiyor?" lead="En düşük olan olmak zorunda değil. Değiştirmek istediğin birini seç." action={<Button kind="quiet" onClick={undo}>Öncekine dön</Button>}>
+        <Picks label="Alanlar" options={areas.map(([id, name]) => ({ id, name: `${name} ${c.scores[id]}` }))} on={[c.area]} onToggle={(area) => change({ area })} />
+        <Field label="Bunu bir puan artıracak küçük şey" lines={2} placeholder="Pazar günü bir arkadaşımla yürümek" value={c.step} onChange={(step) => change({ step })} />
+        <Button wide disabled={!c.area} onClick={() => { change({ done: true, date: today }); setFilling(false) }}>Pusulamı göster</Button>
+      </Page>
+    )
+  }
+
+  const names = areas.map(([, n]) => n.split(' ')[0]!)
+  const scores = (c: typeof now) => areas.map(([id]) => c.scores[id] ?? 1)
+  const changes = before ? areas.map(([id, name]) => ({ name, by: (now.scores[id] ?? 0) - (before.scores[id] ?? 0) })).filter((c) => c.by !== 0).sort((a, b) => b.by - a.by) : []
+  return (
+    <Page title="Pusulan" lead={formatFullDay(now.date)}>
+      <Card>
+        <Wheel names={names} now={scores(now)} before={before && scores(before)} />
+        {before && <p className="text-center text-sm text-soft">Kesikli çizgi: {formatFullDay(before.date)}</p>}
+      </Card>
+      {changes.length > 0 && (
+        <Card>
+          <h2 className="font-serif text-2xl">Değişenler</h2>
+          <ul className="mt-2 space-y-1">{changes.map((c) => <li key={c.name} className="flex justify-between"><span>{c.name}</span><span className="text-soft">{c.by > 0 ? `${c.by} puan arttı` : `${-c.by} puan azaldı`}</span></li>)}</ul>
+        </Card>
+      )}
+      <Card tone="wash">
+        <p className="text-soft">Seçtiğin alan: {areas.find(([id]) => id === now.area)?.[1]}</p>
+        <Field label="Küçük adım" value={now.step} onChange={(step) => store.patch(now, { step })} />
+      </Card>
+      <Button wide onClick={() => setFilling(true)}>{draft ? 'Yarım kalan pusulaya devam et' : 'Yeniden bak'}</Button>
+      {daysBetween(now.date, today) < 21 && <p className="text-soft">Değişimi görmek için ayda bir bakmak yeterli.</p>}
+    </Page>
+  )
+}
+
+export const answerId = (day: string) => `answer:${day}`
+
+export function QuestionCard({ day }: { day: string }) {
+  const store = useStore()
+  const saved = store.of('answer').find((a) => a.id === answerId(day))
+  const question = saved?.question ?? questionFor(day)
+  return (
+    <Field
+      label={question} lines={2} value={saved?.text ?? ''}
+      onChange={(text) => saved ? store.patch(saved, { text }) : store.add('answer', { question, text }, { id: answerId(day), date: day })}
+    />
+  )
+}
+
+export function QuestionsPage() {
+  const store = useStore()
+  const today = useToday()
+  const past = store.of('answer').filter((a) => a.text.trim() && a.date !== today).sort((a, b) => b.date.localeCompare(a.date))
+  return (
+    <Page title="Günün sorusu" lead="Her gün bir soru. Cevabı olmayan soru da iyi sorudur.">
+      <Card><QuestionCard day={today} /></Card>
+      {past.length > 0 && (
+        <Card>
+          <h2 className="font-serif text-2xl">Önceki cevapların</h2>
+          <ol className="divide-y divide-rule">
+            {past.map((a) => (
+              <li key={a.id} className="py-4">
+                <p className="text-sm text-soft">{formatDay(a.date)}</p>
+                <p className="font-medium">{a.question}</p>
+                <p className="mt-1 font-serif text-lg break-words whitespace-pre-wrap">{a.text}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+    </Page>
+  )
+}
+

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Confirm } from '../components/ui'
+import { DayRecords } from '../components/DayRecords'
 import { ActionFields, EveningFields, SaveStatus, Unreadable } from '../components/DayFields'
 import { deleteEntry, getGoalForDay } from '../lib/db'
 import { formatDay, type DayKey } from '../lib/dates'
@@ -50,6 +51,7 @@ function Page({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => vo
       <ActionFields entry={entry} change={change} />
       <EveningFields entry={entry} change={change} obstacle={goal.obstacle} plan={planOn(goal, day)} />
       <SaveStatus status={status} retry={retry} />
+      <DayRecords day={day} />
       {!isBlank(entry) && <Button kind="quiet" onClick={() => setAsking(true)}>Bu günü sil</Button>}
       {notDeleted && <p role="alert" className="text-alert">Silinemedi. Lütfen tekrar dene.</p>}
       {asking && (
@@ -60,7 +62,7 @@ function Page({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => vo
           onConfirm={remove}
           onCancel={() => setAsking(false)}
         >
-          {formatDay(day)} için yazdığın her şey silinir. Bu geri alınamaz.
+          {formatDay(day)} sayfasındaki adım, kanıt, ruh hâli ve notlar silinir. Alışkanlık işaretlerin kalır. Bu geri alınamaz.
         </Confirm>
       )}
     </div>

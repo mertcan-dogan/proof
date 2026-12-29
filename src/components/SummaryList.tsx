@@ -10,7 +10,7 @@ export function SummaryList({ summary: s }: { summary: Summary }) {
       note: s.partly ? `${s.yes} evet, ${s.partly} kısmen` : undefined,
     },
     {
-      label: 'Ortalama ruh halim',
+      label: 'Ortalama ruh hâlim',
       value: s.mood === null ? 'Kayıt yok' : `${oneDecimal.format(s.mood)} / 5`,
       note: s.mood === null ? undefined : `${s.moodDays} günün ortalaması`,
     },

@@ -1,47 +1,30 @@
-import { isDayKey } from './dates'
+import { BackupError, damaged, day, filled, flag, list, object, orNull, text, time, type Loose } from './read'
+import { readRecord, type AnyRecord } from './records'
 import {
   emptyEntry, emptyFinalReview, emptyReview, type Did, type Entry, type Goal, type IfThenPlan,
   type Review,
 } from './types'
 
+export { BackupError } from './read'
+
 export interface JournalData {
   goals: Goal[]
   entries: Entry[]
   reviews: Review[]
+  records: AnyRecord[]
 }
 
 export interface Backup extends JournalData {
   app: 'proof'
-  format: 1
+  format: 2
   exportedAt: string
 }
 
-export type BackupProblem = 'not-proof' | 'newer' | 'damaged'
-
-export class BackupError extends Error {
-  constructor(readonly problem: BackupProblem) {
-    super(`Backup file problem: ${problem}`)
-  }
-}
-
 export function toBackup(data: JournalData, now = new Date()): Backup {
-  return { app: 'proof', format: 1, exportedAt: now.toISOString(), ...data }
+  return { app: 'proof', format: 2, exportedAt: now.toISOString(), ...data }
 }
 
-const damaged = (): never => {
-  throw new BackupError('damaged')
-}
-
-type Loose = Record<string, unknown>
-const object = (v: unknown): Loose =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Loose) : damaged()
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : damaged())
-const text = (v: unknown): string => (typeof v === 'string' ? v : damaged())
-const filled = (v: unknown): string => text(v) || damaged()
-const day = (v: unknown): string => (isDayKey(v) ? v : damaged())
-const time = (v: unknown): string => (Number.isNaN(Date.parse(text(v))) ? damaged() : text(v))
-const yesNoOrBlank = (v: unknown): boolean | null =>
-  v === null || typeof v === 'boolean' ? v : damaged()
+const yesNoOrBlank = orNull(flag)
 
 /** Every key of the template, each one a string. */
 function texts<T extends object>(template: T, v: Loose): T {
@@ -74,7 +57,7 @@ function readEntry(value: unknown): Entry {
     date: day(v.date),
     goalId: text(v.goalId),
     ...texts({ action, whenWhere, proof, notes }, v),
-    pictured: typeof v.pictured === 'boolean' ? v.pictured : damaged(),
+    pictured: flag(v.pictured),
     did: v.did === null || ['yes', 'partly', 'no'].includes(v.did as string) ? (v.did as Did | null) : damaged(),
     obstacleShowed: yesNoOrBlank(v.obstacleShowed),
     usedPlan: yesNoOrBlank(v.usedPlan),
@@ -105,18 +88,21 @@ export function readBackup(contents: string): Backup {
     throw new BackupError('not-proof')
   }
   const v = raw as Loose
-  if (typeof v.format === 'number' && v.format > 1) throw new BackupError('newer')
-  if (v.format !== 1) damaged()
+  if (typeof v.format === 'number' && v.format > 2) throw new BackupError('newer')
+  if (v.format !== 1 && v.format !== 2) damaged()
 
   const goals = list(v.goals).map(readGoal)
   const entries = list(v.entries).map(readEntry)
   const reviews = list(v.reviews).map(readReview)
+  // The first format had no records.
+  const records = v.format === 1 ? [] : list(v.records).map(readRecord)
   noRepeats(goals.map((g) => g.id))
+  noRepeats(records.map((r) => r.id))
   noRepeats(entries.map((e) => e.date))
   noRepeats(reviews.map((r) => r.week))
   if (goals.filter((g) => g.status === 'active').length > 1) damaged()
   if (entries.length && !goals.length) damaged()
-  return { app: 'proof', format: 1, exportedAt: time(v.exportedAt), goals, entries, reviews }
+  return { app: 'proof', format: 2, exportedAt: time(v.exportedAt), goals, entries, reviews, records }
 }
 
 const WEEK_MS = 7 * 86_400_000

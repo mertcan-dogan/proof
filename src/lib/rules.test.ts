@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import { badgesFor, earned, returnsOf } from './badges'
+import { nudgeFor } from './coach'
+import { addDays } from './dates'
+import { checkId } from './habits'
+import { insightsFor, moodDays } from './insights'
+import type { AnyRecord, Fields, Kind } from './records'
+import { calendarFile } from './reminder'
+import { emptyEntry, type Entry } from './types'
+
+const at = '2027-01-01T08:00:00Z'
+let n = 0
+const rec = <K extends Kind>(type: K, date: string, fields: Partial<Fields<K>>, id = `r${n++}`) =>
+  ({ type, id, date, createdAt: at, updatedAt: at, ...fields }) as unknown as AnyRecord
+const entry = (date: string, changes: Partial<Entry>): Entry => ({ ...emptyEntry, date, goalId: 'g', updatedAt: at, ...changes })
+const habit = rec('habit', '2027-01-04', { name: 'Oku', kind: 'build', tiny: 'bir sayfa', anchor: '', days: [0, 1, 2, 3, 4, 5, 6], plant: 0, order: 0, archived: false }, 'h')
+const checks = (from: string, count: number) =>
+  Array.from({ length: count }, (_, i) => rec('check', addDays(from, i), { habitId: 'h', size: 'full' }, checkId('h', addDays(from, i))))
+const names = (entries: Entry[], records: AnyRecord[] = [], today = '2027-03-01') => earned(badgesFor([], entries, records, today)).map((b) => b.id)
+
+describe('badges', () => {
+  it('starts with none, and each has its own id', () => {
+    expect(names([])).toEqual([])
+    const all = badgesFor([], [], [], '2027-03-01')
+    expect(new Set(all.map((b) => b.id)).size).toBe(all.length)
+  })
+
+  it('rewards coming back and never needs days in a row', () => {
+    expect(returnsOf(new Set(['2027-01-01', '2027-01-04']))).toBe(0)
+    expect(returnsOf(new Set(['2027-01-01', '2027-01-05', '2027-02-01']))).toBe(2)
+    const spread = Array.from({ length: 7 }, (_, i) => entry(addDays('2027-01-01', i * 5), { did: 'yes' }))
+    expect(names(spread)).toEqual(expect.arrayContaining(['muhur-1', 'muhur-7', 'donus-1', 'donus-5']))
+  })
+
+  it('counts a habit by times done', () => {
+    expect(names([], [habit, ...checks('2027-01-04', 20)])).not.toContain('cicek')
+    expect(names([], [habit, ...checks('2027-01-04', 21)])).toContain('cicek')
+  })
+})
+
+describe('suggestions', () => {
+  const today = '2027-01-20'
+  it('says nothing to someone who has just started', () => {
+    expect(nudgeFor([], [], today)).toBeNull()
+  })
+
+  it('offers one new thing at a time, and stays away for a week once put away', () => {
+    const one = [entry('2027-01-19', { did: 'yes' })]
+    expect(nudgeFor(one, [], today)?.id).toBe('new-habit')
+    const seen = rec('seen', today, { badges: [], hidden: [{ date: today, text: 'new-habit' }] })
+    expect(nudgeFor(one, [seen], today)).toBeNull()
+    expect(nudgeFor(one, [seen], addDays(today, 7))?.id).toBe('new-habit')
+  })
+
+  it('puts a waiting letter first', () => {
+    const letter = rec('letter', '2027-01-01', { text: 'x', openOn: today, sealed: true, opened: false }, 'l')
+    expect(nudgeFor([entry('2027-01-19', {})], [letter], today)?.id).toBe('letter-l')
+    expect(nudgeFor([], [letter], addDays(today, -1))).toBeNull()
+  })
+
+  it('suggests a smaller habit only when it rarely happens', () => {
+    expect(nudgeFor([], [habit, ...checks('2027-01-04', 1)], today)?.id).toBe('shrink-h')
+    expect(nudgeFor([], [habit, ...checks('2027-01-04', 16)], today)).toBeNull()
+  })
+
+  it('points to the plan when the obstacle keeps showing up', () => {
+    const days = [17, 18, 19].map((d) => entry(`2027-01-${d}`, { obstacleShowed: true, usedPlan: false }))
+    expect(nudgeFor(days, [], today)).toMatchObject({ id: 'plan', page: 'week' })
+  })
+})
+
+describe('patterns', () => {
+  const days = (count: number, did: Entry['did'], mood: number, from: string) =>
+    Array.from({ length: count }, (_, i) => entry(addDays(from, i), { did, mood }))
+
+  it('needs enough days on both sides', () => {
+    expect(insightsFor([...days(5, 'yes', 5, '2027-01-01'), ...days(4, 'no', 2, '2027-02-01')], [])).toEqual([])
+    const found = insightsFor([...days(5, 'yes', 5, '2027-01-01'), ...days(5, 'no', 2, '2027-02-01')], [])
+    expect(found.map((f) => f.id)).toEqual(['step'])
+    expect(found[0]!.title).toContain('daha iyi')
+  })
+
+  it('stays quiet about small differences and says so when lower', () => {
+    expect(insightsFor([...days(6, 'yes', 4, '2027-01-01'), ...days(6, 'no', 4, '2027-02-01')], [])).toEqual([])
+    expect(insightsFor([...days(6, 'yes', 2, '2027-01-01'), ...days(6, 'no', 4, '2027-02-01')], [])[0]!.title).toContain('daha düşük')
+  })
+
+  it('lines moods up with their days', () => {
+    expect(moodDays([entry('2027-01-02', { mood: 4 })], '2027-01-03', 3)).toEqual([null, 4, null])
+  })
+})
+
+describe('calendar reminder', () => {
+  const file = calendarFile([{ id: 'a', time: '08:05', title: 'Proof: bugünkü adımını seç; şimdi, burada ve sakin sakin başla' }, { id: 'b', time: '23:55', title: 'x' }], '2027-01-04', new Date('2027-01-04T10:11:12.345Z'))
+  it('rings daily by the local clock', () => {
+    expect(file).toContain('DTSTART:20270104T080500\r\n')
+    expect(file).toContain('DTEND:20270104T081500\r\n')
+    expect(file).toContain('DTEND:20270104T235900\r\n') // Never past midnight.
+    expect(file).toContain('DTSTAMP:20270104T101112Z\r\n')
+    expect(file.match(/RRULE:FREQ=DAILY/g)).toHaveLength(2)
+    expect(file.match(/TRIGGER:PT0M/g)).toHaveLength(2)
+  })
+  it('keeps every line short enough and escapes what must be', () => {
+    for (const line of file.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+    expect(file.replace(/\r\n /g, '')).toContain('seç\\; şimdi\\, burada')
+  })
+})

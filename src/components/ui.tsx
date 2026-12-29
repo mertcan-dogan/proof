@@ -48,12 +48,21 @@ export function Field({
     const el = box.current
     if (!el) return
     const fit = () => {
+      // Under another page it has no size to measure.
+      if (el.offsetWidth === 0 && window.ResizeObserver) return
       el.style.height = 'auto'
       el.style.height = `${el.scrollHeight + 1}px`
     }
     fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
+    if (!window.ResizeObserver) return
+    let width = el.offsetWidth
+    const watch = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return
+      width = el.offsetWidth
+      fit()
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
   }, [value])
 
   return (

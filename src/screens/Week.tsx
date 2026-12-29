@@ -6,6 +6,7 @@ import { SummaryList } from '../components/SummaryList'
 import {
   getAllEntries, getPlanDraft, getReview, savePlanDraft, saveReview, updateGoal,
 } from '../lib/db'
+import { WeekRecords } from '../components/WeekRecords'
 import { addDays, formatDay, formatWeek, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
 import { stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
@@ -42,8 +43,7 @@ export function Week({
 
   return (
     <div>
-      <h1 className="font-serif text-4xl">Haftan</h1>
-      <div className="mt-4 flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <StepButton label="Önceki hafta" sign="‹" disabled={week <= firstWeek} onClick={() => setWeek(addDays(week, -7))} />
         <div aria-live="polite" className="text-center">
           <h2 className="font-serif text-2xl">{formatWeek(week)}</h2>
@@ -54,6 +54,7 @@ export function Week({
 
       <Days week={week} entries={entries} />
       <SummaryList summary={summariseWeek(entries, week)} />
+      <WeekRecords week={week} goalId={goal.id} />
       <Questions key={week} week={week} goalId={goal.id} />
       <PlanSection goal={goal} onGoalChange={onGoalChange} />
     </div>

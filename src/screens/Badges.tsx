@@ -1,0 +1,116 @@
+import { useEffect } from 'react'
+import { BadgeArt } from '../components/BadgeArt'
+import { useCelebrate } from '../components/Celebrate'
+import { Bar, LineChart } from '../components/charts'
+import { Unreadable } from '../components/DayFields'
+import { Card, Empty, Page } from '../components/Page'
+import { activeDays, badgesFor, earned, isEarned } from '../lib/badges'
+import { addDays, formatDay } from '../lib/dates'
+import { insightsFor, moodDays } from '../lib/insights'
+import { useSettledTimer } from '../lib/focusTimer'
+import { useSeen } from '../lib/seen'
+import { useStore } from '../lib/store'
+import type { Goal } from '../lib/types'
+import { useEntries } from '../lib/useEntries'
+import { useToday } from '../lib/useToday'
+
+export function BadgesPage({ goals }: { goals: Goal[] }) {
+  const store = useStore()
+  const today = useToday()
+  const { badges } = useSeen()
+  const { entries, failed, load } = useEntries()
+  if (failed) return <Unreadable retry={load} />
+  if (!entries) return null
+  const all = badgesFor(goals, entries, store.all, today)
+  const won = earned(all, badges).length
+  return (
+    <Page title="Rozetler" lead="Hiçbiri için günleri art arda tamamlaman gerekmez. Ara vermek rozetlerini eksiltmez.">
+      <p className="font-serif text-2xl">{won} / {all.length} rozet</p>
+      <ul className="grid grid-cols-2 gap-3">
+        {all.map((b, i) => {
+          const has = isEarned(b, badges)
+          return (
+            <li key={b.id} className="flex flex-col items-center rounded-2xl bg-raised p-4 text-center shadow-card">
+              <BadgeArt index={i} won={has} />
+              <span className="mt-3 font-serif text-lg leading-tight">{b.name}</span>
+              <span className="mt-1 text-sm text-soft">{b.about}</span>
+              {!has && b.need > 1 && (
+                <span className="mt-auto w-full pt-3">
+                  <Bar value={b.have} max={b.need} />
+                  <span className="mt-1 block text-sm text-soft">{b.have} / {b.need}</span>
+                </span>
+              )}
+              {!has && b.need === 1 && <span className="sr-only">Henüz kazanılmadı</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </Page>
+  )
+}
+
+/** On every page: announces newly earned badges once, and finishes a focus timer that ran out. */
+export function Watcher({ goals }: { goals: Goal[] }) {
+  const store = useStore()
+  const today = useToday()
+  const { entries } = useEntries()
+  const { badges, setBadges } = useSeen()
+  const celebrate = useCelebrate()
+  useSettledTimer()
+  useEffect(() => {
+    if (!entries) return
+    const all = badgesFor(goals, entries, store.all, today)
+    const fresh = earned(all).filter((b) => !badges?.includes(b.id))
+    if (!fresh.length) return
+    // Waits a moment so the badge follows the thing that earned it.
+    const t = setTimeout(() => {
+      setBadges([...(badges ?? []), ...fresh.map((b) => b.id)])
+      const first = fresh[0]!
+      celebrate({
+        art: <BadgeArt index={all.indexOf(first)} won className="size-16" />,
+        title: fresh.length === 1 ? `Rozet: ${first.name}` : `${fresh.length} rozet kazandın`,
+        text: fresh.length === 1 ? first.about : `${fresh.slice(0, 3).map((b) => b.name).join(', ')}${fresh.length > 3 ? ` ve ${fresh.length - 3} tane daha` : ''}`,
+      })
+    }, 900)
+    return () => clearTimeout(t)
+  }, [entries, store.all, goals, today, badges, setBadges, celebrate])
+  return null
+}
+
+export function InsightsPage() {
+  const store = useStore()
+  const today = useToday()
+  const { entries, failed, load } = useEntries()
+  if (failed) return <Unreadable retry={load} />
+  if (!entries) return null
+  const found = insightsFor(entries, store.all)
+  const moods = moodDays(entries, today, 28)
+  const noted = moods.filter((m) => m !== null).length
+  const days = activeDays(entries, store.all)
+  return (
+    <Page title="İpuçları" lead="Kayıtlarında birlikte görülen şeyler. Biri diğerine neden oluyor anlamına gelmez, yalnızca denemeye değer ipuçlarıdır.">
+      <Card>
+        <h2 className="font-serif text-2xl">Son 28 gün</h2>
+        <ul aria-hidden className="mt-3 grid grid-cols-14 gap-1.5">
+          {Array.from({ length: 28 }, (_, i) => addDays(today, i - 27)).map((d) => (
+            <li key={d} className={`aspect-square rounded-md ${days.has(d) ? 'bg-leaf' : 'bg-rule'}`} />
+          ))}
+        </ul>
+        <p className="mt-3 text-soft">{moods.map((_, i) => addDays(today, i - 27)).filter((d) => days.has(d)).length} günde kendin için bir şey yaptın.</p>
+      </Card>
+      {noted >= 2 && (
+        <Card>
+          <h2 className="font-serif text-2xl">Ruh hâlin</h2>
+          <div className="mt-3"><LineChart values={moods} min={1} max={5} label={`Son 28 günde ${noted} günün ruh hâli`} start={formatDay(addDays(today, -27))} end="Bugün" /></div>
+        </Card>
+      )}
+      {found.map((i) => (
+        <Card key={i.id}>
+          <h2 className="font-serif text-2xl leading-tight break-words">{i.title}</h2>
+          <p className="mt-2">{i.text}</p>
+        </Card>
+      ))}
+      {found.length === 0 && <Empty>İpucu görmek için biraz daha kayıt gerekiyor. İki haftalık ruh hâli ve adım kaydı iyi bir başlangıçtır.</Empty>}
+    </Page>
+  )
+}

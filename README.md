@@ -14,13 +14,27 @@ Open your app's web address on your iPhone **in Safari**, then
 Do this *before* writing anything: Safari and the home-screen app keep separate
 journals.
 
+## What is in it
+
+- **Bugün** (Today): one small step in the morning, four short questions in the
+  evening, this week's target and today's habits.
+- **Alışkanlık** (Habits): habits to build or leave behind. Each grows a plant
+  that never wilts.
+- **Gelişim** (Growth): character missions, tools for weighing thoughts, letters
+  to your future self, seven-stop courses, focus timer, breathing, hard moments.
+- **Geçmiş** (Past): calendar, search and the weekly review.
+- **İlerleme** (Progress): evidence, badges, patterns, reminders and backup.
+
+Only Today is needed. Everything else is optional.
+
 ## Back up
 
 1. In the app: **İlerleme > Yedekleme > Yedek dosyası oluştur**.
 2. On iPhone choose **Dosyalar'a Kaydet** (Save to Files) and pick iCloud Drive.
 
 The app reminds you when 7 days have passed. The file is not encrypted, so
-anyone who opens it can read it. Never add it to this project folder's code.
+anyone who opens it can read it. It holds everything in the app. *Okunabilir
+kopya al* makes a text file for reading only; it cannot be restored. Never add it to this project folder's code.
 
 **To restore:** *Yedekleme > Yedek dosyası seç*. On a new phone, use *Yedeğim
 var, geri yükle* on the first screen. Restoring replaces the journal on that
@@ -57,4 +71,7 @@ güncelle**. Your entries are kept.
 - `src/lib/dates.ts` holds all date rules: Europe/London, days change at 3am.
 - `src/lib/db.ts` is the only code that touches storage (IndexedDB). To change
   the stored shape, raise the version there and only ever add steps.
+- `src/lib/records.ts` defines habits, missions, thoughts and the rest. New
+  fields need a default, because records already on the phone lack them.
+- `src/content/` holds the traits, missions, questions and courses.
 - `src/lib/backup.ts` defines and checks the backup file format.

@@ -115,9 +115,9 @@ export function EveningFlow({
           <>
             {title(entry.did === 'no' ? 'Yazmak istediğin küçük bir şey var mı?' : 'Kanıtın ne?')}
             <Field
-              label="Bugün bunu şöyle kanıtladım"
+              label={entry.did === 'no' ? 'Bugünden küçük bir şey' : 'Bugün bunu şöyle kanıtladım'}
               hint={entry.did === 'no' ? 'Yoksa boş bırakabilirsin.' : 'Tek cümle yeter.'}
-              placeholder="Dağınık da olsa bir paragraf yazdım"
+              placeholder={entry.did === 'no' ? 'Erken yattım' : 'Dağınık da olsa bir paragraf yazdım'}
               value={entry.proof}
               onChange={(proof) => change({ proof })}
             />
@@ -151,7 +151,7 @@ export function EveningFlow({
           <>
             {title('Bugün nasıl hissediyorsun?')}
             <div>
-              <div role="group" aria-label="Ruh halim" className="flex gap-2">
+              <div role="group" aria-label="Ruh hâlim" className="flex gap-2">
                 {[1, 2, 3, 4, 5].map((mood) => (
                   <button
                     key={mood}
@@ -196,7 +196,7 @@ function Closed({
     ['Kanıtım', entry.proof.trim(), 1],
     ['Engel', entry.obstacleShowed === null ? '' : !entry.obstacleShowed ? 'Çıkmadı'
       : entry.usedPlan ? 'Çıktı, planımı uyguladım' : 'Çıktı', 2],
-    ['Ruh halim', entry.mood !== null && <><Face mood={entry.mood} /><span className="sr-only">5 üzerinden {entry.mood}</span></>, LAST],
+    ['Ruh hâlim', entry.mood !== null && <><Face mood={entry.mood} /><span className="sr-only">5 üzerinden {entry.mood}</span></>, LAST],
     ['Notlar', entry.notes.trim(), LAST],
   ]
   return (

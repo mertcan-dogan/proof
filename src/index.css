@@ -17,10 +17,20 @@
   --color-stamp-2: light-dark(#b23c2b, #f0a08f);
   --color-stamp-3: light-dark(#2b6e54, #8dceb0);
   --color-stamp-4: light-dark(#7a3f7c, #d9a8db);
+  --color-leaf: light-dark(#4f8a68, #7fbf9c);
+  --color-leaf-ink: light-dark(#2f6b4a, #8dceb0);
+  --color-stem: light-dark(#3d6e53, #64a182);
+  --color-soil: light-dark(#a58d74, #6b5a49);
+  --color-sun: light-dark(#e0a93b, #f0c66a);
+  --color-bloom: light-dark(#d9822b, #f0b070);
   --shadow-card: 0 1px 2px rgb(20 28 50 / 0.06), 0 6px 20px rgb(20 28 50 / 0.06);
   --animate-press: press 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   --animate-ripple: ripple 0.9s 0.25s ease-out both;
   --animate-rise: rise 0.35s ease-out both;
+  --animate-toast: toast 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  --animate-fall: fall 1.8s ease-in both;
+  --animate-breathe: breathe 10s ease-in-out infinite;
+  --animate-grow: grow 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Charter, Georgia, serif;
   --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -52,6 +62,22 @@
 }
 @keyframes rise {
   0% { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(24px) scale(0.96); }
+}
+@keyframes fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(540deg); }
+}
+/* Four seconds in, six out. */
+@keyframes breathe {
+  0%, 100% { transform: scale(0.45); }
+  40% { transform: scale(1); }
+}
+@keyframes grow {
+  0% { transform: scale(0.6); }
 }
 
 @media (prefers-reduced-motion: reduce) {

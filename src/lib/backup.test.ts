@@ -45,7 +45,7 @@ describe('export and import', () => {
 
   it('can undo an import', async () => {
     const original = await fillJournal()
-    await replaceAllData({ goals: [], entries: [], reviews: [] }, '2027-01-01T00:00:00Z')
+    await replaceAllData({ goals: [], entries: [], reviews: [], records: [] }, '2027-01-01T00:00:00Z')
     expect((await getAllData()).entries).toEqual([])
     await undoImport()
     expect(await getAllData()).toEqual(original)
@@ -74,7 +74,7 @@ describe('checking a backup file', () => {
       return problemWith(JSON.stringify(copy))
     }
     expect(change(() => {})).toBe('accepted')
-    expect(change((b) => (b.format = 2))).toBe('newer')
+    expect(change((b) => (b.format = 3))).toBe('newer')
     expect(change((b) => delete b.entries)).toBe('damaged')
     expect(change((b) => (b.entries[0].date = '2027-02-30'))).toBe('damaged')
     expect(change((b) => (b.entries[0].mood = 9))).toBe('damaged')

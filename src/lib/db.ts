@@ -2,6 +2,7 @@ import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { JournalData } from './backup'
 import type { DayKey } from './dates'
 import { activeGoal, goalFor } from './goals'
+import type { AnyRecord } from './records'
 import {
   emptyEntry, emptyFinalReview, emptyReview, type Entry, type EntryFields, type FinalReviewFields, type Goal, type GoalFields,
   type IfThenPlan, type Review, type ReviewFields,
@@ -11,6 +12,8 @@ interface ProofDb extends DBSchema {
   goals: { key: string; value: Goal }
   entries: { key: DayKey; value: Entry }
   reviews: { key: DayKey; value: Review }
+  /** Habits, missions, thoughts and the rest. See records.ts. */
+  records: { key: string; value: AnyRecord }
   /** Small one-off values, such as the unfinished setup form. */
   kv: { key: string; value: unknown }
 }
@@ -20,7 +23,7 @@ let connection: Promise<IDBPDatabase<ProofDb>> | null = null
 
 function db(): Promise<IDBPDatabase<ProofDb>> {
   if (!connection) {
-    connection = openDB<ProofDb>(DB_NAME, 2, {
+    connection = openDB<ProofDb>(DB_NAME, 3, {
       // Each step only adds, so existing entries are never touched.
       upgrade(d, from) {
         if (from < 1) {
@@ -29,6 +32,7 @@ function db(): Promise<IDBPDatabase<ProofDb>> {
           d.createObjectStore('kv')
         }
         if (from < 2) d.createObjectStore('reviews', { keyPath: 'week' })
+        if (from < 3) d.createObjectStore('records', { keyPath: 'id' })
       },
       // Let a newer version of the app in another tab upgrade the database.
       blocking(_current, _blocked, event) {
@@ -150,6 +154,9 @@ export async function getGoalForDay(date: DayKey): Promise<Goal | null> {
   return goals.find((g) => g.id === entry?.goalId) ?? goalFor(goals, date)
 }
 
+/** Told whenever a day has been saved, so badges can be worked out again. */
+export const ENTRY_SAVED = 'proof-entry-saved'
+
 /**
  * Saves only the fields that changed, reading and writing in one transaction,
  * so a second open window can't wipe out fields it never touched.
@@ -167,6 +174,7 @@ export async function saveEntry(
     updatedAt: new Date().toISOString(),
   }
   await Promise.all([tx.store.put(entry), tx.done])
+  window.dispatchEvent(new Event(ENTRY_SAVED))
   return entry
 }
 
@@ -189,6 +197,24 @@ export async function saveReview(
     updatedAt: new Date().toISOString(),
   }
   await Promise.all([tx.store.put(review), tx.done])
+}
+
+// Records
+
+export async function getRecords(): Promise<AnyRecord[]> {
+  return (await db()).getAll('records')
+}
+
+/** Saves only what changed on top of what is stored, or the whole record if it is new. */
+export async function saveRecord(record: AnyRecord, changes: object): Promise<void> {
+  const tx = (await db()).transaction('records', 'readwrite')
+  const before = await tx.store.get(record.id)
+  await Promise.all([tx.store.put(before ? { ...before, ...changes } : record), tx.done])
+}
+
+export async function deleteRecords(ids: string[]): Promise<void> {
+  const tx = (await db()).transaction('records', 'readwrite')
+  await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done])
 }
 
 // An unfinished change to the if-then plan
@@ -228,13 +254,14 @@ const BEFORE_IMPORT = 'beforeImport'
 type Undo = { data: JournalData; lastBackup: string | null }
 
 export async function getAllData(): Promise<JournalData> {
-  const tx = (await db()).transaction(['goals', 'entries', 'reviews'])
-  const [goals, entries, reviews] = await Promise.all([
+  const tx = (await db()).transaction(['goals', 'entries', 'reviews', 'records'])
+  const [goals, entries, reviews, records] = await Promise.all([
     tx.objectStore('goals').getAll(),
     tx.objectStore('entries').getAll(),
     tx.objectStore('reviews').getAll(),
+    tx.objectStore('records').getAll(),
   ])
-  return { goals, entries, reviews }
+  return { goals, entries, reviews, records }
 }
 
 export async function getLastBackup(): Promise<string | null> {
@@ -246,7 +273,9 @@ export async function setLastBackup(at: string): Promise<void> {
 }
 
 export async function getUndoData(): Promise<JournalData | null> {
-  return ((await (await db()).get('kv', BEFORE_IMPORT)) as Undo | undefined)?.data ?? null
+  const data = ((await (await db()).get('kv', BEFORE_IMPORT)) as Undo | undefined)?.data
+  // Kept by an older version, before there were records.
+  return data ? { ...data, records: data.records ?? [] } : null
 }
 
 /**
@@ -254,16 +283,20 @@ export async function getUndoData(): Promise<JournalData | null> {
  * changes. What was here before is kept so the swap can be undone.
  */
 async function swapData(next: JournalData, lastBackup: string | null, keepUndo: boolean) {
-  const tx = (await db()).transaction(['goals', 'entries', 'reviews', 'kv'], 'readwrite')
+  const tx = (await db()).transaction(['goals', 'entries', 'reviews', 'records', 'kv'], 'readwrite')
   const goals = tx.objectStore('goals')
   const entries = tx.objectStore('entries')
   const reviews = tx.objectStore('reviews')
+  const records = tx.objectStore('records')
   const kv = tx.objectStore('kv')
   const before: Undo = {
-    data: { goals: await goals.getAll(), entries: await entries.getAll(), reviews: await reviews.getAll() },
+    data: {
+      goals: await goals.getAll(), entries: await entries.getAll(), reviews: await reviews.getAll(),
+      records: await records.getAll(),
+    },
     lastBackup: ((await kv.get(LAST_BACKUP)) as string | undefined) ?? null,
   }
-  const hadData = before.data.goals.length + before.data.entries.length > 0
+  const hadData = before.data.goals.length + before.data.entries.length + before.data.records.length > 0
   const work: Promise<unknown>[] = []
   const add = (p: Promise<unknown>) => {
     p.catch(() => {}) // Reported once, through Promise.all below.
@@ -274,9 +307,11 @@ async function swapData(next: JournalData, lastBackup: string | null, keepUndo: 
     add(goals.clear())
     add(entries.clear())
     add(reviews.clear())
+    add(records.clear())
     for (const g of next.goals) add(goals.put(g))
     for (const e of next.entries) add(entries.put(e))
     for (const r of next.reviews) add(reviews.put(r))
+    for (const r of next.records ?? []) add(records.put(r))
     add(kv.delete(SETUP_DRAFT))
     add(kv.delete(PLAN_DRAFT))
     add(lastBackup ? kv.put(lastBackup, LAST_BACKUP) : kv.delete(LAST_BACKUP))

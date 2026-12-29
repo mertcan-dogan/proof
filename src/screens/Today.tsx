@@ -4,10 +4,12 @@ import { SaveStatus, Unreadable } from '../components/DayFields'
 import { EveningFlow } from '../components/EveningFlow'
 import { Moon, Sun } from '../components/icons'
 import { MorningPlan } from '../components/MorningPlan'
+import { TodayExtras } from '../components/TodayExtras'
 import { StampCard } from '../components/Stamp'
 import { backupDue } from '../lib/backup'
 import { getAllEntries, getLastBackup, getReview } from '../lib/db'
 import { goalFor } from '../lib/goals'
+import { useNav } from '../lib/nav'
 import { stampsFor } from '../lib/stamps'
 import { useEntry } from '../lib/useEntry'
 import {
@@ -56,6 +58,7 @@ export function Today({
     }
   }, [])
 
+  const { open } = useNav()
   const goal = goalFor(goals, day)
   if (!goal) return null
 
@@ -69,9 +72,14 @@ export function Today({
 
   return (
     <div onInput={() => (lastTouched.current = Date.now())} onClick={() => (lastTouched.current = Date.now())}>
-      <header>
-        <h1 className="font-serif text-3xl">{formatDay(day)}</h1>
-        <p className="text-soft">{progress}</p>
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-3xl leading-tight">{formatDay(day)}</h1>
+          <p className="text-soft">{progress}</p>
+        </div>
+        <button type="button" onClick={() => open('hard')} className="min-h-11 shrink-0 rounded-full bg-wash px-4 text-pen transition-transform active:scale-95">
+          Zorlanıyorum
+        </button>
       </header>
 
       {current !== day && (
@@ -111,8 +119,8 @@ export function Today({
         day={day} goal={goal} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal}
       />
 
-      {isSunday(day) && <SundayNote key={day} day={day} onReview={onReview} />}
-      <BackupNote key={current} goals={goals} onBackup={onBackup} />
+      {isSunday(day) && <SundayNote key={`sunday ${day}`} day={day} onReview={onReview} />}
+      <BackupNote key={`backup ${current}`} goals={goals} onBackup={onBackup} />
     </div>
   )
 }
@@ -197,7 +205,12 @@ function DayPages({
         />
       )}
       <SaveStatus status={status} retry={retry} />
-      {(phase === 'morning' || !closing) && <StampCard stamps={stamps} />}
+      {(phase === 'morning' || !closing) && (
+        <>
+          <TodayExtras day={day} goal={goal} entries={others} evening={phase === 'evening'} />
+          <div className="mt-4"><StampCard stamps={stamps} /></div>
+        </>
+      )}
     </div>
   )
 }
