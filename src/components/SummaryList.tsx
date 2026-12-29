@@ -22,7 +22,7 @@ export function SummaryList({ summary: s }: { summary: Summary }) {
   return (
     <dl className="mt-6 grid grid-cols-2 gap-3">
       {rows.map((r) => (
-        <div key={r.label} className="flex flex-col-reverse justify-end rounded-2xl bg-raised p-4 shadow-card">
+        <div key={r.label} className="flex flex-col-reverse justify-end last:odd:col-span-2 rounded-2xl bg-raised p-4 shadow-card">
           <dt className="mt-1 leading-snug">
             {r.label}
             {r.note && <span className="mt-1 block text-sm text-soft">{r.note}</span>}

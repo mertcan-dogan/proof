@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { PlanLine } from '../components/DayFields'
+import { Immersive } from '../components/Immersive'
 import { Card, Page, Row } from '../components/Page'
 import { Button, Chips, Choice, Field } from '../components/ui'
 import { chime, readyChime } from '../lib/chime'
@@ -74,22 +75,23 @@ export function BreathPage() {
     )
   }
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center">
+    <Immersive ink={2} center>
       <div className="relative grid aspect-square w-64 max-w-[78vw] place-items-center">
         <span
-          aria-hidden className="absolute size-full animate-breathe rounded-full bg-partly"
+          aria-hidden className="absolute size-full animate-breathe rounded-full bg-rule"
         />
         <p aria-live="polite" className="relative font-serif text-4xl">{inhale ? 'Al' : 'Ver'}</p>
       </div>
       <p aria-hidden className="font-serif text-2xl text-soft tabular-nums">{inhale ? beat + 1 : beat - IN + 1}</p>
       <p role="timer" className="text-soft tabular-nums">{clock(left)}</p>
       <Button kind="quiet" onClick={() => { setEndsAt(null); setDone(passed >= 20) }}>Bitir</Button>
-    </div>
+    </Immersive>
   )
 }
 
 export function FocusPage({ id: start }: { id?: string }) {
   const store = useStore()
+  const { back } = useNav()
   const today = useToday()
   const [running, setRunning] = useState<Running | null>(readRunning)
   const [label, setLabel] = useState(start ?? '')
@@ -111,7 +113,7 @@ export function FocusPage({ id: start }: { id?: string }) {
 
   if (running) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-8 text-center">
+      <Immersive ink={0} center>
         {running.label && <p className="font-serif text-2xl break-words">{running.label}</p>}
         <Dial left={left} total={running.minutes * 60}><p role="timer" tabIndex={-1} ref={startHere} className="font-serif text-6xl tabular-nums outline-none">{clock(left)}</p></Dial>
         <p className="text-soft">Aklın dağılırsa fark et ve geri dön. Dönmek de alıştırmanın bir parçası.</p>
@@ -120,7 +122,8 @@ export function FocusPage({ id: start }: { id?: string }) {
           if (minutesDone >= 1) noteSession(store, running, minutesDone)
           stop()
         }}>Bitir</Button>
-      </div>
+        <Button kind="quiet" onClick={back}>Süre işlerken Proof’a dön</Button>
+      </Immersive>
     )
   }
 
@@ -296,11 +299,11 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
         {over ? <Helped tool={hard.id} /> : endsAt === null ? (
           <Button wide onClick={() => setEndsAt(Date.now() + URGE * 1000)}>Üç dakikayı başlat</Button>
         ) : (
-          <Card className="text-center">
+          <Immersive ink={3} center>
             <Dial left={left} total={URGE}><p role="timer" className="font-serif text-5xl tabular-nums">{clock(left)}</p></Dial>
-            <p aria-live="polite" className="mt-6 min-h-24 font-serif text-2xl leading-snug">{waves[Math.min(waves.length - 1, Math.floor((URGE - left) / (URGE / waves.length)))]}</p>
+            <p aria-live="polite" className="min-h-24 font-serif text-2xl leading-snug">{waves[Math.min(waves.length - 1, Math.floor((URGE - left) / (URGE / waves.length)))]}</p>
             <Button kind="quiet" onClick={() => { setEndsAt(null); setOver(true) }}>Bitir</Button>
-          </Card>
+          </Immersive>
         )}
         {quits.length > 0 && (
           <Card tone="wash">

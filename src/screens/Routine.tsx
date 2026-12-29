@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuiet } from '../components/Celebrate'
 import { habitsFor, useMark } from '../components/HabitList'
+import { Immersive } from '../components/Immersive'
 import { Plant } from '../components/Plant'
 import { Page } from '../components/Page'
 import { Button } from '../components/ui'
@@ -35,7 +35,6 @@ export function RoutinePage({ id }: { id?: string }) {
   }, [at])
 
   const habit = store.of('habit').find((h) => h.id === queue[at])
-  useQuiet(!!habit)
   if (!habit) {
     const done = queue.filter(doneOn).length
     return (
@@ -60,13 +59,13 @@ export function RoutinePage({ id }: { id?: string }) {
     setAt(at + 1)
   }
   return (
-    <div className="flex min-h-[calc(100svh-11rem)] flex-col">
+    <Immersive ink={2}>
       <div role="progressbar" aria-label="Alışkanlıklar" aria-valuemin={1} aria-valuemax={queue.length} aria-valuenow={at + 1} className="flex gap-1.5">
         {queue.map((id, i) => <span key={id} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= at ? 'bg-pen' : 'bg-rule'}`} />)}
       </div>
       <div className="flex justify-end"><Button kind="quiet" onClick={back}>Kapat</Button></div>
       <div key={habit.id} className="flex flex-1 animate-rise flex-col items-center justify-center py-6 text-center">
-        <Plant kind={habit.plant} stage={stageOf(checks.filter((c) => c.habitId === habit.id).length)} className="h-44 w-32" />
+        <Plant kind={habit.plant} stage={stageOf(checks.filter((c) => c.habitId === habit.id).length)} className="paper-colours h-48 w-40 rounded-3xl px-4 pt-4 pb-2" />
         {habit.anchor && <p className="mt-6 text-soft">{habit.anchor}</p>}
         <h1 ref={heading} tabIndex={-1} className="mt-1 font-serif text-4xl leading-tight break-words outline-none">{habit.name}</h1>
       </div>
@@ -75,6 +74,6 @@ export function RoutinePage({ id }: { id?: string }) {
         <button type="button" onClick={() => next('tiny')} className="mt-3 min-h-12 w-full rounded-xl border border-edge px-4 py-3 font-medium break-words text-pen">Küçük hâlini yaptım: {habit.tiny}</button>
       )}
       <p className="mt-2 text-center"><Button kind="quiet" onClick={() => next(null)}>Şimdilik geç</Button></p>
-    </div>
+    </Immersive>
   )
 }

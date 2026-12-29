@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuiet } from './Celebrate'
-import { isStamped, proofOf } from '../lib/stamps'
+import { isStamped } from '../lib/stamps'
+import { sealWords } from '../content/seals'
 import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
 import { Face } from './icons'
@@ -238,11 +239,14 @@ function Closed({
         {count === 0
           ? `${small ? `Adımın olmadı, ama ${small} küçük şey yaptın. ` : ''}Yarın küçük bir adım yeter.`
           : count === 7
-            ? 'Bu 7. mührün ve ilk sıran doldu!'
+            ? 'Bu 7. mührün ve ilk sıran doldu! Sıradaki mührün yeni bir renkte.'
+          : count % 28 === 0
+            ? `Bu ${count}. mührün ve sayfan doldu!`
           : count % 7 === 0
-            ? `Bu ${count}. mührün ve bir sıra daha doldu!`
-            : `Bu ${count}. mührün.${proofOf(entry) ? ' Kanıtı aşağıda.' : ''}`}
+            ? `Bu ${count}. mührün ve bir sıra daha doldu! Sıradaki mührün yeni bir renkte.`
+            : `Bu ${count}. mührün: ${sealWords(stampNumber).name}`}
       </p>
+      {count > 0 && <p className="mt-3 font-serif text-xl leading-snug italic">{sealWords(stampNumber).line}</p>}
       {count > 0 && (
         <p className="mt-4 flex justify-center gap-2">
           {Array.from({ length: 7 }, (_, i) => <span key={i} aria-hidden className={`size-2.5 rounded-full ${i <= stampNumber % 7 ? 'bg-pen' : 'bg-rule'}`} />)}

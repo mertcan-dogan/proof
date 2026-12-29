@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useQuiet } from '../components/Celebrate'
 import { Unreadable } from '../components/DayFields'
+import { Immersive } from '../components/Immersive'
 import { Plant } from '../components/Plant'
-import { Stamp, onInk } from '../components/Stamp'
+import { Stamp } from '../components/Stamp'
 import { Button } from '../components/ui'
 import { formatDay } from '../lib/dates'
 import { stages, tally } from '../lib/habits'
@@ -22,7 +22,6 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   const today = useToday()
   const { entries, failed, load } = useEntries()
   const [at, setAt] = useState(0)
-  useQuiet(true)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     void window.scrollTo(0, 0)
@@ -122,8 +121,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   const toFinal = s.over && goal.status === 'active' && !goal.finalReview?.reached
 
   return (
-    <div key={at} className="fixed inset-0 z-40 overflow-y-auto" style={onInk(at)}>
-    <div className="mx-auto flex min-h-full max-w-xl flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <Immersive key={at} ink={at}>
       <div role="progressbar" aria-label="Hikâye" aria-valuemin={1} aria-valuemax={slides.length} aria-valuenow={at + 1} className="flex gap-1.5">
         {slides.map((s, i) => <span key={s.title} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= at ? 'bg-pen' : 'bg-rule'}`} />)}
       </div>
@@ -136,7 +134,6 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
         {at > 0 && <Button kind="quiet" onClick={() => setAt(at - 1)}>Geri</Button>}
         <div className="flex-1"><Button wide onClick={() => (!last ? setAt(at + 1) : toFinal ? swap('final') : back())}>{!last ? 'Sonraki' : toFinal ? 'Dileğin ne oldu?' : 'Bitir'}</Button></div>
       </div>
-    </div>
-    </div>
+    </Immersive>
   )
 }

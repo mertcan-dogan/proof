@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { sealWords } from '../content/seals'
 import { formatDay } from '../lib/dates'
 import type { Entry } from '../lib/types'
 
@@ -42,7 +43,7 @@ export const grounds = [
 export const onInk = (row: number) => {
   const ink = ['#2c4c86', '#a03224', '#246049', '#6b3471'][row % 4]!
   const white = Object.fromEntries(['ink', 'pen', 'leaf-ink', 'stamp-1', 'stamp-2', 'stamp-3', 'stamp-4'].map((c) => [`--color-${c}`, '#fff']))
-  return { background: grounds[row % 4], color: '#fff', ...white, '--color-soft': '#ffffffe0', '--color-rule': '#ffffff4d', '--color-raised': ink, '--color-on-pen': ink } as CSSProperties
+  return { background: grounds[row % 4], color: '#fff', ...white, '--color-soft': '#ffffffe0', '--color-rule': '#ffffff4d', '--color-edge': '#ffffffb3', '--color-raised': ink, '--color-on-pen': ink } as CSSProperties
 }
 
 export function Stamp({ number, className = '' }: { number: number; className?: string }) {
@@ -101,10 +102,11 @@ export function StampCard({ stamps, earlier = 0 }: { stamps: Entry[]; /** Stamps
       <div aria-live="polite">
         {open && (
           <div className="mt-4 animate-rise rounded-xl bg-wash p-4">
-            <p className="text-soft">{formatDay(open.date)}</p>
+            <p className="text-soft">{formatDay(open.date)}, {sealWords(stamps.indexOf(open)).name}</p>
             <p className="font-serif text-xl break-words whitespace-pre-wrap">
               {open.proof.trim() || open.action.trim() || 'O gün bir adım attın.'}
             </p>
+            <p className="mt-2 text-soft italic">{sealWords(stamps.indexOf(open)).line}</p>
           </div>
         )}
       </div>
