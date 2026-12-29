@@ -33,7 +33,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
 
   const slides: { title: string; body: ReactNode }[] = [
     {
-      title: s.over ? '28 günün hikâyesi' : 'Hikâyen şimdiye kadar',
+      title: s.over ? 'Bu hedefin hikâyesi' : 'Hikâyen şimdiye kadar',
       body: (
         <>
           <p className="text-soft">{formatDay(s.first)} günü şunu diledin</p>
@@ -76,7 +76,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
           {s.missions.slice(0, 2).map((m) => (
             <div key={m.trait}>
               <h2 className="font-serif text-2xl text-pen">{m.trait}, {m.texts.length} görev</h2>
-              <ul className="mt-2 space-y-2 font-serif text-lg">{m.texts.slice(0, 4).map((t) => <li key={t} className="break-words">{t}</li>)}</ul>
+              <ul className="mt-2 space-y-2 font-serif text-lg">{m.texts.slice(0, 4).map((t, i) => <li key={i} className="break-words">{t.note || t.text}{t.note && <span className="block font-sans text-sm text-soft">{t.text}</span>}</li>)}</ul>
             </div>
           ))}
         </div>

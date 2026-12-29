@@ -64,6 +64,7 @@ export function TraitPage({ id }: { id?: string }) {
   const { open } = useNav()
   const [why, setWhy] = useDraft(`why:${id}`, '')
   const [before, setBefore] = useState<number | null>(null)
+  const [again, setAgain] = useState(false)
   const trait = traitOf(id ?? '')
   if (!trait) return <Page title="Bu özellik bulunamadı" />
 
@@ -93,7 +94,7 @@ export function TraitPage({ id }: { id?: string }) {
             </Button>
           </div>
         </Card>
-      ) : (
+      ) : finished.length && !again ? null : (
         <Card>
           <h2 className="font-serif text-2xl">{finished.length ? 'Yeni bir bölüm' : 'Bunun üzerinde çalışmak ister misin?'}</h2>
           <div className="mt-5 space-y-7">
@@ -103,6 +104,7 @@ export function TraitPage({ id }: { id?: string }) {
               wide disabled={before === null}
               onClick={() => {
                 const f = store.add('focus', { trait: trait.id, why: why.trim(), before: before!, after: null, learned: '', endedAt: null })
+                setWhy('')
                 open('mission', f.id)
               }}
             >
@@ -125,6 +127,13 @@ export function TraitPage({ id }: { id?: string }) {
             {finished.filter((f) => f.learned).map((f) => <li key={f.id} className="font-serif text-lg break-words">{f.learned}</li>)}
           </ul>
         </Card>
+      )}
+
+      {!now && finished.length > 0 && !again && (
+        <div className="space-y-1">
+          <Button wide onClick={() => setAgain(true)}>Bu özellikte yeni bölüm</Button>
+          <p className="text-center"><Button kind="quiet" onClick={() => open('traits')}>Başka bir özellik seç</Button></p>
+        </div>
       )}
 
       {missions.length > 0 && (
@@ -243,12 +252,12 @@ function Finish({ focus }: { focus: Focus }) {
   const { swap } = useNav()
   const trait = traitOf(focus.trait)!
   const [after, setAfter] = useState<number | null>(null)
-  const missions = doneMissions(store.of('mission'), focus.id)
+  const missions = doneMissions(store.of('mission'), focus.id).sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt.localeCompare(b.updatedAt))
   return (
     <Page title="Bölümü tamamladın" lead={`${CHAPTER} kez ${trait.identity} biri gibi davrandın. Bu artık bir dilek değil, bir kayıt.`}>
       <Card>
         <ol className="divide-y divide-rule">
-          {missions.map((m) => <li key={m.id} className="py-3 break-words">{m.note || m.text}</li>)}
+          {missions.map((m) => <li key={m.id} className="py-3 break-words"><span className="block text-sm text-soft">{formatDay(m.date)}</span>{m.note || m.text}{m.note && <span className="block text-sm text-soft">{m.text}</span>}</li>)}
         </ol>
       </Card>
       <Card>

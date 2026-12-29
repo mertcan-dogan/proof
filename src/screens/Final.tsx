@@ -9,7 +9,7 @@ import { emptyFinalReview, type FinalReviewFields, type Goal } from '../lib/type
 import { useAutosave } from '../lib/useAutosave'
 
 export const finalQuestions = [
-  ['changed', 'Bu 28 günde ne değişti?'],
+  ['changed', 'Bu hedefte ne değişti?'],
   ['proudest', 'En çok hangi kanıtımla gurur duyuyorum?'],
   ['carry', 'Bir sonraki hedefime ne taşıyacağım?'],
 ] as const
@@ -87,7 +87,7 @@ export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNew
           </>
         ) : <Button wide onClick={() => void fresh()}>Yeni hedef belirle</Button>}
       </Card>
-      <p className="text-center"><Button kind="quiet" onClick={() => open('story', goal.id)}>28 günün hikâyesini izle</Button></p>
+      <p className="text-center"><Button kind="quiet" onClick={() => open('story', goal.id)}>Bu hedefin hikâyesini izle</Button></p>
       {asking && (
         <Confirm title="Yarım kalan hedef silinsin mi?" confirmLabel="Aynı dilekle devam et" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => void again(true)}>
           Yeni hedef sayfasında yazmaya başladığın bir metin var. Aynı dilekle devam edersen onun yerine geçer.

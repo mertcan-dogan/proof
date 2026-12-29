@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { addDays, type DayKey } from '../lib/dates'
+import { addDays, formatDay, type DayKey } from '../lib/dates'
+import type { proofForToday } from '../lib/proofs'
 import { recentAnswers } from '../lib/stamps'
 import type { Entry, EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
@@ -8,14 +9,17 @@ import { Button, Chips, Field } from './ui'
 
 /** Choose one small step; after that, the step itself with a button to say it's done. */
 export function MorningPlan({
-  day, goal, entry, change, others, onEditGoal, onDid,
+  day, goal, entry, change, others, before, onEditGoal, onWish, onDid,
 }: {
   day: DayKey
   goal: Goal
   entry: EntryFields
   change: (changes: Partial<EntryFields>) => void
   others: Entry[]
+  /** Something already done, to read before starting. */
+  before: ReturnType<typeof proofForToday>
   onEditGoal: () => void
+  onWish: () => void
   onDid: () => void
 }) {
   const [writing, setWriting] = useState(!entry.action.trim())
@@ -79,8 +83,17 @@ export function MorningPlan({
         )}
       </section>
 
+      {before && entry.did === null && (
+        <section className="border-l-4 border-leaf py-1 pl-4">
+          <h2 className="text-soft">{before.ago ?? 'Bunu daha önce yaptın'}</h2>
+          <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{before.text}</p>
+          {!before.ago && <p className="text-sm text-soft">{formatDay(before.date)}</p>}
+        </section>
+      )}
+
       {!writing && entry.did === null && (
         <PictureTimer
+          short={others.length > 6}
           action={entry.action}
           plan={goal.plan}
           done={entry.pictured}
@@ -102,6 +115,7 @@ export function MorningPlan({
         </dl>
         <div className="pb-2">
           {goal.status === 'active' && <Button kind="quiet" onClick={onEditGoal}>Hedefi düzenle</Button>}
+          {goal.status === 'active' && others.some((e) => e.goalId === goal.id) && <p><Button kind="quiet" onClick={onWish}>Dileğim gerçekleşti</Button></p>}
         </div>
       </details>
     </div>

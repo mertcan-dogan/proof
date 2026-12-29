@@ -8,8 +8,8 @@ import { StampCard } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
 import { badgesFor, earned } from '../lib/badges'
 import { getAllEntries } from '../lib/db'
-import { GOAL_DAYS, addDays, formatDay, formatFullDay, goalDayNumber, goalEnd, journalDay } from '../lib/dates'
-import { pastGoals } from '../lib/goals'
+import { GOAL_DAYS, formatDay, formatFullDay, goalDayNumber, journalDay } from '../lib/dates'
+import { pastGoals, lastDayOf } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { allProofs } from '../lib/proofs'
 import { isStamped, proofOf, stampNumbers, stampsFor } from '../lib/stamps'
@@ -40,7 +40,7 @@ export function Progress({
   const proofs = allProofs(entries, store.all)
   const past = pastGoals(goals)
   const numbers = stampNumbers(entries)
-  const won = earned(badgesFor(goals, entries, store.all, today), store.of('seen')[0]?.badges)
+  const won = earned(badgesFor(goals, entries, store.all), store.of('seen')[0]?.badges)
 
   return (
     <div>
@@ -132,7 +132,7 @@ function Votes({ entries }: { entries: Entry[] }) {
 function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
   const { open } = useNav()
   const first = entries.reduce((d, e) => (e.date < d ? e.date : d), goal.startDate)
-  const lastDay = addDays(goalEnd(goal.startDate), -1)
+  const lastDay = lastDayOf(goal)
   const proofs = entries.filter(proofOf).length
   const facts = [
     ['Kimliğim', `Ben her gün ${goal.identity} biriyim.`],
@@ -161,7 +161,7 @@ function PastGoal({ goal, entries }: { goal: Goal; entries: Entry[] }) {
           </div>
         ))}
       </dl>
-      <Button kind="quiet" onClick={() => open('story', goal.id)}>Bu 28 günün hikâyesi</Button>
+      <Button kind="quiet" onClick={() => open('story', goal.id)}>Bu hedefin hikâyesi</Button>
       <div className="pb-8"><SummaryList summary={summarise(entries)} /></div>
     </details>
   )

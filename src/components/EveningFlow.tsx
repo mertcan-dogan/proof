@@ -6,7 +6,7 @@ import { PlanLine } from './DayFields'
 import { Face } from './icons'
 import { Moods } from './Moods'
 import { Stamp } from './Stamp'
-import { Button, Field } from './ui'
+import { Button, Choice, Field } from './ui'
 
 const LAST = 3
 const CLOSED = 4
@@ -60,7 +60,7 @@ export function EveningFlow({
   const [offered, setOffered] = useState(false)
   const [pressed, setPressed] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
-  const moved = useRef(false)
+  const moved = useRef(!!just)
 
   // Before painting, so what belongs under a closed day never flashes up.
   useLayoutEffect(() => onStep(step === CLOSED ? 'closed' : step === 0 ? 'first' : 'open'), [step, onStep])
@@ -170,6 +170,13 @@ export function EveningFlow({
             {title('Bugün nasıl hissediyorsun?')}
             <Moods value={entry.mood} onPick={(mood) => change({ mood })} />
             <Field label="Bugünden iyi gelen küçük bir şey" hint="Yoksa boş bırakabilirsin." placeholder="Erken yattım" value={entry.proof} onChange={(proof) => change({ proof })} />
+            <div>
+              <Choice
+                label="Engel ortaya çıktı mı?" value={entry.obstacleShowed} onChange={(obstacleShowed) => change({ obstacleShowed })}
+                options={[{ value: true, label: 'Evet' }, { value: false, label: 'Hayır' }]}
+              />
+              <p className="mt-2 text-sm break-words text-soft">{goal.obstacle}</p>
+            </div>
             <Button wide onClick={next}>Günü kapat</Button>
           </>
         )}

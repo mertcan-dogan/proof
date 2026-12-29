@@ -304,7 +304,7 @@ describe('one week leading to the next', () => {
     expect(await screen.findByRole('heading', { name: '28 günün tamam' })).toBeTruthy()
     expect(await screen.findByText(/3 gün adım attın/)).toBeTruthy()
     await press('Hikâyeni izle')
-    expect(await screen.findByRole('heading', { name: '28 günün hikâyesi' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Bu hedefin hikâyesi' })).toBeTruthy()
   })
 })
 

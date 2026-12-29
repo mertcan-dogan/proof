@@ -93,7 +93,8 @@ export function Setup({
     getEntry(journalDay()).then((e) => { if (live && e?.action.trim() && !readDraft(`first-step:${journalDay()}`, '')) setFirst(e.action.trim()) }, () => {})
     getSetupDraft().catch(() => null).then((draft) => {
       if (!live) return
-      setFields(draft ?? blank)
+      // The first possible day moves on while an unfinished draft waits.
+      setFields(draft && earliest && draft.startDate < earliest ? { ...draft, startDate: earliest } : draft ?? blank)
       // Carry on from the first unanswered question.
       if (draft) {
         const next = stepOf(check(tidy(draft), earliest))

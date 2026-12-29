@@ -1,5 +1,5 @@
 import { addDays, type DayKey } from './dates'
-import { habitStats, stageOf } from './habits'
+import { stageOf } from './habits'
 import { ofKind, type AnyRecord } from './records'
 import { isStamped, proofOf } from './stamps'
 import type { Entry, Goal } from './types'
@@ -17,17 +17,17 @@ export function activeDays(entries: Entry[], records: AnyRecord[]): Set<DayKey> 
   return days
 }
 
-/** Times you came back after three or more quiet days. */
+/** Times you came back after two or more quiet days. One break counts once, however much was paused. */
 export function returnsOf(days: Set<DayKey>): number {
   const sorted = [...days].sort()
-  return sorted.filter((d, i) => i > 0 && d > addDays(sorted[i - 1]!, 3)).length
+  return sorted.filter((d, i) => i > 0 && d > addDays(sorted[i - 1]!, 2)).length
 }
 
 /**
  * Worked out from what was done. None asks for days in a row, and one that has
  * been announced stays earned even if the notes behind it change.
  */
-export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[], today: DayKey): Badge[] {
+export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[]): Badge[] {
   const stamps = entries.filter(isStamped).length
   const proofs = entries.filter(proofOf).length
   const checks = ofKind(records, 'check')
@@ -35,7 +35,7 @@ export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[],
   const best = Math.max(0, ...habits.map((h) => checks.filter((c) => c.habitId === h.id).length))
   const blooming = habits.filter((h) => stageOf(checks.filter((c) => c.habitId === h.id).length) >= 3).length
   const days = activeDays(entries, records)
-  const back = returnsOf(days) + habits.reduce((n, h) => n + habitStats(h, checks, today).returns, 0)
+  const back = returnsOf(new Set(entries.filter(isStamped).map((e) => e.date)))
   const missions = ofKind(records, 'mission').filter((m) => m.done)
   const thoughts = ofKind(records, 'thought').filter((t) => t.done).length
   const experiments = ofKind(records, 'experiment').filter((e) => e.done).length
@@ -71,7 +71,7 @@ export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[],
     b('karar', 'Karar sahibi', 'Bir kararına dönüp baktın.', ofKind(records, 'decision').filter((d) => d.done).length, 1),
     b('iyi-10', 'İyi gözlemci', 'On gün iyi giden şeyleri yazdın.', ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim())).length, 10),
     b('yol', 'Yolcu', 'Bir yolculuğu tamamladın.', ofKind(records, 'course').filter((c) => c.endedAt).length, 1),
-    b('hedef', 'Yeni sayfa', '28 günü bitirip yeni bir hedefe geçtin.', goals.filter((g) => g.status === 'archived').length, 1),
+    b('hedef', 'Yeni sayfa', 'Bir hedefi tamamlayıp yenisine geçtin.', goals.filter((g) => g.status === 'archived').length, 1),
     b('gun-50', 'Elli iyi gün', 'Elli ayrı günde kendin için bir şey yaptın.', days.size, 50),
   ]
 }

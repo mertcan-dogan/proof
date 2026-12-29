@@ -53,7 +53,7 @@ export function Stamp({ number, className = '' }: { number: number; className?: 
 }
 
 /** The goal's page of stamps. Touch one to read that day's proof. */
-export function StampCard({ stamps }: { stamps: Entry[] }) {
+export function StampCard({ stamps, earlier = 0 }: { stamps: Entry[]; /** Stamps from goals before this one. */ earlier?: number }) {
   const [openDate, setOpenDate] = useState<string | null>(null)
   const open = stamps.find((e) => e.date === openDate)
   const places = Math.max(28, Math.ceil(stamps.length / 7) * 7)
@@ -63,7 +63,7 @@ export function StampCard({ stamps }: { stamps: Entry[] }) {
         {stamps.length ? `${stamps.length} mühür topladın` : 'Mühür sayfan'}
       </h2>
       <p className="text-soft">
-        {stamps.length ? 'Kanıtını okumak için bir mühre dokun.' : 'Adım attığın her gün buraya bir mühür basarsın.'}
+        {stamps.length ? 'Kanıtını okumak için bir mühre dokun.' : earlier ? `Yeni sayfa, aynı sen. Önceki ${earlier} mührün de seninle.` : 'Adım attığın her gün buraya bir mühür basarsın.'}
       </p>
       <ul className="-mx-2 mt-4 grid grid-cols-7 gap-0.5">
         {Array.from({ length: places }, (_, i) => {

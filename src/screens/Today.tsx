@@ -10,9 +10,10 @@ import { StampCard } from '../components/Stamp'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
 import { backupDue } from '../lib/backup'
 import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
-import { goalFor } from '../lib/goals'
+import { proofForToday } from '../lib/proofs'
+import { activeGoal, goalFor } from '../lib/goals'
 import { useNav } from '../lib/nav'
-import { stampsFor } from '../lib/stamps'
+import { isStamped, stampsFor } from '../lib/stamps'
 import { useStore } from '../lib/store'
 import { useEntry } from '../lib/useEntry'
 import {
@@ -74,6 +75,7 @@ export function Today({
   if (!goal) return null
 
   const number = goalDayNumber(goal.startDate, day)
+  const coming = activeGoal(goals)
   const progress =
     number < 1
       ? `28 günün ${formatDay(goal.startDate)} günü başlıyor`
@@ -100,6 +102,10 @@ export function Today({
         </div>
       )}
 
+      {coming && coming.id !== goal.id && coming.startDate > day && (
+        <p className="mt-4 rounded-2xl bg-wash p-4 break-words">Yeni hedefin {formatDay(coming.startDate)} günü başlıyor: <span className="font-serif">{coming.wish}</span></p>
+      )}
+
       {number >= GOAL_DAYS && goal.status === 'active' && (
         <FinishCard goal={goal} lastDay={number === GOAL_DAYS} onFinalReview={onFinalReview} />
       )}
@@ -122,7 +128,7 @@ export function Today({
 
       <DayPages
         key={`${day} ${goal.id}`}
-        day={day} goal={goal} number={number} late={clock === 'evening' || current !== day} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal} onGoalChange={onGoalChange}
+        day={day} goal={goal} number={number} late={clock === 'evening' || current !== day} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal} onGoalChange={onGoalChange} onFinalReview={onFinalReview}
         reminders={{ backup, sunday, onBackup, onReview }}
       />
     </div>
@@ -154,10 +160,10 @@ function useSundayReview(day: DayKey): boolean {
 }
 
 function DayPages({
-  day, goal, number, late, phase, onPhase, onEditGoal, onGoalChange, reminders,
+  day, goal, number, late, phase, onPhase, onEditGoal, onGoalChange, onFinalReview, reminders,
 }: {
   day: DayKey; goal: Goal; number: number; late: boolean; phase: Phase; onPhase: (p: Phase) => void
-  onEditGoal: () => void; onGoalChange: () => void; reminders: Reminders
+  onEditGoal: () => void; onGoalChange: () => void; onFinalReview: () => void; reminders: Reminders
 }) {
   const store = useStore()
   const { entry, change, status, retry } = useEntry(day, goal.id)
@@ -180,7 +186,7 @@ function DayPages({
   const stamps = stampsFor([...others, { ...entry, date: day, goalId: goal.id, updatedAt: '' }], goal.id)
 
   const small = store.all.filter((r) => r.date === day && (r.type === 'check' || (r.type === 'mission' && r.done))).length
-  const back = number >= 1 && number < GOAL_DAYS && entry.did === null && hasBeenAway(others, store.all, day)
+  const back = goal.status === 'active' && number >= 1 && (number > 1 || stamps.length > 0) && number < GOAL_DAYS && entry.did === null && hasBeenAway(others, store.all, day)
   const evening = phase === 'evening'
 
   return (
@@ -196,7 +202,7 @@ function DayPages({
       )}
       {phase === 'morning' ? (
         <MorningPlan
-          day={day} goal={goal} entry={entry} change={change} others={others}
+          day={day} goal={goal} entry={entry} change={change} others={others} before={proofForToday(others, store.all, day)} onWish={onFinalReview}
           onEditGoal={onEditGoal}
           onDid={() => {
             if (entry.did === null) {
@@ -221,7 +227,7 @@ function DayPages({
       ) : (
         <>
           <TodayExtras day={day} goal={goal} entries={others} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
-          {(evening || stamps.length === 0) && <div className="mt-4"><StampCard stamps={stamps} /></div>}
+          {(evening || stamps.length === 0) && <div className="mt-4"><StampCard stamps={stamps} earlier={others.filter((e) => e.goalId !== goal.id && isStamped(e)).length} /></div>}
         </>
       )}
     </div>

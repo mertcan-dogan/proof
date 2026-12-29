@@ -14,6 +14,9 @@ import { PlanList } from './Plans'
 import { clock, useCountdown } from '../lib/useCountdown'
 import { useToday } from '../lib/useToday'
 
+/** So a screen reader or keyboard starts at the clock that has just begun. */
+const startHere = (el: HTMLElement | null) => el?.focus({ preventScroll: true })
+
 function Dial({ left, total, children }: { left: number; total: number; children: ReactNode }) {
   return (
     <div className="relative mx-auto grid size-56 place-items-center">
@@ -110,7 +113,7 @@ export function FocusPage({ id: start }: { id?: string }) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-8 text-center">
         {running.label && <p className="font-serif text-2xl break-words">{running.label}</p>}
-        <Dial left={left} total={running.minutes * 60}><p role="timer" className="font-serif text-6xl tabular-nums">{clock(left)}</p></Dial>
+        <Dial left={left} total={running.minutes * 60}><p role="timer" tabIndex={-1} ref={startHere} className="font-serif text-6xl tabular-nums outline-none">{clock(left)}</p></Dial>
         <p className="text-soft">Aklın dağılırsa fark et ve geri dön. Dönmek de alıştırmanın bir parçası.</p>
         <Button kind="quiet" onClick={() => {
           const minutesDone = Math.floor((running.minutes * 60 - left) / 60)

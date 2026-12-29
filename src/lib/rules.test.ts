@@ -6,7 +6,10 @@ import { checkId } from './habits'
 import { insightsFor, moodDays } from './insights'
 import type { AnyRecord, Fields, Kind } from './records'
 import { calendarFile } from './reminder'
-import { emptyEntry, type Entry } from './types'
+import { earliestStart, goalFor } from './goals'
+import { proofForToday } from './proofs'
+import { storyOf } from './story'
+import { emptyEntry, type Entry, type Goal } from './types'
 
 const at = '2027-01-01T08:00:00Z'
 let n = 0
@@ -16,17 +19,17 @@ const entry = (date: string, changes: Partial<Entry>): Entry => ({ ...emptyEntry
 const habit = rec('habit', '2027-01-04', { name: 'Oku', kind: 'build', tiny: 'bir sayfa', anchor: '', days: [0, 1, 2, 3, 4, 5, 6], plant: 0, order: 0, archived: false }, 'h')
 const checks = (from: string, count: number) =>
   Array.from({ length: count }, (_, i) => rec('check', addDays(from, i), { habitId: 'h', size: 'full' }, checkId('h', addDays(from, i))))
-const names = (entries: Entry[], records: AnyRecord[] = [], today = '2027-03-01') => earned(badgesFor([], entries, records, today)).map((b) => b.id)
+const names = (entries: Entry[], records: AnyRecord[] = []) => earned(badgesFor([], entries, records)).map((b) => b.id)
 
 describe('badges', () => {
   it('starts with none, and each has its own id', () => {
     expect(names([])).toEqual([])
-    const all = badgesFor([], [], [], '2027-03-01')
+    const all = badgesFor([], [], [])
     expect(new Set(all.map((b) => b.id)).size).toBe(all.length)
   })
 
   it('rewards coming back and never needs days in a row', () => {
-    expect(returnsOf(new Set(['2027-01-01', '2027-01-04']))).toBe(0)
+    expect(returnsOf(new Set(['2027-01-01', '2027-01-03']))).toBe(0)
     expect(returnsOf(new Set(['2027-01-01', '2027-01-05', '2027-02-01']))).toBe(2)
     const spread = Array.from({ length: 7 }, (_, i) => entry(addDays('2027-01-01', i * 5), { did: 'yes' }))
     expect(names(spread)).toEqual(expect.arrayContaining(['muhur-1', 'muhur-7', 'donus-1', 'donus-5']))
@@ -111,5 +114,52 @@ describe('calendar reminder', () => {
   it('keeps every line short enough and escapes what must be', () => {
     for (const line of file.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
     expect(file.replace(/\r\n /g, '')).toContain('seç\\; şimdi\\, burada')
+  })
+})
+
+describe('proof before a step', () => {
+  const mission = (date: string, note: string) => rec('mission', date, { focusId: 'f', trait: 'cesaret', text: 'Bir soru sor', level: 1, done: true, note, when: '' }, date)
+  it('waits for three, never uses a "Hayır" day, and changes by day', () => {
+    const days = ['2027-01-05', '2027-01-06', '2027-01-07'].map((d, i) => entry(d, { did: 'yes', proof: `Kanıt ${i}` }))
+    const no = entry('2027-01-08', { did: 'no', proof: 'Olmadı' })
+    expect(proofForToday([...days.slice(1), no], [], '2027-01-10')).toBeNull()
+    const seen = Array.from({ length: 6 }, (_, i) => proofForToday([...days, no], [], addDays('2027-01-10', i))!.text)
+    expect(new Set(seen)).toEqual(new Set(['Kanıt 0', 'Kanıt 1', 'Kanıt 2']))
+  })
+  it('prefers what took courage, with the person\'s own words', () => {
+    const days = ['2027-01-05', '2027-01-06'].map((d) => entry(d, { did: 'yes', proof: 'Yazdım' }))
+    const brave = Array.from({ length: 5 }, (_, i) => mission(addDays('2027-01-10', i), 'Sesim titredi ama sordum'))
+    expect(proofForToday(days, brave, '2027-01-20')).toMatchObject({ text: 'Bir soru sor\nSesim titredi ama sordum', ago: null })
+    expect(proofForToday(days, brave, '2027-02-02')).toMatchObject({ text: 'Yazdım', ago: 'Dört hafta önce bugün' })
+  })
+})
+
+describe('after a chapter', () => {
+  it('offers the next one, but only once nothing is running', () => {
+    const over = rec('focus', '2027-01-04', { trait: 'cesaret', why: '', before: 3, after: 6, learned: '', endedAt: at }, 'f')
+    const ids = (records: AnyRecord[]) => nudgeFor([entry('2027-01-05', {})], [{ ...habit, archived: true } as AnyRecord, ...records], '2027-02-10')?.id
+    expect(ids([over])).toBe('new-chapter')
+    expect(ids([over, { ...over, id: 'g', endedAt: null } as AnyRecord])).not.toBe('new-chapter')
+  })
+})
+
+describe('a wish that came true early', () => {
+  const g = (changes: object) => ({ id: 'a', startDate: '2027-01-04', status: 'active', ...changes }) as Goal
+  it('lets the next goal begin tomorrow, and otherwise after the 28 days', () => {
+    expect(earliestStart([g({})], '2027-01-14')).toBe('2027-02-01')
+    expect(earliestStart([g({ finalReview: { reached: 'partly' } })], '2027-01-14')).toBe('2027-02-01')
+    expect(earliestStart([g({ finalReview: { reached: 'yes' } })], '2027-01-14')).toBe('2027-01-15')
+    expect(earliestStart([g({ finalReview: { reached: 'yes' } })], '2027-03-14')).toBe('2027-02-01')
+  })
+  it('keeps the two stories apart', () => {
+    const old = g({ status: 'archived', finalReview: { reached: 'yes' }, updatedAt: '2027-01-14T18:00:00Z' })
+    const entries = [entry('2027-01-05', { did: 'yes', goalId: 'a' }), entry('2027-01-16', { did: 'yes', goalId: 'b' })]
+    const story = storyOf(old, entries, [habit, ...checks('2027-01-14', 4)], '2027-02-20')
+    expect(story.stamps).toHaveLength(1)
+    expect(story.habits[0]!.times).toBe(1)
+    // The day it was closed is still its own; from the next one on the new goal counts, begun or not.
+    const fresh = { ...g({}), id: 'b', startDate: '2027-01-20' } as Goal
+    expect(['2027-01-10', '2027-01-14', '2027-01-15', '2027-01-21'].map((d) => goalFor([old, fresh], d)?.id)).toEqual(['a', 'a', 'b', 'b'])
+    expect(earliestStart([old], '2027-01-25')).toBe('2027-01-15')
   })
 })

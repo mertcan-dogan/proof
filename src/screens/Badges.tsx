@@ -16,12 +16,11 @@ import { useToday } from '../lib/useToday'
 
 export function BadgesPage({ goals }: { goals: Goal[] }) {
   const store = useStore()
-  const today = useToday()
   const { badges } = useSeen()
   const { entries, failed, load } = useEntries()
   if (failed) return <Unreadable retry={load} />
   if (!entries) return null
-  const all = badgesFor(goals, entries, store.all, today)
+  const all = badgesFor(goals, entries, store.all)
   const won = earned(all, badges).length
   return (
     <Page title="Rozetler" lead="Hiçbiri için günleri art arda tamamlaman gerekmez. Ara vermek rozetlerini eksiltmez.">
@@ -52,7 +51,6 @@ export function BadgesPage({ goals }: { goals: Goal[] }) {
 /** On every page: announces newly earned badges once, and finishes a focus timer that ran out. */
 export function Watcher({ goals }: { goals: Goal[] }) {
   const store = useStore()
-  const today = useToday()
   const { entries } = useEntries()
   const { badges, setBadges } = useSeen()
   const celebrate = useCelebrate()
@@ -62,7 +60,7 @@ export function Watcher({ goals }: { goals: Goal[] }) {
     // Waits a moment so the badge follows the thing that earned it, and so
     // nothing is counted while someone is still typing.
     const t = setTimeout(() => {
-      const all = badgesFor(goals, entries, store.all, today)
+      const all = badgesFor(goals, entries, store.all)
       const fresh = earned(all).filter((b) => !badges?.includes(b.id))
       if (!fresh.length) return
       setBadges([...(badges ?? []), ...fresh.map((b) => b.id)])
@@ -74,7 +72,7 @@ export function Watcher({ goals }: { goals: Goal[] }) {
       })
     }, 900)
     return () => clearTimeout(t)
-  }, [entries, store.all, goals, today, badges, setBadges, celebrate])
+  }, [entries, store.all, goals, badges, setBadges, celebrate])
   return null
 }
 

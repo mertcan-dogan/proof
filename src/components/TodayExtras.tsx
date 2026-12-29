@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
 import { courseOf } from '../content/courses'
 import { nudgeFor } from '../lib/coach'
-import { GOAL_DAYS, addDays, formatDay, goalDayNumber, weekOf, type DayKey } from '../lib/dates'
+import { GOAL_DAYS, addDays, goalDayNumber, weekOf, type DayKey } from '../lib/dates'
 import { currentFocus, doneMissions, openMission } from '../lib/growth'
 import { useNav } from '../lib/nav'
 import { useSeen } from '../lib/seen'
@@ -12,8 +12,6 @@ import { GoodCard, QuestionCard } from '../screens/Self'
 import { HabitList, habitsFor } from './HabitList'
 import { Path } from './icons'
 import { Card, Row } from './Page'
-import { allProofs, somePastProofs, type Proof } from '../lib/proofs'
-import { proofFromBefore } from '../lib/story'
 import { TargetCard, targetFor } from './Target'
 import { TraitIcon } from './TraitIcon'
 import { Button } from './ui'
@@ -87,22 +85,19 @@ export function TodayExtras({ day, goal, entries, evening, light, reminders }: {
 
       {evening && <EveningCard day={day} />}
 
-      {!light && <Suggestion day={day} entries={entries} evening={evening} reminders={reminders} />}
+      {!light && <Suggestion day={day} goalId={goal.id} entries={entries} reminders={reminders} />}
     </div>
   )
 }
 
 /** At most one card a day asks for something. What belongs to this very day comes first. */
-function Suggestion({ day, entries, evening, reminders: r }: { day: DayKey; entries: Entry[]; evening: boolean; reminders: Reminders }) {
+function Suggestion({ day, goalId, entries, reminders: r }: { day: DayKey; goalId: string; entries: Entry[]; reminders: Reminders }) {
   const store = useStore()
   const { open } = useNav()
   const { hide } = useSeen()
-  const away = store.of('seen').flatMap((s) => s.hidden).filter((h) => h.date === day).map((h) => h.text)
-  const proofs = allProofs(entries, store.all).filter((p) => !p.id.startsWith('target:'))
-  const lately = entries.filter((e) => e.date < day && e.date >= addDays(day, -4) && e.did).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2)
-  const doubt = !evening && lately.length === 2 && lately.every((e) => e.did === 'no') ? somePastProofs(proofs, 0)[0] : undefined
-  const nudge = nudgeFor(entries, store.all, day)
-  const memory = evening ? null : proofFromBefore(proofs, day)
+  const hidden = store.of('seen').flatMap((s) => s.hidden)
+  const away = (id: string, days: number) => hidden.some((h) => h.text === id && h.date > addDays(day, -days))
+  const nudge = nudgeFor(entries, store.all, day, goalId)
 
   const ask = (id: string, title: string, text: string, button: string, go: () => void) => (
     <Card tone="wash" key={id}>
@@ -114,22 +109,13 @@ function Suggestion({ day, entries, evening, reminders: r }: { day: DayKey; entr
       </div>
     </Card>
   )
-  const past = (when: string, proof: Proof) => (
-    <Card tone="wash">
-      <p className="text-soft">{when}</p>
-      <p className="mt-1 font-serif text-xl leading-snug break-words whitespace-pre-wrap">{proof.text}</p>
-    </Card>
-  )
-
   // Offering a reminder once is enough, whichever way it is answered.
   const offer = nudge && ask(nudge.id, nudge.title, nudge.text, nudge.button, () => { if (nudge.id === 'new-reminder') hide(nudge.id, day); open(nudge.page, nudge.target) })
-  if (nudge?.id.startsWith('letter-')) return offer
-  if (r.sunday && !away.includes('sunday')) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
-  if (r.backup && !away.includes('backup')) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
-  if (doubt) return past(`Bunu sen yaptın, ${formatDay(doubt.date)}`, doubt)
-  if (offer) return offer
-  if (memory) return past(`${memory.ago}${memory.proof.from ? `, ${memory.proof.from}` : ''}`, memory.proof)
-  return null
+  // What was promised for today comes before what can wait.
+  if (nudge && /^(letter|test|decision)-/.test(nudge.id)) return offer
+  if (r.sunday && !away('sunday', 1)) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
+  if (r.backup && !away('backup', 7)) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
+  return offer
 }
 
 const LIKES = 'proof-evening'

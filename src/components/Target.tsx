@@ -8,7 +8,7 @@ import { useReviewChange } from '../lib/useReviewChange'
 import { useCelebrate } from './Celebrate'
 import { Rise } from './icons'
 import { Card } from './Page'
-import { Button, Field } from './ui'
+import { Button, Chips, Field } from './ui'
 
 export const targetId = (goalId: string, week: DayKey) => `target:${goalId}:${week}`
 
@@ -46,7 +46,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
     return (
       <Card>
         <Field label="Bu haftanın tek hedefi" hint="Pazar akşamı “oldu” ya da “olmadı” diyebileceğin bir sonuç." placeholder="İlk iki sahneyi bitirmek" value={text} onChange={setText} />
-        {wanted && !saved && <p className="mt-3 text-soft">Geçen hafta değiştirmek istediğin: <span className="font-serif break-words text-ink">{wanted}</span></p>}
+        {wanted && !saved && !text.trim() && <Chips label="Geçen hafta değiştirmek istediğin" options={[wanted]} onPick={setText} />}
         <div className="mt-4 flex flex-wrap items-center gap-6">
           <Button disabled={!text.trim()} onClick={save}>Hedefim bu</Button>
           <Button kind="quiet" onClick={close}>Vazgeç</Button>

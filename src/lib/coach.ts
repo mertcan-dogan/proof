@@ -1,3 +1,4 @@
+import { courses } from '../content/courses'
 import { addDays, type DayKey } from './dates'
 import { isStamped } from './stamps'
 import { habitStats, type Habit } from './habits'
@@ -12,16 +13,16 @@ export interface Nudge { id: string; title: string; text: string; button: string
  * At most one suggestion for the day, the most useful first. Anything put away
  * stays away for a week.
  */
-export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey): Nudge | null {
+export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: string): Nudge | null {
   const away = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7))
   // Putting one new corner away is an answer for that day, not a call for the next one.
   // So is having begun one: finishing it should not be rewarded with the next.
   const begun = ['profile', 'letter', 'plan', 'course', 'compass', 'belief'].some((t) => records.some((r) => r.type === t && r.date === today))
   const enough = begun || away.some((h) => h.date === today && h.text.startsWith('new-'))
-  return candidates(entries, records, today).find((n) => !away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) ?? null
+  return candidates(entries, records, today, goalId).find((n) => !away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) ?? null
 }
 
-function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generator<Nudge> {
+function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: string): Generator<Nudge> {
   const letter = ofKind(records, 'letter').find((l) => l.sealed && !l.opened && l.openOn <= today)
   if (letter) yield { id: `letter-${letter.id}`, title: 'Geçmişten bir mektubun var', text: 'Kendine yazdığın mektubun günü geldi.', button: 'Mektubu gör', page: 'letter', target: letter.id }
 
@@ -32,7 +33,8 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
   if (decision) yield { id: `decision-${decision.id}`, title: 'Bir kararına dönüp bakma zamanı', text: decision.question, button: 'Karara bak', page: 'decision', target: decision.id }
 
   const recent = entries.filter((e) => e.date < today && e.date >= addDays(today, -7))
-  const plans = recent.filter((e) => e.obstacleShowed)
+  // The plan belongs to this goal, so only its own days can judge it.
+  const plans = recent.filter((e) => e.obstacleShowed && (!goalId || e.goalId === goalId))
   if (plans.length >= 3 && plans.filter((e) => e.usedPlan).length <= 1) {
     yield { id: 'plan', title: 'Engel birkaç gündür karşına çıkıyor', text: 'Şimdiki planın o ana tam uymuyor olabilir. Daha küçük bir “o zaman” dene.', button: 'Plana bak', page: 'week' }
   }
@@ -62,6 +64,10 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
   if (!asked && entries.some(isStamped)) yield { id: 'new-reminder', title: 'Yarın sana hatırlatayım mı?', text: 'Telefonunun takvimine sabah ve akşam için iki kısa uyarı ekleyelim.', button: 'Hatırlatıcı kur', page: 'reminder' }
   if (days >= 1 && !ofKind(records, 'habit').length) yield { id: 'new-habit', title: 'Bir tohum ekmeye ne dersin?', text: 'Adımının yanına iki dakikalık bir alışkanlık koy. Yaptıkça büyüsün.', button: 'Alışkanlık ek', page: 'habitForm' }
   if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
+  // One chapter or walk is over and nothing has taken its place.
+  const focuses = ofKind(records, 'focus'), walks = ofKind(records, 'course')
+  if (focuses.length && !currentFocus(focuses)) yield { id: 'new-chapter', title: 'Sırada hangi yanın var?', text: 'Son bölümün tamam. Yeni bir özellik seç ya da aynısını bir adım ileri götür.', button: 'Özelliklere bak', page: 'traits' }
+  if (walks.length && walks.every((c) => c.endedAt) && courses.some((c) => !walks.some((w) => w.course === c.id))) yield { id: 'new-walk', title: 'Yeni bir yolculuğa ne dersin?', text: 'Son yolculuğun bitti. Yedi yeni durak seni bekliyor.', button: 'Yolculuklara bak', page: 'courses' }
   if (days >= 4 && !ofKind(records, 'profile').length) yield { id: 'new-profile', title: 'Bir yıl sonraki sıradan bir günün nasıl?', text: 'Nereye gittiğini bilmek bugünkü adımı kolaylaştırır.', button: 'Yönümü yaz', page: 'profile' }
   if (days >= 5 && !ofKind(records, 'letter').length) yield { id: 'new-letter', title: '28 gün sonraki sana yaz', text: 'Kısa bir mektup. O gün gelene kadar mühürlü kalır.', button: 'Mektup yaz', page: 'letter' }
   if (days >= 6 && !ofKind(records, 'plan').length) yield { id: 'new-plan', title: 'Seni en çok zorlayan an hangisi?', text: 'O an için şimdiden küçük bir karar ver: eğer olursa, o zaman ne yapacaksın?', button: 'Plan yaz', page: 'plans', target: 'new' }

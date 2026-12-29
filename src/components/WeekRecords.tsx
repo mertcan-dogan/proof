@@ -36,9 +36,9 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
           <h3 className="text-soft">Haftanın hedefi</h3>
           <p className="font-serif text-xl break-words">{target.text}</p>
           <p className={target.done ? 'text-leaf-ink' : 'text-soft'}>{target.done ? 'Tamam' : !past ? 'Hâlâ açık' : now?.text === target.text ? 'Bu hafta sürüyor' : 'Açık kaldı, sorun değil.'}</p>
-          {past && !target.done && (
+          {!target.done && (
             <div className="flex flex-wrap gap-x-6">
-              <Button kind="quiet" onClick={() => store.patch(target, { done: true })}>Aslında oldu</Button>
+              <Button kind="quiet" onClick={() => store.patch(target, { done: true })}>{past ? 'Aslında oldu' : 'Oldu'}</Button>
               {movable && <Button kind="quiet" onClick={() => store.add('target', { goalId: goal.id, text: target.text, done: false }, { id: targetId(goal.id, thisWeek), date: thisWeek })}>Bu haftaya taşı</Button>}
             </div>
           )}
@@ -54,7 +54,7 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
       {missions.length > 0 && (
         <div className="mt-5 first:mt-0">
           <h3 className="text-soft">Karakter görevlerin</h3>
-          <ul className="space-y-1 font-serif text-lg">{missions.map((m) => <li key={m.id} className="break-words">{m.text}</li>)}</ul>
+          <ul className="space-y-1 font-serif text-lg">{missions.map((m) => <li key={m.id} className="break-words">{m.note.trim() || m.text}{m.note.trim() && <span className="block font-sans text-sm text-soft">{m.text}</span>}</li>)}</ul>
         </div>
       )}
       {others.length > 0 && <p className="mt-5 text-soft first:mt-0">{others.map(([name, n]) => `${n} ${name}`).join(', ')}</p>}

@@ -399,7 +399,7 @@ describe('progress', () => {
     await user.click(await screen.findByRole('button', { name: 'Son değerlendirmeyi aç' }))
     await user.click(await screen.findByRole('radio', { name: 'Kısmen' }))
     expect(screen.getByRole('button', { name: 'Aynı dilekle 28 gün daha' })).toBeTruthy()
-    await user.type(await screen.findByLabelText('Bu 28 günde ne değişti?'), 'Daha sakinim')
+    await user.type(await screen.findByLabelText('Bu hedefte ne değişti?'), 'Daha sakinim')
     await screen.findByText('Kaydedildi')
     expect(await getFinalReview(id)).toMatchObject({ changed: 'Daha sakinim', reached: 'partly' })
 

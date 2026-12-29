@@ -6,6 +6,7 @@ import { SummaryList } from '../components/SummaryList'
 import {
   getAllEntries, getPlanDraft, getReview, savePlanDraft, saveReview, updateGoal,
 } from '../lib/db'
+import { goalFor } from '../lib/goals'
 import { WeekRecords } from '../components/WeekRecords'
 import { addDays, formatDay, formatWeek, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
 import { targetFor, targetId } from '../components/Target'
@@ -26,8 +27,8 @@ export function weekToReview(today: DayKey, firstStart: DayKey): DayKey {
 }
 
 export function Week({
-  goal, firstStart, onGoalChange,
-}: { goal: Goal; firstStart: DayKey; onGoalChange: (goal: Goal) => void }) {
+  goal, goals, firstStart, onGoalChange,
+}: { goal: Goal; goals: Goal[]; firstStart: DayKey; onGoalChange: (goal: Goal) => void }) {
   const [today] = useState(() => journalDay())
   const [week, setWeek] = useState(() => weekToReview(today, firstStart))
   const [entries, setEntries] = useState<Entry[] | null>(null)
@@ -43,6 +44,7 @@ export function Week({
   if (!entries) return null
 
   const thisWeek = weekOf(today)
+  const weekGoal = week === thisWeek ? goal : goalFor(goals, addDays(week, 6)) ?? goal
   const firstWeek = weekOf([firstStart, today, ...entries.map((e) => e.date)].reduce((a, b) => (a < b ? a : b)))
 
   return (
@@ -61,7 +63,7 @@ export function Week({
       <SummaryList summary={summariseWeek(entries, week)} />
       <WeekRecords week={week} goal={goal} />
       <Questions key={week} week={week} goalId={goal.id} canAim={addDays(week, 7) < goalEnd(goal.startDate)} />
-      <PlanSection goal={goal} onGoalChange={onGoalChange} />
+      <PlanSection key={weekGoal.id} goal={weekGoal} onGoalChange={onGoalChange} />
     </div>
   )
 }
@@ -137,7 +139,7 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
           <div className="mt-1 flex flex-wrap gap-x-6">
             {(week === thisWeek || running) && canAim && (aim
               ? aim.text === value.change.trim()
-                ? <p className="py-3 text-leaf-ink">{running ? 'Bu haftanın hedefi oldu.' : 'Gelecek haftanın hedefi hazır.'}</p>
+                ? <p className="py-3 text-leaf-ink">{running ? 'Bu haftanın hedefi hazır.' : 'Gelecek haftanın hedefi hazır.'}</p>
                 : !running && <Button kind="quiet" onClick={() => store.patch(aim, { text: value.change.trim() })}>Gelecek haftanın hedefini bununla değiştir</Button>
               : <Button kind="quiet" onClick={() => store.add('target', { goalId, text: value.change.trim(), done: false }, { id: targetId(goalId, next), date: next })}>{running ? 'Bu haftanın hedefi yap' : 'Gelecek haftanın hedefi yap'}</Button>)}
             <Button kind="quiet" onClick={() => open('plans')}>Bunun için bir plan yaz</Button>
@@ -159,10 +161,11 @@ function PlanSection({ goal, onGoalChange }: { goal: Goal; onGoalChange: (goal: 
 
   // Pick up a change that was started but not saved.
   useEffect(() => {
+    if (goal.status !== 'active') return
     let live = true
     getPlanDraft(goal.id).then((d) => { if (live && d) setDraft(d) }, () => {})
     return () => { live = false }
-  }, [goal.id])
+  }, [goal.id, goal.status])
 
   const edit = (changes: Partial<IfThenPlan>) => {
     const next = { ...(draft ?? goal.plan), ...changes }
@@ -209,7 +212,7 @@ function PlanSection({ goal, onGoalChange }: { goal: Goal; onGoalChange: (goal: 
             <Button kind="quiet" onClick={close}>Vazgeç</Button>
           </div>
         </div>
-      ) : (
+      ) : goal.status === 'active' && (
         <Button kind="quiet" onClick={() => setDraft(goal.plan)}>Planı değiştir</Button>
       )}
 

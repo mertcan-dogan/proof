@@ -6,8 +6,8 @@ const SECONDS = 60
 
 /** Counts down from a finish time, so it stays right if the phone sleeps. */
 export function PictureTimer({
-  action, plan, done, onDone,
-}: { action: string; plan: IfThenPlan; done: boolean; onDone: () => void }) {
+  action, plan, done, short, onDone,
+}: { /** Known by now, so one line is enough. */ short: boolean; action: string; plan: IfThenPlan; done: boolean; onDone: () => void }) {
   const [endsAt, setEndsAt] = useState<number | null>(null)
   const [left, setLeft] = useState(SECONDS)
   const finish = useRef(onDone)
@@ -69,6 +69,8 @@ export function PictureTimer({
       </section>
     )
   }
+
+  if (short) return <p className="text-center"><Button kind="quiet" onClick={start}>{done ? 'Bir daha prova et' : '60 saniyelik prova'}</Button></p>
 
   return (
     <section className="rounded-2xl bg-wash p-5">

@@ -5,7 +5,7 @@ import { isBlank, type Entry } from '../lib/types'
 import { Card } from './Page'
 import { Button, Confirm } from './ui'
 
-/** True when nothing was written or done in the last four days, but something was before that. */
+/** True when nothing was written or done in the last three days, but something was before that. */
 export function hasBeenAway(entries: Entry[], records: AnyRecord[], day: DayKey): boolean {
   const last = [
     ...entries.filter((e) => !isBlank(e)).map((e) => e.date),
@@ -13,7 +13,7 @@ export function hasBeenAway(entries: Entry[], records: AnyRecord[], day: DayKey)
     ...records.filter((r) => r.type !== 'target' && r.type !== 'seen').map((r) => r.date),
     ...records.flatMap((r) => (r.type === 'course' ? r.days.map((d) => d.date) : [])),
   ].filter((d) => d < day).sort().at(-1)
-  return last !== undefined && last < addDays(day, -4)
+  return last !== undefined && last < addDays(day, -3)
 }
 
 /** The first page after a break: what is still there, and nothing about what is not. */
@@ -28,7 +28,7 @@ export function WelcomeBack({ stamps, garden, number, onRestart }: {
       <p className="mt-1">{kept ? `${kept[0]!.toLocaleUpperCase('tr')}${kept.slice(1)}` : 'Yazdıkların'} yerinde duruyor. Bugün iki dakikalık bir adım yeter.</p>
       {number > 1 && number < GOAL_DAYS && <Button kind="quiet" onClick={() => setAsking(true)}>28 günümü bugünden başlat</Button>}
       {asking && (
-        <Confirm title="28 gün bugünden başlasın mı?" confirmLabel="Bugünden başlat" cancelLabel="Olduğu gibi kalsın" onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onRestart() }}>
+        <Confirm title="28 günün bugünden başlasın mı?" confirmLabel="Bugünden başlat" cancelLabel="Olduğu gibi kalsın" onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onRestart() }}>
           Hedefin, mühürlerin ve kanıtların aynen kalır. Yalnızca gün sayımı bugün 1. günden başlar.
         </Confirm>
       )}

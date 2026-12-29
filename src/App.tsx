@@ -85,7 +85,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
   // "visit" changes on every tap, so tapping the open tab returns to its start.
   const [at, setAt] = useState<At>({ tab: 'today', visit: 0 })
   const [pages, setPages] = useState<Page[]>([])
-  const scrolled = useRef<number[]>([])
+  const scrolled = useRef<{ y: number; from: Element | null }[]>([])
   const returning = useRef(false)
 
   const go = useCallback((tab: Tab, week?: boolean) => {
@@ -97,7 +97,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
   const nav = useMemo<Nav>(() => ({
     open: (name, id) => {
       if (name === 'week') return go('history', true)
-      scrolled.current.push(window.scrollY)
+      scrolled.current.push({ y: window.scrollY, from: document.activeElement })
       setPages((p) => [...p, { name, id }])
     },
     swap: (name, id) => setPages((p) => [...p.slice(0, -1), { name, id }]),
@@ -120,7 +120,10 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
   }, [])
   useLayoutEffect(() => {
     // Going back returns to the same place; anything else starts at the top.
-    void window.scrollTo(0, returning.current ? (scrolled.current.pop() ?? 0) : 0)
+    const before = returning.current ? scrolled.current.pop() : undefined
+    void window.scrollTo(0, before?.y ?? 0)
+    // With a keyboard, carry on from the row that was opened.
+    if (before?.from instanceof HTMLButtonElement && before.from.isConnected) before.from.focus({ preventScroll: true })
     returning.current = false
   }, [form, at, pages])
 
@@ -180,7 +183,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                   <Progress goal={goal} goals={goals} onBackup={() => setForm('backup')} />
                 ) : (
                   <Past
-                    week={at.week} firstStart={firstStart} goal={goal}
+                    week={at.week} firstStart={firstStart} goal={goal} goals={goals}
                     onOpenToday={() => go('today')} onGoalChange={() => void refresh()}
                   />
                 )}
@@ -218,8 +221,8 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
 }
 
 /** The calendar and the week, side by side under one tab. */
-function Past({ week, firstStart, goal, onOpenToday, onGoalChange }: {
-  week?: boolean; firstStart: string; goal: Goal; onOpenToday: () => void; onGoalChange: () => void
+function Past({ week, firstStart, goal, goals, onOpenToday, onGoalChange }: {
+  week?: boolean; firstStart: string; goal: Goal; goals: Goal[]; onOpenToday: () => void; onGoalChange: () => void
 }) {
   const [showing, setShowing] = useState<'days' | 'week'>(week ? 'week' : 'days')
   return (
@@ -236,7 +239,7 @@ function Past({ week, firstStart, goal, onOpenToday, onGoalChange }: {
         ))}
       </div>
       {showing === 'week'
-        ? <Week goal={goal} firstStart={firstStart} onGoalChange={onGoalChange} />
+        ? <Week goal={goal} goals={goals} firstStart={firstStart} onGoalChange={onGoalChange} />
         : <History startDate={firstStart} onOpenToday={onOpenToday} />}
     </div>
   )
