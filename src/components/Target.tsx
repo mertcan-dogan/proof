@@ -4,6 +4,7 @@ import type { RecordOf } from '../lib/records'
 import { useStore } from '../lib/store'
 import type { Goal } from '../lib/types'
 import { useDraft } from '../lib/useDraft'
+import { useReviewChange } from '../lib/useReviewChange'
 import { useCelebrate } from './Celebrate'
 import { Rise } from './icons'
 import { Card } from './Page'
@@ -23,6 +24,8 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
   const [text, setText] = useDraft('target', '')
   const [writing, setWriting] = useState(!!text)
 
+  const wanted = useReviewChange(thisWeek)
+
   const close = () => {
     setText('')
     setWriting(false)
@@ -40,6 +43,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
     return (
       <Card>
         <Field label="Bu haftanın tek hedefi" hint="Pazar akşamı “oldu” ya da “olmadı” diyebileceğin bir sonuç." placeholder="İlk iki sahneyi bitirmek" value={text} onChange={setText} />
+        {wanted && !saved && <p className="mt-3 text-soft">Geçen hafta değiştirmek istediğin: <span className="font-serif break-words text-ink">{wanted}</span></p>}
         <div className="mt-4 flex flex-wrap items-center gap-6">
           <Button disabled={!text.trim()} onClick={save}>Hedefim bu</Button>
           <Button kind="quiet" onClick={close}>Vazgeç</Button>
@@ -52,7 +56,10 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
       <Card rows>
         <button type="button" onClick={() => { setText(''); setWriting(true) }} className="flex min-h-14 w-full items-center gap-4 text-left">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wash text-pen"><Rise /></span>
-          <span className="flex-1 font-medium">Bu haftaya tek bir hedef koy</span>
+          <span className="min-w-0 flex-1 py-3">
+            <span className="block font-medium">Bu haftaya tek bir hedef koy</span>
+            {wanted && <span className="mt-0.5 block text-sm break-words text-soft">Geçen hafta değiştirmek istediğin: {wanted}</span>}
+          </span>
           <span aria-hidden className="font-serif text-2xl text-soft">+</span>
         </button>
       </Card>

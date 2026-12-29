@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { readBackup, toBackup } from './lib/backup'
-import { createGoal, getAllData, getRecords, replaceAllData, saveEntry, saveRecord } from './lib/db'
+import { createGoal, getAllData, getGoals, getRecords, replaceAllData, saveEntry, saveRecord, saveReview } from './lib/db'
 import { readableJournal } from './lib/readable'
 import { ofKind, type AnyRecord, type Kind } from './lib/records'
 
@@ -280,6 +280,30 @@ describe('backing up records', () => {
     expect(readBackup(JSON.stringify({ ...file, format: 2 })).records).toEqual(original.records)
     const { records: _, ...first } = { ...file, format: 1 }
     expect(readBackup(JSON.stringify(first)).records).toEqual([])
+  })
+})
+
+describe('one week leading to the next', () => {
+  it('brings back what the last review wanted to change', async () => {
+    await saveReview('2027-01-04', 'x', { change: 'Telefonu mutfakta bırakmak' })
+    setClock('2027-01-11T08:00:00Z')
+    render(<App />)
+    expect(await screen.findByText(/Geçen hafta değiştirmek istediğin: Telefonu mutfakta/)).toBeTruthy()
+    await tab('Geçmiş')
+    await press('Hafta')
+    await press('Sonraki hafta')
+    expect(await screen.findByText('Telefonu mutfakta bırakmak')).toBeTruthy()
+  })
+
+  it('ends the 28 days with a finish, not a note', async () => {
+    const id = (await getGoals())[0]!.id
+    for (const d of ['04', '05', '06']) await saveEntry(`2027-01-${d}`, id, { did: 'yes' })
+    setClock('2027-02-01T08:00:00Z')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: '28 günün tamam' })).toBeTruthy()
+    expect(await screen.findByText(/3 gün adım attın/)).toBeTruthy()
+    await press('Hikâyeni izle')
+    expect(await screen.findByRole('heading', { name: '28 günün hikâyesi' })).toBeTruthy()
   })
 })
 

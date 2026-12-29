@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { SaveStatus, Unreadable } from '../components/DayFields'
 import { EveningFlow } from '../components/EveningFlow'
+import { FinishCard } from '../components/FinishCard'
 import { Moon, Sun } from '../components/icons'
 import { MorningPlan } from '../components/MorningPlan'
 import { TodayExtras } from '../components/TodayExtras'
@@ -90,12 +91,7 @@ export function Today({
       )}
 
       {number >= GOAL_DAYS && goal.status === 'active' && (
-        <div className="mt-6 rounded-2xl bg-wash p-4">
-          <p>
-            {number === GOAL_DAYS ? 'Bugün 28 gününün son günü.' : 'Yeni bir hedefe hazır olduğunda başlayabilirsin.'}
-          </p>
-          <Button kind="quiet" onClick={onFinalReview}>Son değerlendirmeyi aç</Button>
-        </div>
+        <FinishCard goal={goal} lastDay={number === GOAL_DAYS} onFinalReview={onFinalReview} />
       )}
 
       <div role="group" aria-label="Günün bölümü" className="mt-5 flex rounded-xl bg-wash p-1">

@@ -2,21 +2,23 @@ import type { Summary } from '../lib/weekly'
 
 const oneDecimal = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
 
+/** Counts what happened. Nothing is said about what didn't. */
 export function SummaryList({ summary: s }: { summary: Summary }) {
   const rows = [
-    {
+    s.yes + s.partly > 0 && {
       label: 'Adım attığım günler',
       value: `${s.yes + s.partly} gün`,
       note: s.partly ? `${s.yes} evet, ${s.partly} kısmen` : undefined,
     },
-    {
+    s.mood !== null && {
       label: 'Ortalama ruh hâlim',
-      value: s.mood === null ? 'Kayıt yok' : `${oneDecimal.format(s.mood)} / 5`,
-      note: s.mood === null ? undefined : `${s.moodDays} günün ortalaması`,
+      value: `${oneDecimal.format(s.mood)} / 5`,
+      note: `${s.moodDays} günün ortalaması`,
     },
-    { label: 'Engelin ortaya çıktığı günler', value: `${s.obstacleDays} gün` },
-    { label: 'Planımı uyguladığım günler', value: `${s.planDays} gün` },
-  ]
+    s.obstacleDays > 0 && { label: 'Engelin ortaya çıktığı günler', value: `${s.obstacleDays} gün` },
+    s.planDays > 0 && { label: 'Planımı uyguladığım günler', value: `${s.planDays} gün` },
+  ].filter((r) => !!r)
+  if (!rows.length) return <p className="mt-6 text-soft">Bu günlerde yazılmış bir şey yok. Kaldığın yerden devam edebilirsin.</p>
   return (
     <dl className="mt-6 grid grid-cols-2 gap-3">
       {rows.map((r) => (

@@ -59,7 +59,8 @@ export function Field({
     const watch = new ResizeObserver(() => {
       if (el.offsetWidth === width) return
       width = el.offsetWidth
-      fit()
+      // Changing a size inside this callback makes Safari report an error.
+      requestAnimationFrame(fit)
     })
     watch.observe(el)
     return () => watch.disconnect()

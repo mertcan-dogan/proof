@@ -11,6 +11,8 @@ import { addDays, formatDay, formatWeek, isSunday, journalDay, weekOf, type DayK
 import { stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
 import { isBlank, emptyReview, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
+import { useNav } from '../lib/nav'
+import { useReviewChange } from '../lib/useReviewChange'
 import { useAutosave } from '../lib/useAutosave'
 import { summariseWeek } from '../lib/weekly'
 
@@ -92,15 +94,24 @@ function Questions({ week, goalId }: { week: DayKey; goalId: string }) {
     useCallback(() => getReview(week), [week]),
     useCallback((changes: Partial<ReviewFields>) => saveReview(week, goalId, changes), [week, goalId]),
   )
+  const { open } = useNav()
+  const wanted = useReviewChange(week)
   if (status === 'unreadable') return <Unreadable retry={retry} />
   if (!value) return null
   return (
     <section className="mt-10 space-y-7">
       <h2 className="font-serif text-2xl">Üç kısa soru</h2>
+      {wanted && (
+        <div className="border-l-2 border-edge pl-4">
+          <p className="text-soft">Bir hafta önce değiştirmek istediğin</p>
+          <p className="font-serif text-lg break-words whitespace-pre-wrap">{wanted}</p>
+        </div>
+      )}
       <Field label="Ne ilerledi?" lines={2} value={value.moved} onChange={(moved) => change({ moved })} />
       <Field label="Ne engel oldu?" lines={2} value={value.blocked} onChange={(blocked) => change({ blocked })} />
       <Field label="Gelecek hafta neyi değiştireceğim?" lines={2} value={value.change} onChange={(next) => change({ change: next })} />
       <SaveStatus status={status} retry={retry} />
+      {value.change.trim() && <Button kind="quiet" onClick={() => open('plans')}>Bunun için bir plan yaz</Button>}
     </section>
   )
 }
