@@ -195,7 +195,9 @@ function DayPages({
   const [asking, setAsking] = useState<EveningStep>('closed')
   // Yesterday had a step but no evening. Kept while the page is open, so answering doesn't take the card away.
   const [missed, setMissed] = useState<DayKey | null>(null)
+  const [yesterdayOpen, setYesterdayOpen] = useState(true)
   const { hide } = useSeen()
+  const yesterday = useEntry(addDays(day, -1), others.find((e) => e.date === addDays(day, -1))?.goalId ?? goal.id)
 
   useEffect(() => {
     let live = true
@@ -231,7 +233,7 @@ function DayPages({
       {missed && !back && !evening && (
         <div className="mb-4">
           <Yesterday
-            key={missed} day={missed} goalId={others.find((e) => e.date === missed)?.goalId ?? goal.id} number={stampNumbers(others).get(missed)} onHide={() => { hide(`evening-${missed}`, day); setMissed(null) }}
+            {...yesterday} open={yesterdayOpen} setOpen={setYesterdayOpen} number={stampNumbers(others).get(missed)} onHide={() => { hide(`evening-${missed}`, day); setMissed(null) }}
             onAnswer={(e) => setOthers((all) => all.map((o) => (o.date === missed ? { ...o, ...e } : o)))}
           />
         </div>

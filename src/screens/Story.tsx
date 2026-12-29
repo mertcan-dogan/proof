@@ -12,6 +12,7 @@ import { storyOf } from '../lib/story'
 import type { Goal } from '../lib/types'
 import { useEntries } from '../lib/useEntries'
 import { useToday } from '../lib/useToday'
+import { finalQuestions } from './Final'
 
 const one = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
 
@@ -31,6 +32,8 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   const goal = goals.find((g) => g.id === id)
   if (!entries || !goal) return null
   const s = storyOf(goal, entries, store.all, today)
+
+  const looked = finalQuestions.map(([key, label]) => [label, goal.finalReview?.[key].trim() ?? ''] as const).filter(([, text]) => text)
 
   const slides: { title: string; body: ReactNode }[] = [
     {
@@ -104,6 +107,14 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
             <li key={p.id}><p className="text-soft">{formatDay(p.date)}</p><p className="font-serif text-2xl leading-snug break-words whitespace-pre-wrap">{p.text}</p></li>
           ))}
         </ul>
+      ),
+    }] : []),
+    ...(looked.length ? [{
+      title: 'Dönüp baktığında',
+      body: (
+        <dl className="space-y-7">
+          {looked.map(([label, text]) => <div key={label}><dt className="text-soft">{label}</dt><dd className="font-serif text-2xl leading-snug break-words whitespace-pre-wrap">{text}</dd></div>)}
+        </dl>
       ),
     }] : []),
     {

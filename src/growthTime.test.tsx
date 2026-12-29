@@ -205,6 +205,11 @@ describe('an evening that was missed', () => {
     type('Dün bunu şöyle kanıtladım', 'Üç cümle')
     await press('Dünün mührünü bas')
     expect(screen.queryByText('Dünün akşamı boş kaldı')).toBeNull()
+    // It stays answered when the other half of the day is looked at.
+    await press('Akşam')
+    await press('Sabah')
+    expect(await screen.findByText('Dünün mührü tamam.')).toBeTruthy()
+    expect(screen.queryByText('Dünün akşamı boş kaldı')).toBeNull()
     await waitFor(async () => expect((await getAllData()).entries[0]).toMatchObject({ date: '2027-01-05', did: 'yes', proof: 'Üç cümle' }))
     // Yesterday's step is offered as something done.
     expect(await screen.findByText('Dünkü adımın')).toBeTruthy()
@@ -218,4 +223,21 @@ describe('an evening that was missed', () => {
     expect(await screen.findByText('Son seçtiğin adım')).toBeTruthy()
     expect(screen.queryByText('Dünün akşamı boş kaldı')).toBeNull()
   })
+})
+
+it('goes back in the compass without losing a score', async () => {
+  render(<App />)
+  await press('Gelişim')
+  await press(/^Pusula/)
+  for (const n of ['5', '6', '7']) await press(n)
+  await screen.findByText('4 / 10')
+  await press('Öncekine dön')
+  await press('Öncekine dön')
+  expect((await screen.findByRole('button', { name: '6' })).getAttribute('aria-pressed')).toBe('true')
+  await waitFor(async () => expect((await getAllData()).records.find((r) => r.type === 'compass')).toMatchObject({ scores: { saglik: 5, zihin: 6, aile: 7 } }))
+  await press('8')
+  await screen.findByText('3 / 10')
+  await press('7')
+  await screen.findByText('4 / 10')
+  await waitFor(async () => expect((await getAllData()).records.find((r) => r.type === 'compass')).toMatchObject({ scores: { saglik: 5, zihin: 8, aile: 7 } }))
 })

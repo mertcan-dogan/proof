@@ -29,11 +29,11 @@ export function weekToReview(today: DayKey, firstStart: DayKey): DayKey {
 }
 
 export function Week({
-  goal, goals, firstStart, onGoalChange,
-}: { goal: Goal; goals: Goal[]; firstStart: DayKey; onGoalChange: (goal: Goal) => void }) {
+  from, goal, goals, firstStart, onGoalChange,
+}: { from?: DayKey; goal: Goal; goals: Goal[]; firstStart: DayKey; onGoalChange: (goal: Goal) => void }) {
   const records = useStore().all
   const [today] = useState(() => journalDay())
-  const [week, setWeek] = useState(() => weekToReview(today, firstStart))
+  const [week, setWeek] = useState(() => from ?? weekToReview(today, firstStart))
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
 

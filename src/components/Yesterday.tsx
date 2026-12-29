@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import type { DayKey } from '../lib/dates'
-import { useEntry } from '../lib/useEntry'
+import type { useEntry } from '../lib/useEntry'
 import type { Did, EntryFields } from '../lib/types'
 import { SaveStatus } from './DayFields'
 import { Card } from './Page'
@@ -8,18 +6,17 @@ import { Stamp } from './Stamp'
 import { Button, Field } from './ui'
 
 /** An evening that was missed can be closed the next morning, in two taps. Nothing happens if it isn't. */
-export function Yesterday({ day, goalId, number, onAnswer, onHide }: {
+export function Yesterday({ entry, change, status, retry, open, setOpen, number, onAnswer, onHide }: {
   /** Which seal it is, once it has one. */ number: number | undefined;
-  day: DayKey; goalId: string; onAnswer: (entry: EntryFields) => void; onHide: () => void
-}) {
-  const { entry, change, status, retry } = useEntry(day, goalId)
-  const [open, setOpen] = useState(true)
+  /** False once it has been answered. */ open: boolean; setOpen: (open: boolean) => void
+  onAnswer: (entry: EntryFields) => void; onHide: () => void
+} & Pick<ReturnType<typeof useEntry>, 'entry' | 'change' | 'status' | 'retry'>) {
   if (!entry) return null
-  if (!open) {
+  if (!open && status !== 'failed') {
     return (
       <Card rows className="flex animate-rise items-center gap-4">
         {number !== undefined && <Stamp number={number} className="size-11 shrink-0 animate-press" />}
-        <p className="min-w-0 flex-1 py-3">{number !== undefined ? 'Dünün mührü basıldı.' : 'Dün kapandı, bugün yeni bir gün.'}</p>
+        <p className="min-w-0 flex-1 py-3">{number !== undefined ? 'Dünün mührü tamam.' : 'Dün kapandı, bugün yeni bir gün.'}</p>
         <Button kind="quiet" onClick={() => setOpen(true)}>Değiştir</Button>
       </Card>
     )

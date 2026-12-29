@@ -86,12 +86,14 @@ export function CompassPage() {
   const [filling, setFilling] = useState(false)
   const now = done.at(-1)
   const before = done.at(-2)
-  const scored = areas.findLast(([id]) => draft?.scores[id])?.[0]
-  const undoLast = () => { if (draft && scored) store.patch(draft, { scores: Object.fromEntries(Object.entries(draft.scores).filter(([id]) => id !== scored)) }) }
+  // The question on screen: the first without a score, or an earlier one gone back to. Going back never takes a score away.
+  const [backAt, setBackAt] = useState<number | null>(null)
+  const missing = areas.findIndex(([id]) => !draft?.scores[id])
+  const at = backAt ?? (missing < 0 ? areas.length : missing)
   const stale = !!draft && draft.date < addDays(today, -7)
   const asking = filling || !now
   // Swiping back goes one question back, then closes the questions.
-  useBackStep(asking && ((!!scored && !stale) || (filling && !!now)), () => (scored && !stale ? undoLast() : setFilling(false)))
+  useBackStep(asking && ((at > 0 && !stale) || (filling && !!now)), () => (at > 0 && !stale ? setBackAt(at - 1) : setFilling(false)))
 
   if (asking) {
     const c: Fields<'compass'> = draft ?? { scores: {}, area: '', step: '', done: false }
@@ -100,21 +102,20 @@ export function CompassPage() {
     if (draft && stale) {
       return (
         <Page title="Yarım kalan pusulan" lead={`${formatFullDay(draft.date)} günü başlamıştın. O günden beri puanların değişmiş olabilir.`}>
-          <Button wide onClick={() => change({ scores: {}, area: '', step: '', date: today })}>Baştan başla</Button>
+          <Button wide onClick={() => { setBackAt(null); change({ scores: {}, area: '', step: '', date: today }) }}>Baştan başla</Button>
           <p className="text-center"><Button kind="quiet" onClick={() => change({ date: today })}>Kaldığım yerden devam et</Button></p>
         </Page>
       )
     }
-    const next = areas.find(([id]) => !c.scores[id])
+    const next = areas[at]
     if (next) {
       const [id, name] = next
-      const at = areas.indexOf(next)
       return (
         <Page
           title={name}
           lead="1 çok kötü, 10 çok iyi. İlk aklına gelen sayı yeter."
           action={at > 0 && (
-            <Button kind="quiet" onClick={undoLast}>Öncekine dön</Button>
+            <Button kind="quiet" onClick={() => setBackAt(at - 1)}>Öncekine dön</Button>
           )}
         >
           <p className="text-soft">{at + 1} / {areas.length}</p>
@@ -123,8 +124,13 @@ export function CompassPage() {
               <button
                 key={n} type="button"
                 // A quick double tap must not answer the next question too.
-                onClick={(e) => { if (e.detail < 2) change({ scores: { ...c.scores, [id]: n } }) }}
-                className="grid aspect-square place-items-center rounded-xl bg-raised font-serif text-2xl text-pen shadow-card transition-transform active:scale-90"
+                aria-pressed={c.scores[id] === n}
+                onClick={(e) => {
+                  if (e.detail > 1) return
+                  change({ scores: { ...c.scores, [id]: n } })
+                  if (backAt !== null) setBackAt(areas[at + 1] && c.scores[areas[at + 1]![0]] ? at + 1 : null)
+                }}
+                className={`grid aspect-square place-items-center rounded-xl font-serif text-2xl shadow-card transition-transform active:scale-90 ${c.scores[id] === n ? 'bg-pen text-on-pen' : 'bg-raised text-pen'}`}
               >
                 {n}
               </button>
@@ -134,7 +140,7 @@ export function CompassPage() {
       )
     }
     return (
-      <Page title="Hangisi biraz ilgi istiyor?" lead="En düşük olan olmak zorunda değil. Değiştirmek istediğin birini seç." action={<Button kind="quiet" onClick={undoLast}>Öncekine dön</Button>}>
+      <Page title="Hangisi biraz ilgi istiyor?" lead="En düşük olan olmak zorunda değil. Değiştirmek istediğin birini seç." action={<Button kind="quiet" onClick={() => setBackAt(at - 1)}>Öncekine dön</Button>}>
         <Picks label="Alanlar" options={areas.map(([id, name]) => ({ id, name: `${name} ${c.scores[id]}` }))} on={[c.area]} onToggle={(area) => change({ area })} />
         <Field label="Bunu bir puan artıracak küçük şey" lines={2} placeholder="Pazar günü bir arkadaşımla yürümek" value={c.step} onChange={(step) => change({ step })} />
         <Button wide disabled={!c.area} onClick={() => { change({ done: true, date: today }); setFilling(false) }}>Pusulamı göster</Button>

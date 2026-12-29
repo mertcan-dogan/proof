@@ -49,7 +49,7 @@ const tabs = [
   { id: 'progress', label: 'İlerleme', Icon: Seal },
 ] as const
 type Tab = (typeof tabs)[number]['id']
-type At = { tab: Tab; visit: number; week?: boolean }
+type At = { tab: Tab; visit: number; /** Opens on a week: true for the one to look back on, or its Monday. */ week?: boolean | string }
 
 function CantOpen({ retry }: { retry: () => void }) {
   return (
@@ -174,7 +174,7 @@ function Journal({ news, onReplaced }: { news: string; onReplaced: (what: string
     setForm(which)
   }, [push])
 
-  const go = useCallback((tab: Tab, week?: boolean) => {
+  const go = useCallback((tab: Tab, week?: boolean | string) => {
     const under = (window.history.state as Step | null)?.pages
     depth.current = 0
     opened.current = null
@@ -191,7 +191,7 @@ function Journal({ news, onReplaced }: { news: string; onReplaced: (what: string
   showing.current = pages
   const nav = useMemo<Nav>(() => ({
     open: (name, id) => {
-      if (name === 'week') return go('history', true)
+      if (name === 'week') return go('history', id ?? true)
       push()
       setPages((p) => [...p, { name, id }])
     },
@@ -322,7 +322,7 @@ function Journal({ news, onReplaced }: { news: string; onReplaced: (what: string
 
 /** The calendar and the week, side by side under one tab. */
 function Past({ week, firstStart, goal, goals, onOpenToday, onGoalChange }: {
-  week?: boolean; firstStart: string; goal: Goal; goals: Goal[]; onOpenToday: () => void; onGoalChange: () => void
+  week?: boolean | string; firstStart: string; goal: Goal; goals: Goal[]; onOpenToday: () => void; onGoalChange: () => void
 }) {
   const [showing, setShowing] = useState<'days' | 'week'>(week ? 'week' : 'days')
   return (
@@ -339,7 +339,7 @@ function Past({ week, firstStart, goal, goals, onOpenToday, onGoalChange }: {
         ))}
       </div>
       {showing === 'week'
-        ? <Week goal={goal} goals={goals} firstStart={firstStart} onGoalChange={onGoalChange} />
+        ? <Week from={typeof week === 'string' ? week : undefined} goal={goal} goals={goals} firstStart={firstStart} onGoalChange={onGoalChange} />
         : <History startDate={firstStart} onOpenToday={onOpenToday} />}
     </div>
   )

@@ -129,10 +129,18 @@ function Shown({ id, day }: { id: string; day: DayKey }) {
     try {
       const all = shownOn(), days = all[id] ?? []
       if (days.includes(day)) return
-      localStorage.setItem(SHOWN, JSON.stringify({ ...all, [id]: days.length >= 3 ? [day] : [...days, day] }))
+      localStorage.setItem(SHOWN, JSON.stringify({ ...all, [id]: days.length >= 3 || (days.length && days.at(-1)! < addDays(day, -7)) ? [day] : [...days, day] }))
     } catch { /* It simply keeps being shown. */ }
   }, [id, day])
   return null
+}
+
+/** An answer starts the counting anew. */
+const answered = (id: string) => {
+  try {
+    const { [id]: _, ...rest } = shownOn()
+    localStorage.setItem(SHOWN, JSON.stringify(rest))
+  } catch { /* Nothing was counted. */ }
 }
 
 /** At most one card a day asks for something. What belongs to this very day comes first. */
@@ -152,8 +160,8 @@ function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: G
       <h2 className="font-serif text-xl leading-tight break-words">{title}</h2>
       <p className="mt-1 break-words">{text}</p>
       <div className="mt-1 flex flex-wrap justify-between gap-x-6">
-        <Button kind="quiet" onClick={go}>{button}</Button>
-        <button type="button" onClick={() => hide(id, day)} className="min-h-12 text-soft">Şimdi değil</button>
+        <Button kind="quiet" onClick={() => { answered(id); go() }}>{button}</Button>
+        <button type="button" onClick={() => { answered(id); hide(id, day) }} className="min-h-12 text-soft">Şimdi değil</button>
       </div>
     </Card>
   )

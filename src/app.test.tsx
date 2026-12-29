@@ -514,7 +514,7 @@ describe('backup', () => {
     expect(await screen.findByText(/Bu bir Proof yedeği değil/)).toBeTruthy()
     upload(file)
     await screen.findByText(/Dosyada 1 hedef, 1 gün/)
-    await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
+    await user.click(await screen.findByRole('button', { name: 'Vazgeç' }))
     expect((await getEntry('2027-01-04'))?.proof).toBe('yeni')
     upload(file)
     await user.click(await screen.findByRole('button', { name: 'Yedeği yükle' }))
@@ -523,7 +523,7 @@ describe('backup', () => {
 
     await open()
     await user.click(screen.getByRole('button', { name: 'Geri yüklemeyi geri al' }))
-    await user.click(screen.getByRole('button', { name: 'Önceki günlüğe dön' }))
+    await user.click(await screen.findByRole('button', { name: 'Önceki günlüğe dön' }))
     await screen.findByLabelText('Bugünkü tek adımım')
     expect((await getEntry('2027-01-04'))?.proof).toBe('yeni')
   })

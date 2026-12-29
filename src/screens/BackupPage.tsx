@@ -137,7 +137,7 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
         <Button kind="quiet" onClick={() => picker.current?.click()}>Yedek dosyası seç</Button>
         {page.undo && (
           <div className="mt-6">
-            <p className="text-soft">Son geri yüklemeden önceki günlüğün hâlâ saklı: {contents(page.undo)}.</p>
+            <p className="text-soft">Son geri yüklemeden önceki günlüğün hâlâ saklı: {holdsAnything(page.undo) ? contents(page.undo) : 'yarım kalan hedefin'}.</p>
             <Button kind="quiet" onClick={() => setUndoing(true)}>Geri yüklemeyi geri al</Button>
           </div>
         )}

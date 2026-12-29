@@ -301,7 +301,7 @@ async function swapData(next: JournalData, lastBackup: string | null, keepUndo: 
     lastBackup: ((await kv.get(LAST_BACKUP)) as string | undefined) ?? null,
     drafts: { setup: (await kv.get(SETUP_DRAFT)) as Drafts['setup'], plan: (await kv.get(PLAN_DRAFT)) as Drafts['plan'] },
   }
-  const hadData = before.data.goals.length + before.data.entries.length + before.data.records.length > 0
+  const hadData = before.data.goals.length + before.data.entries.length + before.data.records.length + before.data.reviews.length > 0 || !!before.drafts?.setup
   const work: Promise<unknown>[] = []
   const add = (p: Promise<unknown>) => {
     p.catch(() => {}) // Reported once, through Promise.all below.

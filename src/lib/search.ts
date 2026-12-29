@@ -100,14 +100,14 @@ export function notesFrom(records: AnyRecord[], goals: Goal[] = [], reviews: Rev
       case 'decision': add(r, 'Karar', 'decision', r.id, r.question, r.options, r.choice, r.why, r.cost, r.expect, r.result, r.learned); break
       case 'good': add(r, 'Üç iyi şey', 'good', undefined, ...r.items); break
       case 'dream': add(r, 'Sıradaki hedef', 'dreams', undefined, r.text, r.why); break
-      case 'target': add(r, 'Haftanın hedefi', 'week', undefined, r.text); break
+      case 'target': add(r, 'Haftanın hedefi', 'week', r.date, r.text); break
     }
   }
   for (const g of goals) {
     const f = g.finalReview
-    if (f) notes.push({ id: `final-${g.id}`, date: lastDayOf(g), label: 'Son değerlendirme', text: [f.changed, f.proudest, f.carry].map((t) => t.trim()).filter(Boolean).join('\n'), page: 'story', target: g.id })
+    if (f) notes.push({ id: `final-${g.id}`, date: lastDayOf(g), label: 'Son değerlendirme', text: [f.changed, f.proudest, f.carry].map((t) => t.trim()).filter(Boolean).join('\n'), ...(g.status === 'active' ? { page: 'final' as const } : { page: 'story' as const, target: g.id }) })
   }
-  for (const r of reviews) notes.push({ id: `week-${r.week}`, date: r.week, label: 'Haftaya bakış', text: [r.moved, r.blocked, r.change].map((t) => t.trim()).filter(Boolean).join('\n'), page: 'week' })
+  for (const r of reviews) notes.push({ id: `week-${r.week}`, date: r.week, label: 'Haftaya bakış', text: [r.moved, r.blocked, r.change].map((t) => t.trim()).filter(Boolean).join('\n'), page: 'week', target: r.week })
   return notes
 }
 
