@@ -3,6 +3,8 @@ import { Button } from './ui'
 
 /** If the phone never confirms the switch, reload anyway after this long. */
 const GIVE_UP_WAITING = 4000
+/** A download that failed is tried again after this long, then after twice as long, and so on. */
+const TRY_AGAIN = 15_000
 
 /**
  * Sets up offline use, and offers a new version when one has downloaded.
@@ -17,30 +19,55 @@ export function UpdateNote() {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
     let live = true
 
-    const watch = (r: ServiceWorkerRegistration) => {
+    let again = 0
+    let failures = 0
+
+    const check = () => {
+      const r = registration.current
       // With nothing active yet, this is the first install, not an update.
-      const check = () => { if (live && r.waiting && r.active) setReady(true) }
+      if (live && r?.waiting && r.active) setReady(true)
+    }
+    const look = () => {
+      clearTimeout(again)
       check()
-      const follow = () => r.installing?.addEventListener('statechange', check)
-      follow()
-      r.addEventListener('updatefound', follow)
+      if (document.visibilityState === 'visible') registration.current?.update().then(check, retry)
+    }
+    // A moment without a connection should not hide a new version until the next visit.
+    const retry = () => {
+      if (!live || failures > 5) return
+      clearTimeout(again)
+      again = window.setTimeout(look, TRY_AGAIN * 2 ** failures++)
+    }
+    const follow = () => {
+      const coming = registration.current?.installing
+      coming?.addEventListener('statechange', () => {
+        check()
+        if (coming.state === 'redundant' && !registration.current?.waiting) retry()
+      })
     }
     navigator.serviceWorker.register('./sw.js', { scope: './' }).then(
       (r) => {
         registration.current = r
-        if (live) watch(r)
+        if (!live) return
+        check()
+        follow()
+        r.addEventListener('updatefound', follow)
       },
       () => {},
     )
 
     // Installed apps can stay open for days, so look again on each return.
-    const look = () => {
-      if (document.visibilityState === 'visible') registration.current?.update().catch(() => {})
+    const onReturn = () => {
+      failures = 0
+      look()
     }
-    document.addEventListener('visibilitychange', look)
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('online', onReturn)
     return () => {
       live = false
-      document.removeEventListener('visibilitychange', look)
+      clearTimeout(again)
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('online', onReturn)
     }
   }, [])
 
