@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
 import { courseOf } from '../content/courses'
 import { nudgeFor } from '../lib/coach'
@@ -46,8 +46,8 @@ export function HabitsCard({ day, evening }: { day: DayKey; evening: boolean }) 
 export interface Reminders { backup: string | null; sunday: boolean; onBackup: () => void; onReview: () => void }
 
 /** What sits under the day's one step. Nothing appears here until it has been started. */
-export function TodayExtras({ day, goal, entries, evening, light, reminders }: {
-  day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; /** A hard day is over: nothing more is asked. */ light: boolean; reminders: Reminders
+export function TodayExtras({ day, goal, entries, evening, closed, light, reminders }: {
+  day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; /** The evening's questions are behind them. */ closed: boolean; /** A hard day is over: nothing more is asked. */ light: boolean; reminders: Reminders
 }) {
   const store = useStore()
   const { open } = useNav()
@@ -67,9 +67,10 @@ export function TodayExtras({ day, goal, entries, evening, light, reminders }: {
     ? { id: course.id, title: `Sıradaki durak: ${lesson.title}`, note: `${course.name}, ${run.days.length} / ${course.lessons.length}` } : null
   // The evening is for closing the day: only what was already begun is shown.
   const character = focus && trait && (!evening || mission || doneToday)
+  const target = !light && (number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={day} goal={goal} day={day} />
   return (
     <div className="mt-4 space-y-4">
-      {!light && (number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={day} goal={goal} day={day} />}
+      {!closed && target}
 
       <HabitsCard day={day} evening={evening} />
 
@@ -86,10 +87,29 @@ export function TodayExtras({ day, goal, entries, evening, light, reminders }: {
         </Card>
       )}
 
-      {evening && <EveningCard day={day} />}
-
       {!light && <Suggestion day={day} goalId={goal.id} entries={entries} reminders={reminders} />}
+
+      {evening && <More>{target}<EveningCard day={day} /></More>}
     </div>
+  )
+}
+
+const OPEN = 'proof-evening-more'
+
+/** The day is closed. What can still be written waits behind one line, open for those who like it open. */
+function More({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(OPEN) === '1' } catch { return false } })
+  const toggle = () => {
+    setOpen(!open)
+    try { localStorage.setItem(OPEN, open ? '0' : '1') } catch { /* Folded again next time. */ }
+  }
+  return (
+    <section>
+      <button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-12 w-full items-center justify-between font-medium text-pen">
+        Biraz daha yazmak istersen<span aria-hidden className={`font-serif text-2xl text-soft transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+      </button>
+      {open && <div className="mt-1 animate-rise space-y-4">{children}</div>}
+    </section>
   )
 }
 

@@ -18,16 +18,16 @@ export function BackupCard() {
   const save = () => {
     setNote(null)
     backUpNow().then(
-      (done) => setNote(done ? { text: 'Yedeğin hazır. Haftan da günlüğün de güvende.', done } : { text: 'Vazgeçtin, yedek alınmadı.' }),
+      (done) => setNote(done ? { text: 'Yedek dosyan hazır. Bir hafta sonra yeniden hatırlatırım.', done } : { text: 'Vazgeçtin, yedek alınmadı.' }),
       () => setNote({ text: 'Yedek hazırlanamadı. Lütfen tekrar dene.' }),
     )
   }
   return (
     <Card className="mt-6">
       <h2 className="font-serif text-2xl">Haftanı yedekle</h2>
-      <p className="mt-1 text-soft">
+      {!note?.done && <p className="mt-1 text-soft">
         {last.day ? `Son yedeğin: ${formatDay(last.day)}.` : 'Günlüğünün henüz bir yedeği yok.'} Açılan menüden “Save to Files” (Dosyalar’a Kaydet) seç.
-      </p>
+      </p>}
       {note && <p role="status" className="mt-3">{note.text}</p>}
       {!note?.done && <div className="mt-4"><Button wide onClick={save}>Yedeğimi al</Button></div>}
     </Card>

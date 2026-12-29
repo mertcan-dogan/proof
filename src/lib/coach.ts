@@ -54,8 +54,8 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: 
     if (hint) {
       yield {
         id: `${hint}-${h.id}`, page: 'habit', target: h.id, button: 'Alışkanlığa bak',
-        title: hint === 'shrink' ? `“${h.name}” için daha küçük bir hâl?` : `“${h.name}” büyümeye hazır`,
-        text: hint === 'shrink' ? 'Son günlerde pek yer bulamadı. Küçültmek çoğu zaman işe yarar.' : 'Küçük hâli artık kolay geliyor.',
+        title: hint === 'shrink' ? `“${h.name}” için daha kolay bir yol?` : `“${h.name}” büyümeye hazır`,
+        text: hint === 'shrink' ? 'Daha küçük bir hâl ya da günün başka bir anı işini kolaylaştırabilir.' : 'Küçük hâli artık kolay geliyor.',
       }
     }
   }

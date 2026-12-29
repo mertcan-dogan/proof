@@ -57,6 +57,9 @@ export function ReminderPage({ goals }: { goals: Goal[] }) {
   return (
     <Page title="Hatırlatıcı" lead="Sabah adımın, akşam mührün için kısa bir uyarı.">
       <Card>
+        <p className="mb-4">{kept
+          ? <>Hatırlatmaların <strong>açık</strong>{ready ? '' : ', kapatmak için aşağıya bak'}.</>
+          : <>Hatırlatmaların şu an <strong>kapalı</strong>. Önce saatleri, sonra aşağıdan yolunu seç.</>}</p>
         <div className="grid grid-cols-2 gap-4">
           <label className="font-medium">Sabah<input type="time" value={morning} onChange={(e) => setMorning(e.target.value)} className={input} /></label>
           <label className="font-medium">Akşam<input type="time" value={evening} onChange={(e) => setEvening(e.target.value)} className={input} /></label>
@@ -87,7 +90,7 @@ export function ReminderPage({ goals }: { goals: Goal[] }) {
         {kept && goal && entries && <p className="mt-2 text-center"><a href={widgetLink(news(false))} onClick={() => send(false)} className="inline-flex min-h-11 items-center text-pen underline underline-offset-4">Hatırlatmaları kapat</a></p>}
       </Card>
 
-      <details className="rounded-2xl bg-raised px-5 shadow-card">
+      <details open={!ready} className="rounded-2xl bg-raised px-5 shadow-card">
         <summary className="min-h-12 cursor-pointer py-3 font-medium text-pen">Widget kullanmadan hatırlat</summary>
         <div className="space-y-5 pb-5">
           <div>

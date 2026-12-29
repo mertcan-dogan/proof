@@ -46,9 +46,9 @@ export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[])
   const b = (id: string, name: string, about: string, have: number, need: number): Badge => ({ id, name, about, have: Math.min(have, need), need })
   return [
     b('muhur-1', 'İlk mühür', 'İlk adımını attın.', stamps, 1),
-    b('muhur-7', 'Yedi mühür', 'Yedi günde adım attın.', stamps, 7),
+    b('muhur-7', 'Yedi mühür', 'Yedi ayrı gün adım attın.', stamps, 7),
     b('muhur-28', 'Dolu sayfa', '28 mühür topladın.', stamps, 28),
-    b('muhur-100', 'Yüz mühür', 'Yüz günde adım attın.', stamps, 100),
+    b('muhur-100', 'Yüz mühür', 'Yüz ayrı gün adım attın.', stamps, 100),
     b('kanit-10', 'Kanıt dosyası', '10 kanıt yazdın.', proofs, 10),
     b('kanit-50', 'Kalın dosya', '50 kanıt yazdın.', proofs, 50),
     b('donus-1', 'Geri dönen', 'Ara verdikten sonra döndün.', back, 1),

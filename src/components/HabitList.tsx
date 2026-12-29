@@ -34,7 +34,7 @@ export function useMark() {
       celebrate({
         art: <Plant kind={habit.plant} stage={stage} className="size-16 animate-grow" />,
         title: stages[stage]!.name,
-        text: `“${habit.name}” büyüdü. ${timesDone(habit, count + 1)}.`,
+        text: habit.kind === 'quit' ? `“${habit.name}”: uzak durdukça büyüyor. ${timesDone(habit, count + 1)}.` : `“${habit.name}” büyüdü. ${timesDone(habit, count + 1)}.`,
       })
     }
   }
@@ -48,7 +48,8 @@ function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKe
   const done = checks.find((c) => c.date === day)
   const tiny = habit.kind === 'build' ? habit.tiny.trim() : ''
   // Late in the day the small version helps more than the cue that has passed.
-  const help = habit.kind === 'quit' && habit.tiny.trim() ? `İstek gelirse: ${habit.tiny.trim()}` : evening && tiny ? `Küçük hâli de yeter: ${tiny}` : habit.anchor.trim()
+  const quit = habit.kind === 'quit'
+  const help = quit && evening ? '' : quit && habit.tiny.trim() ? `İstek gelirse: ${habit.tiny.trim()}` : evening && tiny ? `Küçük hâli de yeter: ${tiny}` : habit.anchor.trim()
   return (
     <li className="py-3">
       <div className="flex items-center gap-3">
@@ -56,7 +57,7 @@ function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKe
         <button type="button" onClick={() => open('habit', habit.id)} className="min-h-12 min-w-0 flex-1 text-left">
           <span className={`block break-words ${done ? 'text-soft' : 'font-medium'}`}>{habit.name}</span>
           {!done && help && <span className="block text-sm break-words text-soft">{help}</span>}
-          {habit.kind === 'quit' && (done || !help) && <span className={`block text-sm ${done ? 'text-leaf-ink' : 'text-soft'}`}>{done ? 'Uzak durdum' : 'Uzak durduysan işaretle'}</span>}
+          {habit.kind === 'quit' && <span className={`block text-sm ${done ? 'text-leaf-ink' : 'text-soft'}`}>{done ? 'Uzak durdum' : 'Uzak durduysan işaretle'}</span>}
         </button>
         <button
           type="button"

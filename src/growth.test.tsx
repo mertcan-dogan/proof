@@ -248,17 +248,18 @@ describe('direction', () => {
 })
 
 describe('badges', () => {
-  it('announces a badge once', async () => {
+  it('announces a badge once, and leaves the seal’s own news to the seal', async () => {
     const { id } = (await getAllData()).goals[0]!
+    await saveEntry('2026-12-20', id, { did: 'yes' })
     await saveEntry('2027-01-04', id, { did: 'yes' })
     render(<App />)
-    expect(await screen.findByText('Rozet: İlk mühür', {}, { timeout: 3000 })).toBeTruthy()
-    await waitFor(async () => expect((await kept('seen'))[0]?.badges).toEqual(['muhur-1']))
+    expect(await screen.findByText('Rozet: Geri dönen', {}, { timeout: 3000 })).toBeTruthy()
+    await waitFor(async () => expect((await kept('seen'))[0]?.badges).toEqual(['muhur-1', 'donus-1']))
     cleanup()
     render(<App />)
     await screen.findByLabelText('Bugünkü tek adımım')
     await new Promise((r) => setTimeout(r, 1300))
-    expect(screen.queryByText('Rozet: İlk mühür')).toBeNull()
+    expect(screen.queryByText(/^Rozet/)).toBeNull()
   })
 })
 
@@ -547,6 +548,7 @@ describe('plans, decisions, good things and the story', () => {
     setClock('2027-01-05T20:00:00Z')
     await saveEntry('2027-01-05', (await getAllData()).goals[0]!.id, { did: 'yes' })
     render(<App />)
+    await press('Biraz daha yazmak istersen')
     await press('Üç iyi şey')
     type('1. iyi şey', 'Kahve')
     type('2. iyi şey', 'Yürüyüş')

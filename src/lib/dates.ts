@@ -86,6 +86,13 @@ export function formatDay(day: DayKey): string {
   return longDay.format(new Date(toUtc(day)))
 }
 
+/** "4 Ocak" and "Pazartesi", for where one line has no room for both. */
+export function dayParts(day: DayKey): { date: string; weekday: string } {
+  const parts = longDay.formatToParts(new Date(toUtc(day)))
+  const of = (type: string) => parts.find((p) => p.type === type)!.value
+  return { date: `${of('day')} ${of('month')}`, weekday: of('weekday') }
+}
+
 const fullDay = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
 })

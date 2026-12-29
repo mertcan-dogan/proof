@@ -51,7 +51,10 @@ export function Scene({ stars }: { stars: number }) {
       </defs>
       <rect width="390" height="150" fill="url(#sky)" />
       {late && Array.from({ length: Math.min(stars, 28) }, (_, i) => {
-        const [sx, sy] = starAt(i)
+        const [at, sy] = starAt(i)
+        // A star the moon is passing steps aside.
+        const near = Math.abs(at - x + 2) < 19 && Math.abs(sy - y) < 19
+        const sx = near ? at + (at > 340 ? -40 : 40) : at
         return <path key={i} d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1z" transform={`translate(${sx} ${sy}) scale(${0.7 + (i % 3) * 0.22})`} fill="var(--color-sun)" />
       })}
       {late

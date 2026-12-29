@@ -40,10 +40,10 @@ export function HabitPage({ id }: { id?: string }) {
 
       {hint && (
         <Card tone="wash">
-          <h2 className="font-serif text-xl">{hint === 'shrink' ? 'Biraz küçültelim mi?' : 'Büyümeye hazır görünüyor'}</h2>
+          <h2 className="font-serif text-xl">{hint === 'shrink' ? 'Biraz kolaylaştıralım mı?' : 'Büyümeye hazır görünüyor'}</h2>
           <p className="mt-1">
             {hint === 'shrink'
-              ? 'Son günlerde pek yer bulamadı. Hâli büyük ya da yeri yanlış olabilir.'
+              ? 'Daha küçük bir hâl ya da günün başka bir anı sana daha iyi uyabilir.'
               : 'Küçük hâlini neredeyse her gün yapıyorsun. İstersen çıtayı biraz yükselt.'}
           </p>
           <Button kind="quiet" onClick={() => open('habitForm', habit.id)}>Alışkanlığı ayarla</Button>

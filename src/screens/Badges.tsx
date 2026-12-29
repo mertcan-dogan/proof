@@ -64,11 +64,14 @@ export function Watcher({ goals }: { goals: Goal[] }) {
       const fresh = earned(all).filter((b) => !badges?.includes(b.id))
       if (!fresh.length) return
       setBadges([...(badges ?? []), ...fresh.map((b) => b.id)])
-      const first = fresh[0]!
+      // The seal's own page has just said this.
+      const news = fresh.filter((b) => !/^muhur-(1|7|28)$/.test(b.id) || fresh.length > 2)
+      const first = news[0]
+      if (!first) return
       celebrate({
         art: <BadgeArt index={all.indexOf(first)} won className="size-16" />,
-        title: fresh.length === 1 ? `Rozet: ${first.name}` : `${fresh.length} rozet kazandın`,
-        text: fresh.length === 1 ? first.about : `${fresh.slice(0, 3).map((b) => b.name).join(', ')}${fresh.length > 3 ? ` ve ${fresh.length - 3} tane daha` : ''}`,
+        title: news.length === 1 ? `Rozet: ${first.name}` : `${news.length} rozet kazandın`,
+        text: news.length === 1 ? first.about : `${news.slice(0, 3).map((b) => b.name).join(', ')}${news.length > 3 ? ` ve ${news.length - 3} tane daha` : ''}`,
       })
     }, 900)
     return () => clearTimeout(t)
@@ -86,13 +89,15 @@ export function InsightsPage() {
   const moods = moodDays(entries, today, 28)
   const noted = moods.filter((m) => m !== null).length
   const days = activeDays(entries, store.all)
+  // Days before the notebook was opened are not empty days.
+  const begun = [...days].sort()[0] ?? today
   return (
     <Page title="İpuçları" lead="Kayıtlarında birlikte görülen şeyler. Biri diğerine neden oluyor anlamına gelmez, yalnızca denemeye değer ipuçlarıdır.">
       <Card>
         <h2 className="font-serif text-2xl">Son 28 gün</h2>
         <ul aria-hidden className="mt-3 grid grid-cols-14 gap-1.5">
           {Array.from({ length: 28 }, (_, i) => addDays(today, i - 27)).map((d) => (
-            <li key={d} className={`aspect-square rounded-md ${days.has(d) ? 'bg-leaf' : 'bg-rule'}`} />
+            <li key={d} className={`aspect-square rounded-md ${days.has(d) ? 'bg-leaf' : d < begun ? 'border border-dashed border-rule' : 'bg-rule'}`} />
           ))}
         </ul>
         <p className="mt-3 text-soft">{moods.map((_, i) => addDays(today, i - 27)).filter((d) => days.has(d)).length} günde kendin için bir şey yaptın.</p>

@@ -132,6 +132,7 @@ export function Slider({
         className={`mt-2 h-11 w-full accent-pen ${value === null ? 'opacity-60' : ''}`}
       />
       <span aria-hidden className="flex justify-between text-sm text-soft"><span>{low}</span><span>{high}</span></span>
+      {value === null && <span className="mt-1 block text-sm text-soft">Seçmek için dokun ya da kaydır.</span>}
     </label>
   )
 }

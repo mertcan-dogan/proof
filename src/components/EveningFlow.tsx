@@ -104,7 +104,7 @@ export function EveningFlow({
 
   return (
     <section className="rounded-2xl bg-raised p-5 shadow-card">
-      <div className="flex min-h-11 items-center justify-between">
+      <div className={`flex items-center justify-between ${step > 0 ? 'min-h-11' : '-mb-1'}`}>
         {step > 0 && !fixing ? <Button kind="quiet" onClick={() => goTo(step === SOFT ? 0 : step - 1)}>Geri</Button> : <span />}
         {!fixing && !quick && step !== SOFT && <p className="text-soft">{step + 1} / {LAST + 1}</p>}
       </div>
@@ -237,7 +237,7 @@ function Closed({
       </h2>
       <p className="mt-2 text-soft">
         {count === 0
-          ? `${small ? `Adımın olmadı, ama ${small} küçük şey yaptın. ` : ''}Yarın küçük bir adım yeter.`
+          ? `${small ? `Bugün ${small} küçük şey yaptın. ` : ''}Yarın küçük bir adım yeter.`
           : count === 7
             ? 'Bu 7. mührün ve ilk sıran doldu! Sıradaki mührün yeni bir renkte.'
           : count % 28 === 0
@@ -263,7 +263,7 @@ function Closed({
       )}
 
       <ul className="mt-3 divide-y divide-rule text-left">
-        {rows.filter(([, value]) => all || value).map(([label, value, step]) => (
+        {rows.filter(([, value, step]) => all || value || (count > 0 && (step === 1 || (step === 2 && late)))).map(([label, value, step]) => (
           <li key={label}>
             <button type="button" onClick={() => onFix(step)} className="flex min-h-13 w-full items-center justify-between gap-4 py-3 text-left">
               <span className="shrink-0 text-soft">{label}</span>

@@ -21,6 +21,7 @@ import { useStore } from '../lib/store'
 import { useEntries } from '../lib/useEntries'
 import { useEntry } from '../lib/useEntry'
 import {
+  dayParts,
   GOAL_DAYS, addDays, formatDay, goalDayNumber, isSunday, journalDay, phaseFor, weekOf, type DayKey, type Phase,
 } from '../lib/dates'
 import { isBlankReview, type Entry, type Goal } from '../lib/types'
@@ -93,14 +94,14 @@ export function Today({
     <div onInput={() => (lastTouched.current = Date.now())} onClick={() => (lastTouched.current = Date.now())}>
       <div className="relative isolate -mx-5 -mt-[max(2rem,env(safe-area-inset-top))] px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-26">
       <Scene stars={sealed} />
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-3xl leading-tight">{formatDay(day)}</h1>
-          <p className="text-soft">{progress}</p>
-        </div>
+      <header>
+        <div className="flex items-center justify-between gap-4">
+        <h1 aria-label={formatDay(day)} className="font-serif text-4xl leading-tight">{dayParts(day).date}</h1>
         <button type="button" onClick={() => open('hard')} className="min-h-11 shrink-0 rounded-full bg-wash px-4 text-pen transition-transform active:scale-95">
           Zorlanıyorum
         </button>
+        </div>
+        <p className="text-soft">{dayParts(day).weekday}, <span>{progress}</span></p>
       </header>
       </div>
 
@@ -255,8 +256,9 @@ function DayPages({
         <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
       ) : (
         <>
-          <TodayExtras day={day} goal={goal} entries={others.filter((e) => e.date < day)} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
-          {(evening || stamps.length === 0) && <div className="mt-4"><StampCard stamps={stamps} earlier={others.filter((e) => e.goalId !== goal.id && isStamped(e)).length} /></div>}
+          <TodayExtras closed={closed} day={day} goal={goal} entries={others.filter((e) => e.date < day)} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
+          {/* The page itself waits under İlerleme, and comes here when a row has just been filled. */}
+          {(stamps.length === 0 || (closed && entry.did !== 'no' && stamps.length % 7 === 0)) && <div className="mt-4"><StampCard stamps={stamps} earlier={others.filter((e) => e.goalId !== goal.id && isStamped(e)).length} /></div>}
         </>
       )}
     </div>
