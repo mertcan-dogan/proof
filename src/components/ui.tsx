@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 export function Button({
   children, onClick, kind = 'main', type = 'button', disabled, wide,
@@ -200,5 +200,16 @@ export function StepButton({
     >
       {sign}
     </button>
+  )
+}
+
+/** More to write for whoever wants to. How it starts is decided once, so it never shuts while typing. */
+export function Fold({ label, open, children }: { label: string; open: boolean; children: ReactNode }) {
+  const [start] = useState(open)
+  return (
+    <details open={start}>
+      <summary className="min-h-12 cursor-pointer py-3 font-medium text-pen">{label}</summary>
+      <div className="space-y-7 pt-2">{children}</div>
+    </details>
   )
 }

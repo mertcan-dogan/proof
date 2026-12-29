@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Field, StepButton } from '../components/ui'
+import { Button, Field, Fold, StepButton } from '../components/ui'
 import { PlanLine, SaveStatus, Unreadable } from '../components/DayFields'
 import { Stamp } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
@@ -7,7 +7,9 @@ import {
   getAllEntries, getPlanDraft, getReview, savePlanDraft, saveReview, updateGoal,
 } from '../lib/db'
 import { WeekRecords } from '../components/WeekRecords'
-import { addDays, formatDay, formatWeek, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
+import { addDays, formatDay, formatWeek, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
+import { targetFor, targetId } from '../components/Target'
+import { useStore } from '../lib/store'
 import { stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
 import { isBlank, emptyReview, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
@@ -55,9 +57,10 @@ export function Week({
       </div>
 
       <Days week={week} entries={entries} />
+      <Proofs proofs={entries.filter((e) => weekOf(e.date) === week && e.proof.trim())} />
       <SummaryList summary={summariseWeek(entries, week)} />
       <WeekRecords week={week} goalId={goal.id} />
-      <Questions key={week} week={week} goalId={goal.id} />
+      <Questions key={week} week={week} goalId={goal.id} canAim={addDays(week, 7) < goalEnd(goal.startDate)} />
       <PlanSection goal={goal} onGoalChange={onGoalChange} />
     </div>
   )
@@ -88,30 +91,61 @@ function Days({ week, entries }: { week: DayKey; entries: Entry[] }) {
   )
 }
 
-function Questions({ week, goalId }: { week: DayKey; goalId: string }) {
+/** The week in the words it was written in. */
+function Proofs({ proofs }: { proofs: Entry[] }) {
+  if (!proofs.length) return null
+  return (
+    <section className="mt-6">
+      <h2 className="sr-only">Bu haftanın kanıtları</h2>
+      <ul className="space-y-4 border-l-2 border-edge pl-4">
+        {proofs.sort((a, b) => a.date.localeCompare(b.date)).map((e) => (
+          <li key={e.date}><p className="text-sm text-soft">{formatDay(e.date)}</p><p className="font-serif text-lg leading-snug break-words whitespace-pre-wrap">{e.proof.trim()}</p></li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; canAim: boolean }) {
   const { value, change, status, retry } = useAutosave<ReviewFields>(
     emptyReview,
     useCallback(() => getReview(week), [week]),
     useCallback((changes: Partial<ReviewFields>) => saveReview(week, goalId, changes), [week, goalId]),
   )
   const { open } = useNav()
+  const store = useStore()
+  const next = addDays(week, 7)
+  const aim = targetFor(store.of('target'), goalId, next)
   const wanted = useReviewChange(week)
   if (status === 'unreadable') return <Unreadable retry={retry} />
   if (!value) return null
   return (
     <section className="mt-10 space-y-7">
-      <h2 className="font-serif text-2xl">Üç kısa soru</h2>
+      <h2 className="font-serif text-2xl">Haftana dönüp bak</h2>
       {wanted && (
         <div className="border-l-2 border-edge pl-4">
           <p className="text-soft">Bir hafta önce değiştirmek istediğin</p>
           <p className="font-serif text-lg break-words whitespace-pre-wrap">{wanted}</p>
         </div>
       )}
-      <Field label="Ne ilerledi?" lines={2} value={value.moved} onChange={(moved) => change({ moved })} />
-      <Field label="Ne engel oldu?" lines={2} value={value.blocked} onChange={(blocked) => change({ blocked })} />
-      <Field label="Gelecek hafta neyi değiştireceğim?" lines={2} value={value.change} onChange={(next) => change({ change: next })} />
+      <div>
+        <Field label="Gelecek hafta neyi farklı yapacaksın?" hint="Tek bir şey yeter." lines={2} value={value.change} onChange={(next) => change({ change: next })} />
+        {value.change.trim() && (
+          <div className="mt-1 flex flex-wrap gap-x-6">
+            {week === weekOf(journalDay()) && canAim && (aim
+              ? aim.text === value.change.trim()
+                ? <p className="py-3 text-leaf-ink">Gelecek haftanın hedefi hazır.</p>
+                : <Button kind="quiet" onClick={() => store.patch(aim, { text: value.change.trim() })}>Gelecek haftanın hedefini bununla değiştir</Button>
+              : <Button kind="quiet" onClick={() => store.add('target', { goalId, text: value.change.trim(), done: false }, { id: targetId(goalId, next), date: next })}>Gelecek haftanın hedefi yap</Button>)}
+            <Button kind="quiet" onClick={() => open('plans')}>Bunun için bir plan yaz</Button>
+          </div>
+        )}
+      </div>
+      <Fold label="Biraz daha yaz" open={!!(value.moved.trim() || value.blocked.trim())}>
+          <Field label="Ne ilerledi?" lines={2} value={value.moved} onChange={(moved) => change({ moved })} />
+          <Field label="Ne engel oldu?" lines={2} value={value.blocked} onChange={(blocked) => change({ blocked })} />
+      </Fold>
       <SaveStatus status={status} retry={retry} />
-      {value.change.trim() && <Button kind="quiet" onClick={() => open('plans')}>Bunun için bir plan yaz</Button>}
     </section>
   )
 }

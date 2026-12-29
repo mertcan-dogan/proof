@@ -9,6 +9,8 @@ import { summarise } from './weekly'
 
 export interface Story {
   goal: Goal
+  /** The first day that belongs to it, also when the count was started again. */
+  first: DayKey
   over: boolean
   stamps: Entry[]
   /** Habits done in these days, most done first. */
@@ -26,7 +28,9 @@ export interface Story {
 /** What one goal's 28 days held. Only what was done; nothing about what wasn't. */
 export function storyOf(goal: Goal, entries: Entry[], records: AnyRecord[], today: DayKey): Story {
   const last = addDays(goal.startDate, 27)
-  const within = (r: { date: DayKey }) => r.date >= goal.startDate && r.date <= last
+  // A goal whose count was started again keeps the days written for it before.
+  const first = entries.filter((e) => e.goalId === goal.id).reduce((d, e) => (e.date < d ? e.date : d), goal.startDate)
+  const within = (r: { date: DayKey }) => r.date >= first && r.date <= last
   const mine = entries.filter((e) => e.goalId === goal.id && within(e))
   const inside = records.filter(within)
   const stamps = stampsFor(mine, goal.id)
@@ -39,7 +43,7 @@ export function storyOf(goal: Goal, entries: Entry[], records: AnyRecord[], toda
   const summary = summarise(mine)
   const proofs = allProofs(entries, records).filter(within)
   return {
-    goal, stamps, over: today > last,
+    goal, first, stamps, over: today > last,
     habits: ofKind(records, 'habit')
       .map((habit) => {
         const all = checks.filter((c) => c.habitId === habit.id && c.date <= last)
@@ -51,7 +55,7 @@ export function storyOf(goal: Goal, entries: Entry[], records: AnyRecord[], toda
     missions: [...missions].map(([trait, texts]) => ({ trait, texts })).sort((a, b) => b.texts.length - a.texts.length),
     returns: stamps.filter((e, i) => i > 0 && e.date > addDays(stamps[i - 1]!.date, 2)).length,
     mood: summary.moodDays >= 3 ? summary.mood : null,
-    plans: summary.planDays + ofKind(records, 'plan').reduce((n, p) => n + p.used.filter((d) => d >= goal.startDate && d <= last).length, 0),
+    plans: summary.planDays + ofKind(records, 'plan').reduce((n, p) => n + p.used.filter((d) => d >= first && d <= last).length, 0),
     proofs: somePastProofs(proofs, 0),
     proofCount: proofs.length,
     thoughts: ofKind(inside, 'thought').filter((t) => t.done).length + ofKind(inside, 'experiment').filter((e) => e.done).length,

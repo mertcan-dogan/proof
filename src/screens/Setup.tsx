@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import {
-  createGoal, getSetupDraft, requestPersistentStorage, saveSetupDraft, updateGoal,
+  createGoal, getEntry, getSetupDraft, requestPersistentStorage, saveEntry, saveSetupDraft, updateGoal,
 } from '../lib/db'
 import { addDays, formatDay, goalEnd, isDayKey, journalDay, type DayKey } from '../lib/dates'
 import { useStore } from '../lib/store'
 import { tidyPlan, trimEnd } from '../lib/tidy'
 import type { Goal, GoalFields } from '../lib/types'
+import { readDraft, useDraft } from '../lib/useDraft'
 
 type Errors = Partial<Record<'identity' | 'wish' | 'outcome' | 'obstacle' | 'ifText' | 'thenText' | 'startDate', string>>
 
@@ -76,6 +77,9 @@ export function Setup({
   const form = useRef<HTMLFormElement>(null)
   const moved = useRef(false)
   const dateId = useId()
+  // Beginning today, the last question is the first step itself.
+  const [first, setFirst] = useDraft(`first-step:${journalDay()}`, '')
+  const [otherDay, setOtherDay] = useState(false)
   const dreams = useStore().of('dream').filter((d) => !d.done).map((d) => d.text)
 
   useEffect(() => {
@@ -85,6 +89,8 @@ export function Setup({
       plan: { ifText: '', thenText: '' }, startDate: earliest && earliest > journalDay() ? earliest : journalDay(),
     }
     let live = true
+    // A new goal on a day that already has a step begins with that step.
+    getEntry(journalDay()).then((e) => { if (live && e?.action.trim() && !readDraft(`first-step:${journalDay()}`, '')) setFirst(e.action.trim()) }, () => {})
     getSetupDraft().catch(() => null).then((draft) => {
       if (!live) return
       setFields(draft ?? blank)
@@ -111,6 +117,11 @@ export function Setup({
 
   if (!fields) return null
 
+  // Unless another day was picked, the goal begins on the day the button is pressed, however long this stayed open.
+  const beginsToday = () => !goal && !otherDay && fields.startDate <= journalDay() && !(earliest && earliest > journalDay())
+  const startsToday = beginsToday()
+  const answers = () => tidy(beginsToday() ? { ...fields, startDate: journalDay() } : fields)
+
   const goTo = (next: number) => {
     moved.current = true
     setErrors({})
@@ -128,8 +139,15 @@ export function Setup({
     setBusy(true)
     setFailed(false)
     try {
-      const clean = tidy(fields)
-      await (goal ? updateGoal(goal.id, clean) : createGoal(clean, previous?.id))
+      const clean = answers()
+      if (goal) await updateGoal(goal.id, clean)
+      else {
+        const made = await createGoal(clean, previous?.id)
+        const action = first.trim()
+        // The goal is safe by now, so a step that can't be saved doesn't undo it.
+        const kept = action && clean.startDate === journalDay() ? await saveEntry(clean.startDate, made.id, { action }).then(() => true, () => false) : true
+        if (kept) setFirst('')
+      }
       if (!goal) void requestPersistentStorage()
       onDone()
     } catch {
@@ -140,7 +158,7 @@ export function Setup({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const clean = tidy(fields)
+    const clean = answers()
     const found = check(clean, earliest)
     const wrong = stepOf(found)
     if (!goal && step < LAST && (wrong < 0 || wrong > step)) return goTo(step + 1)
@@ -195,15 +213,19 @@ export function Setup({
       error={errors.outcome}
       onChange={(outcome) => change({ outcome })}
     />,
+    <div key="obstacle">
     <Field
-      key="obstacle"
       label="Engel"
       hint="Bir alışkanlık, duygu ya da bahane."
       placeholder="Her cümle kusursuz olsun istiyorum, sonra bırakıyorum"
       value={fields.obstacle}
       error={errors.obstacle}
       onChange={(obstacle) => change({ obstacle })}
-    />,
+    />
+    {!goal && !fields.obstacle.trim() && (
+      <Chips label="Örnekler" options={['Yorgun oluyorum', 'Mükemmel olsun istiyorum', 'Telefona dalıyorum', 'Nereden başlayacağımı bilmiyorum']} onPick={(obstacle) => change({ obstacle })} />
+    )}
+    </div>,
     <div key="plan" className="space-y-7">
       {!goal && (
         <p className="rounded-xl bg-wash p-4">
@@ -229,8 +251,17 @@ export function Setup({
         error={errors.thenText}
         onChange={(thenText) => change({ plan: { ...fields.plan, thenText } })}
       />
+      {!goal && fields.plan.ifText.trim() && !fields.plan.thenText.trim() && (
+        <Chips label="Örnekler" options={['yalnızca iki dakika yapacağım', 'en küçük parçasını seçeceğim', 'telefonu başka odaya koyacağım']} onPick={(thenText) => change({ plan: { ...fields.plan, thenText } })} />
+      )}
     </div>,
-    <div key="start">
+    startsToday ? (
+      <div key="first">
+        <Field label="Bugünkü ilk adımım" hint="10 dakikadan kısa sürsün. Boş bırakıp sonra da seçebilirsin." placeholder="İlk cümleyi yazmak" value={first} onChange={setFirst} />
+        <p className="mt-4 text-soft">Bugün başlıyorsun. Son günün: {formatDay(addDays(goalEnd(journalDay()), -1))}.</p>
+        <Button kind="quiet" onClick={() => setOtherDay(true)}>Başka bir gün başla</Button>
+      </div>
+    ) : <div key="start">
       <label htmlFor={dateId} className="block font-medium">Başlangıç tarihi</label>
       <input
         id={dateId}
@@ -240,6 +271,7 @@ export function Setup({
         onChange={(e) => change({ startDate: e.target.value })}
         className="mt-2 block min-h-12 w-full appearance-none rounded-xl border border-edge bg-paper px-4 text-lg"
       />
+      {otherDay && fields.startDate === journalDay() && <Button kind="quiet" onClick={() => setOtherDay(false)}>Bugün başlıyorum</Button>}
       {errors.startDate && <p className="mt-1 text-alert">{errors.startDate}</p>}
       {isDayKey(fields.startDate) && (
         <p className="mt-2 text-soft">28 gün sürer. Son günün: {formatDay(addDays(goalEnd(fields.startDate), -1))}.</p>
@@ -293,7 +325,7 @@ export function Setup({
                   : 'Altı kısa soru. Yazdığın her şey bu cihazda kalır.'}
               </p>
             )}
-            <h1 className="mb-6 font-serif text-4xl">{steps[step]!.title}</h1>
+            <h1 className="mb-6 font-serif text-4xl">{step === LAST && startsToday ? 'Bugün nereden başlıyorsun?' : steps[step]!.title}</h1>
             {step === LAST && (
               <div className="mb-7 rounded-2xl bg-wash p-5">
                 <p className="font-serif text-2xl leading-snug break-words">Ben her gün {tidy(fields).identity} biriyim.</p>

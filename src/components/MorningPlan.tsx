@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DayKey } from '../lib/dates'
+import { addDays, type DayKey } from '../lib/dates'
 import { recentAnswers } from '../lib/stamps'
 import type { Entry, EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
@@ -19,12 +19,25 @@ export function MorningPlan({
   onDid: () => void
 }) {
   const [writing, setWriting] = useState(!entry.action.trim())
+  // Yesterday's step is offered again until something else is wanted.
+  const [other, setOther] = useState(!!entry.action.trim())
+  const last = others.filter((e) => e.date < day && e.goalId === goal.id && e.action.trim()).sort((a, b) => b.date.localeCompare(a.date))[0]
   return (
     <div className="space-y-4">
       <section className="rounded-2xl bg-raised p-5 shadow-card">
         <p className="font-serif text-lg text-pen">Ben her gün {goal.identity} biriyim.</p>
+        <p className="text-soft break-words">Dileğin: {goal.wish}</p>
 
-        {writing ? (
+        {writing && !other && last ? (
+          <div className="mt-5">
+            <h2 className="text-soft">{last.date === addDays(day, -1) ? 'Dünkü adımın' : 'Son adımın'}</h2>
+            <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{last.action.trim()}</p>
+            <div className="mt-5 space-y-1">
+              <Button wide onClick={() => { change({ action: last.action.trim(), whenWhere: last.whenWhere.trim() }); setOther(true); setWriting(false) }}>Bugün de bu</Button>
+              <p className="text-center"><Button kind="quiet" onClick={() => setOther(true)}>Başka bir adım</Button></p>
+            </div>
+          </div>
+        ) : writing ? (
           <div className="mt-4 space-y-6">
             <div>
               <Field
@@ -32,7 +45,7 @@ export function MorningPlan({
                 hint="10 dakikadan kısa sürecek bir şey."
                 placeholder="Bugün küçük bir adım seç."
                 value={entry.action}
-                onChange={(action) => change({ action })}
+                onChange={(action) => { setOther(true); change({ action }) }}
               />
               {!entry.action.trim() && (
                 <Chips label="Son adımların" options={recentAnswers(others, 'action', day)} onPick={(action) => change({ action })} />

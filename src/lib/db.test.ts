@@ -116,7 +116,7 @@ describe('starting the next goal', () => {
     expect((await getActiveGoal())?.id).toBe(fresh.id)
     const archived = (await getGoals()).find((g) => g.id === old.id)
     expect(archived).toMatchObject({ ...fields, status: 'archived' })
-    expect(await getFinalReview(old.id)).toEqual({ changed: 'Çok şey', proudest: '', carry: 'Sabahlar' })
+    expect(await getFinalReview(old.id)).toEqual({ changed: 'Çok şey', proudest: '', carry: 'Sabahlar', reached: null })
     expect(await getEntry('2027-01-31')).toMatchObject({ proof: 'Son gün', goalId: old.id })
   })
 

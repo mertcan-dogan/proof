@@ -6,10 +6,10 @@ import { useCelebrate } from './Celebrate'
 import { Plant } from './Plant'
 
 /** The day's habits, each done with one tap. */
-export function HabitList({ day, habits, showPlants }: { day: DayKey; habits: Habit[]; showPlants?: boolean }) {
+export function HabitList({ day, habits, showPlants, evening }: { day: DayKey; habits: Habit[]; showPlants?: boolean; evening?: boolean }) {
   return (
     <ul className="divide-y divide-rule">
-      {habits.map((h) => <HabitRow key={h.id} habit={h} day={day} showPlant={showPlants} />)}
+      {habits.map((h) => <HabitRow key={h.id} habit={h} day={day} showPlant={showPlants} evening={evening} />)}
     </ul>
   )
 }
@@ -40,20 +40,22 @@ export function useMark() {
   }
 }
 
-function HabitRow({ habit, day, showPlant }: { habit: Habit; day: DayKey; showPlant?: boolean }) {
+function HabitRow({ habit, day, showPlant, evening }: { habit: Habit; day: DayKey; showPlant?: boolean; evening?: boolean }) {
   const store = useStore()
   const mark = useMark()
   const { open } = useNav()
   const checks = store.of('check').filter((c) => c.habitId === habit.id)
   const done = checks.find((c) => c.date === day)
   const tiny = habit.kind === 'build' ? habit.tiny.trim() : ''
+  // Late in the day the small version helps more than the cue that has passed.
+  const help = habit.kind === 'quit' && habit.tiny.trim() ? `İstek gelirse: ${habit.tiny.trim()}` : evening && tiny ? `Küçük hâli de yeter: ${tiny}` : habit.anchor.trim()
   return (
     <li className="py-3">
       <div className="flex items-center gap-3">
         {showPlant && <Plant kind={habit.plant} stage={stageOf(checks.length)} close className="size-12 shrink-0" />}
         <button type="button" onClick={() => open('habit', habit.id)} className="min-h-12 min-w-0 flex-1 text-left">
           <span className={`block break-words ${done ? 'text-soft' : 'font-medium'}`}>{habit.name}</span>
-          {!done && habit.anchor.trim() && <span className="block text-sm break-words text-soft">{habit.anchor}</span>}
+          {!done && help && <span className="block text-sm break-words text-soft">{help}</span>}
         </button>
         <button
           type="button"

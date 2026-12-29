@@ -4,12 +4,13 @@ import { useCelebrate } from '../components/Celebrate'
 import { Card, More, Page, Row, Slider } from '../components/Page'
 import { Stamp } from '../components/Stamp'
 import { TraitIcon } from '../components/TraitIcon'
-import { Button, Field } from '../components/ui'
+import { Button, Chips, Field } from '../components/ui'
 import { CHAPTER, levels, traitOf, traits } from '../content/traits'
-import { formatDay } from '../lib/dates'
+import { addDays, formatDay } from '../lib/dates'
 import { chapterFull, currentFocus, dealMissions, doneMissions, openMission, type Focus } from '../lib/growth'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
+import type { Goal } from '../lib/types'
 import { useDraft } from '../lib/useDraft'
 import { useToday } from '../lib/useToday'
 
@@ -144,7 +145,7 @@ export function TraitPage({ id }: { id?: string }) {
   )
 }
 
-export function MissionPage({ id }: { id?: string }) {
+export function MissionPage({ id, goal }: { id?: string; goal: Goal }) {
   const store = useStore()
   const { swap, back } = useNav()
   const today = useToday()
@@ -190,7 +191,12 @@ export function MissionPage({ id }: { id?: string }) {
           </>
         ) : (
           <>
+            <div>
+              <Field label="Bunu ne zaman, nerede yapacaksın?" placeholder="Öğle arasında, kafede" singleLine value={mission.when ?? ''} onChange={(when) => store.patch(mission, { when })} />
+              {!mission.when?.trim() && <Chips label="Örnekler" options={['Öğle arasında', 'İş çıkışında', 'Akşam evde']} onPick={(when) => store.patch(mission, { when })} />}
+            </div>
             <Button wide onClick={() => setFinishing(true)}>Yaptım!</Button>
+            {mission.date <= addDays(today, -3) && <p className="text-center text-soft">Bu görev birkaç gündür burada. Sana uymuyorsa daha kolayını seçebilirsin.</p>}
             <p className="text-center">
               <Button kind="quiet" onClick={() => store.remove(mission.id)}>Başka bir görev seç</Button>
             </p>
@@ -201,7 +207,7 @@ export function MissionPage({ id }: { id?: string }) {
   }
 
   const take = (text: string, level: 1 | 2 | 3) => {
-    store.add('mission', { focusId: focus.id, trait: trait.id, text, level, done: false, note: '' })
+    store.add('mission', { focusId: focus.id, trait: trait.id, text, level, done: false, note: '', when: '' })
     setOwn(null)
     setFinishing(false)
   }
@@ -223,6 +229,7 @@ export function MissionPage({ id }: { id?: string }) {
       </div>
       {own !== null && (
         <Card>
+          <p className="mb-4">Hedefindeki engel: <span className="font-serif break-words">{goal.obstacle.trim().replace(/[.!…]+$/, '')}</span>. {trait.identity[0]!.toLocaleUpperCase('tr')}{trait.identity.slice(1)} biri o anda ne yapardı?</p>
           <Field label="Kendi görevim" hint="Bugün yapabileceğin tek bir davranış." value={own} onChange={setOwn} />
           <div className="mt-4"><Button disabled={!own.trim()} onClick={() => { take(own.trim(), 2) }}>Görevim bu</Button></div>
         </Card>

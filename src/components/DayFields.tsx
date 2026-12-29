@@ -88,7 +88,7 @@ export function SaveStatus({
   status, retry,
 }: Pick<ReturnType<typeof useEntry>, 'status' | 'retry'>) {
   return (
-    <div className="mt-4 min-h-8">
+    <div className="mt-3 min-h-6">
       {status === 'failed' ? (
         <div role="alert">
           <p className="text-alert">Son değişikliğin kaydedilmedi. Bu sayfayı açık tut.</p>
@@ -96,7 +96,7 @@ export function SaveStatus({
         </div>
       ) : (
         <p role="status" className="text-center text-soft">
-          {status === 'saved' ? 'Kaydedildi' : status === 'saving' ? 'Kaydediliyor' : 'Yazdıkça kaydedilir'}
+          {status === 'saved' ? 'Kaydedildi' : status === 'saving' ? 'Kaydediliyor' : ''}
         </p>
       )}
     </div>

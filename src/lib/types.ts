@@ -24,9 +24,11 @@ export interface FinalReviewFields {
   changed: string
   proudest: string
   carry: string
+  /** What became of the wish. Missing in reviews written before it was asked. */
+  reached?: 'yes' | 'partly' | 'no' | null
 }
 
-export const emptyFinalReview: FinalReviewFields = { changed: '', proudest: '', carry: '' }
+export const emptyFinalReview: FinalReviewFields = { changed: '', proudest: '', carry: '', reached: null }
 
 export interface Goal extends GoalFields {
   id: string

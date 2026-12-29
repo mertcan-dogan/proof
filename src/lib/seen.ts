@@ -11,7 +11,7 @@ export function useSeen() {
   return {
     badges: saved?.badges ?? null,
     setBadges: (badges: string[]) => change({ badges }),
-    hide: (id: string) =>
-      change({ hidden: [...(saved?.hidden ?? []).filter((h) => h.text !== id), { date: journalDay(), text: id }] }),
+    hide: (id: string, day = journalDay()) =>
+      change({ hidden: [...(saved?.hidden ?? []).filter((h) => h.text !== id), { date: day, text: id }] }),
   }
 }

@@ -8,6 +8,8 @@ import { isBlank, isBlankReview } from './types'
 
 const did = { yes: 'Evet', partly: 'Kısmen', no: 'Hayır' }
 
+const reached = { yes: 'Oldu', partly: 'Kısmen', no: 'Henüz değil' }
+
 /** The whole journal as plain text, for reading, printing or keeping. */
 export function readableJournal({ goals, entries, reviews, records }: JournalData): string {
   const out: string[] = []
@@ -23,6 +25,7 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
     line('Sonuç', g.outcome)
     line('Engel', g.obstacle)
     line('Planım', `Eğer ${g.plan.ifText}, o zaman ${g.plan.thenText}.`)
+    if (g.finalReview?.reached) line('Dileğim ne oldu', reached[g.finalReview.reached])
     line('Bu 28 günde değişen', g.finalReview?.changed)
     line('Gurur duyduğum kanıt', g.finalReview?.proudest)
     line('Taşıdığım', g.finalReview?.carry)

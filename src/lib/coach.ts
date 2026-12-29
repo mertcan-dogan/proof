@@ -1,4 +1,5 @@
 import { addDays, type DayKey } from './dates'
+import { isStamped } from './stamps'
 import { habitStats, type Habit } from './habits'
 import { currentFocus } from './growth'
 import type { PageName } from './nav'
@@ -55,6 +56,8 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey): Generato
 
   // One new corner of the app at a time, for someone who has settled in.
   const days = entries.length
+  const asked = ofKind(records, 'seen').some((s) => s.hidden.some((h) => h.text === 'new-reminder'))
+  if (!asked && entries.some(isStamped)) yield { id: 'new-reminder', title: 'Yarın sana hatırlatayım mı?', text: 'Telefonunun takvimine sabah ve akşam için iki kısa uyarı ekleyelim.', button: 'Hatırlatıcı kur', page: 'reminder' }
   if (days >= 1 && !ofKind(records, 'habit').length) yield { id: 'new-habit', title: 'Bir tohum ekmeye ne dersin?', text: 'Adımının yanına iki dakikalık bir alışkanlık koy. Yaptıkça büyüsün.', button: 'Alışkanlık ek', page: 'habitForm' }
   if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
   if (days >= 4 && !ofKind(records, 'profile').length) yield { id: 'new-profile', title: 'Bir yıl sonraki sıradan bir günün nasıl?', text: 'Nereye gittiğini bilmek bugünkü adımı kolaylaştırır.', button: 'Yönümü yaz', page: 'profile' }

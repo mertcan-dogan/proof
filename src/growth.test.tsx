@@ -20,6 +20,7 @@ const press = async (name: string | RegExp) => userEvent.click(await screen.find
 const kept = async <K extends Kind>(kind: K) => ofKind(await getRecords(), kind)
 
 beforeEach(async () => {
+  localStorage.setItem('proof-all-tools', '1')
   vi.useFakeTimers({ toFake: ['Date'] })
   setClock('2027-01-05T09:00:00Z')
   window.matchMedia ??= () => ({ matches: false }) as MediaQueryList
@@ -309,6 +310,7 @@ describe('one week leading to the next', () => {
 
 describe('targets, later goals and the readable copy', () => {
   it('sets one target for the week, finishes it, and shows it in the review', async () => {
+    setClock('2027-01-07T09:00:00Z')
     render(<App />)
     await press(/Bu haftaya tek bir hedef koy/)
     type('Bu haftanın tek hedefi', 'İlk sahneyi bitirmek')
@@ -349,7 +351,7 @@ describe('evidence and search', () => {
     await saveEntry('2027-01-04', data.goals[0]!.id, { proof: 'Yarım sayfa yazdım' })
     const at = '2027-01-04T09:00:00.000Z'
     const base = { date: '2027-01-04', createdAt: at, updatedAt: at }
-    await saveRecord({ ...base, type: 'mission', id: 'm', focusId: 'f', trait: 'cesaret', text: 'İlk sözü söyle.', level: 1, done: true, note: 'Sesim titredi ama söyledim' }, {})
+    await saveRecord({ ...base, type: 'mission', id: 'm', focusId: 'f', trait: 'cesaret', text: 'İlk sözü söyle.', level: 1, done: true, when: '', note: 'Sesim titredi ama söyledim' }, {})
     await saveRecord({ ...base, type: 'letter', id: 'l', text: 'titredi gizli', openOn: '2027-03-01', sealed: true, opened: false }, {})
     render(<App />)
     await press('Zorlanıyorum')
@@ -463,6 +465,7 @@ describe('plans, decisions, good things and the story', () => {
     await press('Kararı kaydet')
     await waitFor(async () => expect((await kept('decision'))[0]).toMatchObject({ made: true, due: '2027-01-12' }))
     cleanup()
+    await saveEntry('2027-01-11', (await getGoals())[0]!.id, { did: 'yes' })
     setClock('2027-01-12T09:00:00Z')
     render(<App />)
     await press('Karara bak')
@@ -555,5 +558,67 @@ describe('doing habits one by one, and quiet questions', () => {
     render(<App />)
     await press(/Sıradaki durak: İlk iki dakika/)
     expect(await screen.findByRole('heading', { name: 'İlk iki dakika' })).toBeTruthy()
+  })
+})
+
+describe('coming back after a break', () => {
+  it('welcomes back, keeps everything, and can start the count again', async () => {
+    const id = (await getGoals())[0]!.id
+    await saveEntry('2027-01-04', id, { did: 'yes', proof: 'Bir satır' })
+    setClock('2027-01-18T09:00:00Z')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Tekrar hoş geldin' })).toBeTruthy()
+    expect(screen.getByText(/^1 mührün yerinde duruyor/)).toBeTruthy()
+    expect(screen.queryByText(/yedeği yok/)).toBeNull()
+    await press('28 günümü bugünden başlat')
+    await press('Bugünden başlat')
+    expect(await screen.findByText('28 günün 1. günü')).toBeTruthy()
+    expect(screen.getByText(/^1 mührün yerinde duruyor/)).toBeTruthy()
+    expect((await getGoals())[0]).toMatchObject({ id, startDate: '2027-01-18' })
+  })
+
+  it('shows one suggestion at a time', async () => {
+    const id = (await getGoals())[0]!.id
+    for (const d of ['12', '13', '14']) await saveEntry(`2027-01-${d}`, id, { did: 'yes' })
+    setClock('2027-01-15T09:00:00Z')
+    render(<App />)
+    expect(await screen.findByText(/yedeği yok/)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Şimdi değil' })).toHaveLength(1)
+    await press('Şimdi değil')
+    expect(await screen.findByText('Yarın sana hatırlatayım mı?')).toBeTruthy()
+    expect(screen.queryByText(/yedeği yok/)).toBeNull()
+  })
+})
+
+describe('the end of a goal and the first step of the next', () => {
+  const answer = async (label: string, value: string) => { type(label, value); await press('Devam') }
+
+  it('goes again with the same wish, asking only for a new plan', async () => {
+    const before = (await getGoals())[0]!
+    setClock('2027-02-02T09:00:00Z')
+    render(<App />)
+    await press('Son değerlendirmeyi aç')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Henüz değil' }))
+    await press('Aynı dilekle 28 gün daha')
+    expect(await screen.findByRole('heading', { name: 'O an gelince ne yapacaksın?' })).toBeTruthy()
+    await answer('O zaman', 'pencereyi açacağım')
+    type('Bugünkü ilk adımım', 'Bir cümle')
+    await press('28 günüme başla')
+    await press('Yeni hedefe geç')
+    expect(await screen.findByText('Bir cümle')).toBeTruthy()
+    const all = await getGoals()
+    expect(all.find((g) => g.status === 'active')).toMatchObject({ wish: before.wish, startDate: '2027-02-02', plan: { thenText: 'pencereyi açacağım' } })
+    expect(all.find((g) => g.id === before.id)).toMatchObject({ status: 'archived', finalReview: { reached: 'no' } })
+  })
+
+  it('turns what the review wants to change into next week\u2019s target', async () => {
+    setClock('2027-01-10T09:00:00Z')
+    render(<App />)
+    await tab('Geçmiş')
+    await press('Hafta')
+    type('Gelecek hafta neyi farklı yapacaksın?', 'Sabah yazmak')
+    await press('Gelecek haftanın hedefi yap')
+    await waitFor(async () => expect((await kept('target'))[0]).toMatchObject({ date: '2027-01-11', text: 'Sabah yazmak', done: false }))
+    expect(screen.getByText('Gelecek haftanın hedefi hazır.')).toBeTruthy()
   })
 })

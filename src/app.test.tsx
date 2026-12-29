@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { toBackup } from './lib/backup'
-import { createGoal, getActiveGoal, getEntry, getAllData, getFinalReview, getGoals, getLastBackup, getReview, getSetupDraft, saveEntry } from './lib/db'
+import { createGoal, getActiveGoal, getEntry, getAllData, getFinalReview, getGoals, getLastBackup, getReview, getSetupDraft, saveSetupDraft, saveEntry } from './lib/db'
 
 const goal = {
   identity: 'yazan', wish: 'Bir öykü bitirmek', outcome: 'Paylaşmak', obstacle: 'Mükemmeliyetçilik',
@@ -54,6 +54,9 @@ describe('setup', () => {
     expect(screen.getByText('O anda yapacağın küçük şeyi yaz.')).toBeTruthy()
     type('O zaman', 'O zaman tek bir kötü cümle yazacağım.')
     await next()
+    // Beginning today asks for the first step; another day can still be picked.
+    expect(screen.getByLabelText('Bugünkü ilk adımım')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Başka bir gün başla' }))
     type('Başlangıç tarihi', goal.startDate)
     expect(screen.getByText('28 gün sürer. Son günün: 31 Ocak Pazar.')).toBeTruthy()
     expect(await getGoals()).toHaveLength(0)
@@ -121,11 +124,31 @@ describe('today', () => {
     const id = (await getActiveGoal())!.id
     await saveEntry('2027-01-04', id, { action: 'Bir paragraf', did: 'yes' })
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Bir paragraf' }))
-    await user.click(screen.getByRole('button', { name: 'Adımım bu' }))
+    await user.click(await screen.findByRole('button', { name: 'Bugün de bu' }))
     await user.click(screen.getByRole('button', { name: 'Yaptım!' }))
     expect(screen.getByRole('heading', { name: 'Kanıtın ne?' })).toBeTruthy()
     await waitFor(async () => expect(await getEntry('2027-01-05')).toMatchObject({ action: 'Bir paragraf', did: 'yes' }))
+    // One question, then the stamp. The mood waits for the evening.
+    await user.click(screen.getByRole('button', { name: 'Mührümü bas' }))
+    expect(screen.getByText(/^Bu 2\. mührün/)).toBeTruthy()
+    expect(screen.queryByText('Bugün nasıl hissediyorsun?')).toBeNull()
+    cleanup()
+    setClock('2027-01-05T20:00:00Z')
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: '5 üzerinden 4' }))
+    await waitFor(async () => expect((await getEntry('2027-01-05'))?.mood).toBe(4))
+  })
+
+  it('asks everything when the step is ticked in the evening', async () => {
+    const user = userEvent.setup()
+    setClock('2027-01-05T20:00:00Z')
+    await saveEntry('2027-01-05', (await getActiveGoal())!.id, { action: 'Bir paragraf' })
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Sabah' }))
+    await user.click(await screen.findByRole('button', { name: 'Yaptım!' }))
+    expect(screen.getByRole('heading', { name: 'Kanıtın ne?' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Devam' }))
+    expect(screen.getByRole('heading', { name: 'Engel ortaya çıktı mı?' })).toBeTruthy()
   })
 
   it('closes a day without a step kindly, and without a stamp', async () => {
@@ -133,10 +156,8 @@ describe('today', () => {
     setClock('2027-01-05T19:00:00Z')
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /^Hayır/ }))
-    await user.click(screen.getByRole('button', { name: 'Devam' }))
-    await user.click(screen.getByRole('button', { name: 'Geç' }))
     await user.click(screen.getByRole('button', { name: 'Günü kapat' }))
-    expect(screen.getByRole('heading', { name: 'Günü olduğu gibi yazdın.' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Bugün de buradaydın.' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Mühür sayfan' })).toBeTruthy()
   })
 
@@ -262,11 +283,13 @@ describe('weekly review', () => {
     const { id } = await createGoal(goal)
     await saveEntry('2027-01-04', id, { did: 'yes', mood: 4, obstacleShowed: true, usedPlan: true })
     await saveEntry('2027-01-05', id, { did: 'partly', mood: 3 })
+    await saveEntry('2027-01-09', id, { action: 'Bir satır' })
   })
 
   it('is offered on Sunday, saves answers, then stops asking', async () => {
     const user = userEvent.setup()
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Sabah' }))
     await screen.findByText(sundayNote)
     await user.click(screen.getByRole('button', { name: 'Haftama bak' }))
     expect(await screen.findByRole('heading', { name: '4–10 Ocak' })).toBeTruthy()
@@ -284,7 +307,7 @@ describe('weekly review', () => {
   it('is not offered on other days', async () => {
     setClock('2027-01-11T09:00:00Z')
     render(<App />)
-    await screen.findByLabelText('Bugünkü tek adımım')
+    await screen.findByRole('button', { name: 'Bugün de bu' })
     expect(screen.queryByText(sundayNote)).toBeNull()
   })
 
@@ -312,6 +335,21 @@ describe('weekly review', () => {
     const saved = await getActiveGoal()
     expect(saved?.plan).toEqual({ ifText: 'sıkılırsam', thenText: 'beş dakika yürüyeceğim' })
     expect(saved?.oldPlans[0]).toMatchObject(goal.plan)
+  })
+})
+
+describe('a setup left open overnight', () => {
+  it('begins on the day the button is pressed, with its first step', async () => {
+    const user = userEvent.setup()
+    setClock('2027-01-05T23:00:00Z')
+    await saveSetupDraft({ ...goal, startDate: '2027-01-05' })
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Bugünkü ilk adımım'), { target: { value: 'Bir cümle' } })
+    setClock('2027-01-06T08:00:00Z')
+    await user.click(screen.getByRole('button', { name: '28 günüme başla' }))
+    expect(await screen.findByText('28 günün 1. günü')).toBeTruthy()
+    expect(await screen.findByText('Bir cümle')).toBeTruthy()
+    expect(await getActiveGoal()).toMatchObject({ startDate: '2027-01-06' })
   })
 })
 
@@ -343,9 +381,11 @@ describe('progress', () => {
     setClock('2027-01-31T19:00:00Z') // day 28, evening
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Son değerlendirmeyi aç' }))
+    await user.click(await screen.findByRole('radio', { name: 'Kısmen' }))
+    expect(screen.getByRole('button', { name: 'Aynı dilekle 28 gün daha' })).toBeTruthy()
     await user.type(await screen.findByLabelText('Bu 28 günde ne değişti?'), 'Daha sakinim')
     await screen.findByText('Kaydedildi')
-    expect((await getFinalReview(id))?.changed).toBe('Daha sakinim')
+    expect(await getFinalReview(id)).toMatchObject({ changed: 'Daha sakinim', reached: 'partly' })
 
     await user.click(screen.getByRole('button', { name: 'Yeni hedef belirle' }))
     const next = async () => user.click(await screen.findByRole('button', { name: 'Devam' }))

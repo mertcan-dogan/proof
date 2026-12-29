@@ -37,6 +37,8 @@ const kinds = {
   /** One small real-life act that exercises a trait. */
   mission: shape({
     focusId: filled, trait: filled, text: filled, level: oneOf(1, 2, 3), done: flag, note: text,
+    /** When and where. Missing in missions taken before it was asked. */
+    when: (v) => (v === undefined ? '' : text(v)),
   }),
   /** A thought weighed against the evidence. */
   thought: shape({

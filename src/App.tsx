@@ -29,6 +29,7 @@ import { ReminderPage } from './screens/Reminder'
 import { CompassPage, GoodPage, ProfilePage, QuestionsPage } from './screens/Self'
 import { Setup } from './screens/Setup'
 import { ThoughtPage, Thoughts } from './screens/Thoughts'
+import { FinalPage } from './screens/Final'
 import { RoutinePage } from './screens/Routine'
 import { StoryPage } from './screens/Story'
 import { Today } from './screens/Today'
@@ -170,12 +171,13 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                   <Today
                     goals={goals}
                     onEditGoal={() => setForm('edit')}
+                    onGoalChange={() => void refresh()}
                     onReview={() => go('history', true)}
-                    onFinalReview={() => go('progress')}
+                    onFinalReview={() => nav.open('final')}
                     onBackup={() => setForm('backup')}
                   />
                 ) : at.tab === 'habits' ? <Habits /> : at.tab === 'grow' ? <Grow /> : at.tab === 'progress' ? (
-                  <Progress goal={goal} goals={goals} onNewGoal={() => setForm('new')} onBackup={() => setForm('backup')} />
+                  <Progress goal={goal} goals={goals} onBackup={() => setForm('backup')} />
                 ) : (
                   <Past
                     week={at.week} firstStart={firstStart} goal={goal}
@@ -183,7 +185,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                   />
                 )}
               </div>
-              {page && <div key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} /></div>}
+              {page && <div key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} onNewGoal={() => setForm('new')} onGoalChange={refresh} /></div>}
             </>,
           )}
           <Watcher goals={goals} />
@@ -240,13 +242,13 @@ function Past({ week, firstStart, goal, onOpenToday, onGoalChange }: {
   )
 }
 
-function OpenPage({ page: { name, id }, goal, goals }: { page: Page; goal: Goal; goals: Goal[] }) {
+function OpenPage({ page: { name, id }, goal, goals, onNewGoal, onGoalChange }: { page: Page; goal: Goal; goals: Goal[]; onNewGoal: () => void; onGoalChange: () => void }) {
   switch (name) {
     case 'habit': return <HabitPage id={id} />
     case 'habitForm': return <HabitForm id={id} />
     case 'traits': return <Traits />
     case 'trait': return <TraitPage id={id} />
-    case 'mission': return <MissionPage id={id} />
+    case 'mission': return <MissionPage id={id} goal={goal} />
     case 'thoughts': return <Thoughts />
     case 'thought': return <ThoughtPage id={id} />
     case 'experiments': return <Experiments />
@@ -273,6 +275,7 @@ function OpenPage({ page: { name, id }, goal, goals }: { page: Page; goal: Goal;
     case 'decision': return <DecisionPage id={id} />
     case 'good': return <GoodPage />
     case 'story': return <StoryPage goals={goals} id={id} />
+    case 'final': return <FinalPage goal={goal} onNewGoal={onNewGoal} onGoalChange={onGoalChange} />
     case 'routine': return <RoutinePage id={id} />
     case 'year': return <YearPage />
     case 'week': return null

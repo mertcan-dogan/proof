@@ -4,11 +4,14 @@ import { isStamped } from '../lib/stamps'
 import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
 import { Face } from './icons'
+import { Moods } from './Moods'
 import { Stamp } from './Stamp'
 import { Button, Field } from './ui'
 
 const LAST = 3
 const CLOSED = 4
+/** One gentle page in place of the other questions, for a day without a step. */
+const SOFT = 5
 
 /** A large answer that moves on when touched. */
 function Answer({
@@ -29,28 +32,38 @@ function Answer({
   )
 }
 
+export type EveningStep = 'first' | 'open' | 'closed'
+
 /** The evening, one question at a time, ending with the day's stamp. */
 export function EveningFlow({
-  goal, entry, change, skipFirst, stampNumber, onStep, onClosed,
+  goal, entry, change, just, late, small, stampNumber, onStep, onClosed,
 }: {
   goal: Goal
   entry: EntryFields
   change: (changes: Partial<EntryFields>) => void
-  skipFirst: boolean
+  /** The step was just ticked: in the daytime only the proof is asked now, in the evening the rest follows. */
+  just: 'quick' | 'full' | null
+  /** By the clock, whichever half of the day is open. */
+  late: boolean
+  /** Habits and missions done today. */
+  small: number
   /** Which stamp today holds, counted from 0, or -1. */
   stampNumber: number
-  /** Told whether questions are still open. */
-  onStep: (open: boolean) => void
+  /** Told how far the questions are. */
+  onStep: (at: EveningStep) => void
   onClosed: () => void
 }) {
-  const [step, setStep] = useState(skipFirst ? 1 : entry.did === null ? 0 : CLOSED)
+  const [step, setStep] = useState(just ? 1 : entry.did === null ? 0 : CLOSED)
   const [fixing, setFixing] = useState(false)
+  const quick = just === 'quick'
+  // Passing the faces by is an answer too, so the closed page doesn't ask again.
+  const [offered, setOffered] = useState(false)
   const [pressed, setPressed] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
 
   // Before painting, so what belongs under a closed day never flashes up.
-  useLayoutEffect(() => onStep(step !== CLOSED), [step, onStep])
+  useLayoutEffect(() => onStep(step === CLOSED ? 'closed' : step === 0 ? 'first' : 'open'), [step, onStep])
   useEffect(() => {
     if (!moved.current) return
     void window.scrollTo(0, 0)
@@ -61,6 +74,7 @@ export function EveningFlow({
 
   const goTo = (next: number) => {
     moved.current = true
+    if (next === LAST || next === SOFT) setOffered(true)
     setStep(next)
   }
   const close = () => {
@@ -69,7 +83,7 @@ export function EveningFlow({
     onClosed()
     goTo(CLOSED)
   }
-  const next = () => (fixing || step === LAST ? close() : goTo(step + 1))
+  const next = () => (fixing || quick || step === LAST || step === SOFT ? close() : goTo(step + 1))
   const fix = (which: number) => {
     setFixing(true)
     goTo(which)
@@ -82,7 +96,7 @@ export function EveningFlow({
   if (step === CLOSED) {
     return (
       <Closed
-        goal={goal} entry={entry} stampNumber={stampNumber} pressed={pressed} heading={heading} onFix={fix}
+        goal={goal} entry={entry} change={change} small={small} late={late && !offered} stampNumber={stampNumber} pressed={pressed} heading={heading} onFix={fix}
       />
     )
   }
@@ -90,8 +104,8 @@ export function EveningFlow({
   return (
     <section className="rounded-2xl bg-raised p-5 shadow-card">
       <div className="flex min-h-11 items-center justify-between">
-        {step > 0 && !fixing ? <Button kind="quiet" onClick={() => goTo(step - 1)}>Geri</Button> : <span />}
-        {!fixing && <p className="text-soft">{step + 1} / {LAST + 1}</p>}
+        {step > 0 && !fixing ? <Button kind="quiet" onClick={() => goTo(step === SOFT ? 0 : step - 1)}>Geri</Button> : <span />}
+        {!fixing && !quick && step !== SOFT && <p className="text-soft">{step + 1} / {LAST + 1}</p>}
       </div>
 
       <div key={step} className="mt-2 animate-rise space-y-6">
@@ -107,7 +121,7 @@ export function EveningFlow({
                 ['partly', 'Kısmen', 'Bir kısmı da sayılır'],
                 ['no', 'Hayır', 'Bugün olmadı, sorun değil'],
               ] as const).map(([did, label, note]) => (
-                <Answer key={did} note={note} chosen={entry.did === did} onClick={() => { change({ did }); next() }}>
+                <Answer key={did} note={note} chosen={entry.did === did} onClick={() => { change({ did }); if (fixing) close(); else goTo(did === 'no' ? SOFT : 1) }}>
                   {label}
                 </Answer>
               ))}
@@ -125,7 +139,7 @@ export function EveningFlow({
               value={entry.proof}
               onChange={(proof) => change({ proof })}
             />
-            <Button wide onClick={next}>{fixing ? 'Tamam' : 'Devam'}</Button>
+            <Button wide onClick={next}>{fixing ? 'Tamam' : quick ? 'Mührümü bas' : 'Devam'}</Button>
           </>
         )}
 
@@ -151,28 +165,19 @@ export function EveningFlow({
           </>
         )}
 
+        {step === SOFT && (
+          <>
+            {title('Bugün nasıl hissediyorsun?')}
+            <Moods value={entry.mood} onPick={(mood) => change({ mood })} />
+            <Field label="Bugünden küçük bir şey" hint="Yoksa boş bırakabilirsin." placeholder="Erken yattım" value={entry.proof} onChange={(proof) => change({ proof })} />
+            <Button wide onClick={next}>Günü kapat</Button>
+          </>
+        )}
+
         {step === LAST && (
           <>
             {title('Bugün nasıl hissediyorsun?')}
-            <div>
-              <div role="group" aria-label="Ruh hâlim" className="flex gap-2">
-                {[1, 2, 3, 4, 5].map((mood) => (
-                  <button
-                    key={mood}
-                    type="button"
-                    aria-label={`5 üzerinden ${mood}`}
-                    aria-pressed={entry.mood === mood}
-                    onClick={() => change({ mood })}
-                    className={`grid min-h-14 flex-1 place-items-center rounded-xl transition-transform active:scale-90 ${
-                      entry.mood === mood ? 'scale-105 bg-pen text-on-pen' : 'bg-wash text-pen'
-                    }`}
-                  >
-                    <Face mood={mood} />
-                  </button>
-                ))}
-              </div>
-              <p aria-hidden className="mt-2 flex justify-between text-soft"><span>Kötü</span><span>İyi</span></p>
-            </div>
+            <Moods value={entry.mood} onPick={(mood) => change({ mood })} />
             <Field label="Notlar (isteğe bağlı)" value={entry.notes} onChange={(notes) => change({ notes })} />
             <Button wide onClick={next}>{fixing ? 'Tamam' : isStamped(entry) ? 'Mührümü bas' : 'Günü kapat'}</Button>
           </>
@@ -185,15 +190,22 @@ export function EveningFlow({
 const did = { yes: 'Evet', partly: 'Kısmen', no: 'Hayır' }
 
 function Closed({
-  goal, entry, stampNumber, pressed, heading, onFix,
+  goal, entry, change, small, late, stampNumber, pressed, heading, onFix,
 }: {
   goal: Goal
   entry: EntryFields
+  change: (changes: Partial<EntryFields>) => void
+  small: number
+  late: boolean
   stampNumber: number
   pressed: boolean
   heading: React.RefObject<HTMLHeadingElement | null>
   onFix: (step: number) => void
 }) {
+  const [all, setAll] = useState(false)
+  // Kept while the page is open, so the faces don't vanish at the touch that answers them.
+  const [askMood, setAskMood] = useState(false)
+  if (late && entry.mood === null && !askMood) setAskMood(true)
   const count = stampNumber + 1
   const rows: [string, ReactNode, number][] = [
     ['Adımımı attım mı', entry.did && did[entry.did], 0],
@@ -212,18 +224,25 @@ function Closed({
         </div>
       )}
       <h2 ref={heading} tabIndex={-1} className="mt-4 font-serif text-3xl leading-tight break-words outline-none">
-        {count > 0 ? `Bugün ${goal.identity} biriydin.` : 'Günü olduğu gibi yazdın.'}
+        {count > 0 ? `Bugün ${goal.identity} biriydin.` : 'Bugün de buradaydın.'}
       </h2>
       <p className="mt-2 text-soft">
         {count === 0
-          ? 'Yarın küçük bir adım yeter.'
+          ? `${small ? `Adımın olmadı, ama ${small} küçük şey yaptın. ` : ''}Yarın küçük bir adım yeter.`
           : count % 7 === 0
             ? `Bu ${count}. mührün ve bir sıra daha doldu!`
             : `Bu ${count}. mührün.${entry.proof.trim() ? ' Kanıtı aşağıda.' : ''}`}
       </p>
 
+      {askMood && (
+        <div className="mt-5">
+          <h3 className="mb-3 font-medium">Bugün nasıl hissediyorsun?</h3>
+          <Moods value={entry.mood} onPick={(mood) => change({ mood })} />
+        </div>
+      )}
+
       <ul className="mt-5 divide-y divide-rule border-t border-rule text-left">
-        {rows.map(([label, value, step]) => (
+        {rows.filter(([, value]) => all || value).map(([label, value, step]) => (
           <li key={label}>
             <button type="button" onClick={() => onFix(step)} className="flex min-h-13 w-full items-center justify-between gap-4 py-3 text-left">
               <span className="shrink-0 text-soft">{label}</span>
@@ -234,7 +253,9 @@ function Closed({
           </li>
         ))}
       </ul>
-      <p className="text-sm text-soft">Değiştirmek için bir satıra dokun.</p>
+      {!all && rows.some(([, value]) => !value)
+        ? <Button kind="quiet" onClick={() => setAll(true)}>Bir şey ekle ya da değiştir</Button>
+        : <p className="pt-2 text-sm text-soft">Değiştirmek için bir satıra dokun.</p>}
     </section>
   )
 }

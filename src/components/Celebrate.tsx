@@ -30,7 +30,7 @@ function Confetti() {
             style={{
               background: colours[i % colours.length], animationDelay: `${(i % 5) * 60}ms`,
               ['--dx' as string]: `${Math.cos(angle) * (90 + (i % 4) * 30)}px`,
-              ['--dy' as string]: `${Math.sin(angle) * 110 - 60 + (i % 3) * 30}px`,
+              ['--dy' as string]: `${Math.sin(angle) * 90 - 130 + (i % 3) * 30}px`,
             }}
           />
         )
@@ -43,8 +43,9 @@ function Confetti() {
 export function CelebrateProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Party[]>([])
   const add = useCallback((p: Omit<Party, 'id'>) => setQueue((q) => [...q, { ...p, id: (q.at(-1)?.id ?? 0) + 1 }]), [])
-  const [held, setHeld] = useState(false)
-  const now = held ? undefined : queue[0]
+  const [held, setHeld] = useState(0)
+  const hold = useCallback((on: boolean) => setHeld((n) => n + (on ? 1 : -1)), [])
+  const now = held > 0 ? undefined : queue[0]
   const close = () => setQueue((q) => q.slice(1))
   useEffect(() => {
     if (!now) return
@@ -53,7 +54,7 @@ export function CelebrateProvider({ children }: { children: ReactNode }) {
   }, [now])
   return (
     <Context.Provider value={add}>
-      <Hold.Provider value={setHeld}>{children}</Hold.Provider>
+      <Hold.Provider value={hold}>{children}</Hold.Provider>
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
         {now && (
           <div key={now.id} className="pointer-events-auto relative animate-toast">

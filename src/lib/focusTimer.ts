@@ -1,6 +1,7 @@
 import { createElement, useEffect } from 'react'
 import { useCelebrate } from '../components/Celebrate'
 import { Timer } from '../components/icons'
+import { chime } from './chime'
 import { journalDay } from './dates'
 import { useStore, type Store } from './store'
 
@@ -36,6 +37,7 @@ export function useSettledTimer() {
       if (!r || r.endsAt > Date.now()) return
       keepRunning(null)
       noteSession(store, r, r.minutes)
+      chime()
       celebrate({ art: createElement('span', { className: 'scale-150 text-pen' }, createElement(Timer)), title: `${r.minutes} dakika tamam`, text: r.label || 'Dikkatin sende kaldı.' })
     }
     look()

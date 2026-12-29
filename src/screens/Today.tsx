@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { SaveStatus, Unreadable } from '../components/DayFields'
-import { EveningFlow } from '../components/EveningFlow'
+import { EveningFlow, type EveningStep } from '../components/EveningFlow'
 import { FinishCard } from '../components/FinishCard'
 import { Moon, Sun } from '../components/icons'
 import { MorningPlan } from '../components/MorningPlan'
-import { TodayExtras } from '../components/TodayExtras'
+import { HabitsCard, TodayExtras, type Reminders } from '../components/TodayExtras'
 import { StampCard } from '../components/Stamp'
+import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
 import { backupDue } from '../lib/backup'
-import { getAllEntries, getLastBackup, getReview } from '../lib/db'
+import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
 import { goalFor } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { stampsFor } from '../lib/stamps'
+import { useStore } from '../lib/store'
 import { useEntry } from '../lib/useEntry'
 import {
   GOAL_DAYS, formatDay, goalDayNumber, isSunday, journalDay, phaseFor, weekOf, type DayKey, type Phase,
@@ -21,10 +23,11 @@ import { isBlankReview, type Entry, type Goal } from '../lib/types'
 const IDLE_BEFORE_MOVING_ON = 30 * 60_000
 
 export function Today({
-  goals, onEditGoal, onReview, onFinalReview, onBackup,
+  goals, onEditGoal, onGoalChange, onReview, onFinalReview, onBackup,
 }: {
   goals: Goal[]
   onEditGoal: () => void
+  onGoalChange: () => void
   onReview: () => void
   onFinalReview: () => void
   onBackup: () => void
@@ -33,6 +36,7 @@ export function Today({
   const [day, setDay] = useState<DayKey>(() => journalDay())
   const [phase, setPhase] = useState<Phase>(() => phaseFor())
   const [current, setCurrent] = useState<DayKey>(day)
+  const [clock, setClock] = useState<Phase>(phase)
   const lastTouched = useRef(Date.now())
 
   const openCurrentDay = () => {
@@ -40,11 +44,15 @@ export function Today({
     setDay(now)
     setCurrent(now)
     setPhase(phaseFor())
+    setClock(phaseFor())
     lastTouched.current = Date.now()
   }
 
   useEffect(() => {
-    const look = () => setCurrent(journalDay())
+    const look = () => {
+      setCurrent(journalDay())
+      setClock(phaseFor())
+    }
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return
       // Coming back after a real break: show what fits the time now.
@@ -60,6 +68,8 @@ export function Today({
   }, [])
 
   const { open } = useNav()
+  const backup = useBackupDue(goals, current)
+  const sunday = useSundayReview(day)
   const goal = goalFor(goals, day)
   if (!goal) return null
 
@@ -112,59 +122,50 @@ export function Today({
 
       <DayPages
         key={`${day} ${goal.id}`}
-        day={day} goal={goal} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal}
+        day={day} goal={goal} number={number} late={clock === 'evening' || current !== day} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal} onGoalChange={onGoalChange}
+        reminders={{ backup, sunday, onBackup, onReview }}
       />
-
-      {isSunday(day) && <SundayNote key={`sunday ${day}`} day={day} onReview={onReview} />}
-      <BackupNote key={`backup ${current}`} goals={goals} onBackup={onBackup} />
     </div>
   )
 }
 
-function BackupNote({ goals, onBackup }: { goals: Goal[]; onBackup: () => void }) {
+/** What to say about backing up, or null when nothing is due. */
+function useBackupDue(goals: Goal[], day: DayKey): string | null {
   const [last, setLast] = useState<{ at: string | null } | null>(null)
   useEffect(() => {
     let live = true
     getLastBackup().then((at) => { if (live) setLast({ at }) }, () => {})
     return () => { live = false }
-  }, [])
+  }, [day])
   if (!last || !backupDue(last.at, goals)) return null
-  return (
-    <div className="mt-6 rounded-2xl bg-wash p-4">
-      <p>{last.at ? 'Son yedeğinin üzerinden 7 günden fazla geçti.' : 'Günlüğünün henüz bir yedeği yok.'}</p>
-      <Button kind="quiet" onClick={onBackup}>Yedek al</Button>
-    </div>
-  )
+  return last.at ? 'Son yedeğinin üzerinden 7 günden fazla geçti.' : 'Günlüğünün henüz bir yedeği yok.'
 }
 
 /** Offers the weekly review on Sundays until it has been started. */
-function SundayNote({ day, onReview }: { day: DayKey; onReview: () => void }) {
+function useSundayReview(day: DayKey): boolean {
   const [show, setShow] = useState(false)
   useEffect(() => {
     let live = true
-    getReview(weekOf(day)).then(
-      (r) => { if (live) setShow(!r || isBlankReview(r)) },
-      () => {},
-    )
+    setShow(false)
+    if (isSunday(day)) getReview(weekOf(day)).then((r) => { if (live) setShow(!r || isBlankReview(r)) }, () => {})
     return () => { live = false }
   }, [day])
-  if (!show) return null
-  return (
-    <div className="mt-6 rounded-2xl bg-wash p-4">
-      <p>Bugün pazar. Haftana kısaca bakmak için iyi bir gün.</p>
-      <Button kind="quiet" onClick={onReview}>Haftama bak</Button>
-    </div>
-  )
+  return show
 }
 
 function DayPages({
-  day, goal, phase, onPhase, onEditGoal,
-}: { day: DayKey; goal: Goal; phase: Phase; onPhase: (p: Phase) => void; onEditGoal: () => void }) {
+  day, goal, number, late, phase, onPhase, onEditGoal, onGoalChange, reminders,
+}: {
+  day: DayKey; goal: Goal; number: number; late: boolean; phase: Phase; onPhase: (p: Phase) => void
+  onEditGoal: () => void; onGoalChange: () => void; reminders: Reminders
+}) {
+  const store = useStore()
   const { entry, change, status, retry } = useEntry(day, goal.id)
   const [others, setOthers] = useState<Entry[]>([])
-  // "Yaptım" in the daytime skips the first evening question.
-  const [justDid, setJustDid] = useState(false)
-  const [closing, setClosing] = useState(false)
+  // "Yaptım" answers the first evening question.
+  const [justDid, setJustDid] = useState<'quick' | 'full' | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [asking, setAsking] = useState<EveningStep>('closed')
 
   useEffect(() => {
     let live = true
@@ -178,8 +179,21 @@ function DayPages({
 
   const stamps = stampsFor([...others, { ...entry, date: day, goalId: goal.id, updatedAt: '' }], goal.id)
 
+  const small = store.all.filter((r) => r.date === day && (r.type === 'check' || (r.type === 'mission' && r.done))).length
+  const back = number >= 1 && number < GOAL_DAYS && entry.did === null && hasBeenAway(others, store.all, day)
+  const evening = phase === 'evening'
+
   return (
     <div className="mt-5">
+      {back && asking !== 'open' && (
+        <div className="mb-4">
+          <WelcomeBack
+            stamps={stamps.length} garden={store.of('check').length > 0} number={number}
+            onRestart={() => void updateGoal(goal.id, { startDate: day }).then(onGoalChange, () => setFailed(true))}
+          />
+          {failed && <p role="alert" className="mt-2 text-alert">Kaydedilemedi. Lütfen tekrar dene.</p>}
+        </div>
+      )}
       {phase === 'morning' ? (
         <MorningPlan
           day={day} goal={goal} entry={entry} change={change} others={others}
@@ -187,24 +201,27 @@ function DayPages({
           onDid={() => {
             if (entry.did === null) {
               change({ did: 'yes' })
-              setJustDid(true)
+              // In the evening the other questions are worth asking straight away.
+              setJustDid(late ? 'full' : 'quick')
             }
             onPhase('evening')
           }}
         />
       ) : (
         <EveningFlow
-          goal={goal} entry={entry} change={change} skipFirst={justDid}
+          goal={goal} entry={entry} change={change} just={justDid} late={late}
           stampNumber={stamps.findIndex((e) => e.date === day)}
-          onStep={setClosing}
-          onClosed={() => setJustDid(false)}
+          small={small} onStep={setAsking}
+          onClosed={() => setJustDid(null)}
         />
       )}
       <SaveStatus status={status} retry={retry} />
-      {(phase === 'morning' || !closing) && (
+      {evening && asking === 'open' ? null : back || (evening && asking === 'first') ? (
+        <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
+      ) : (
         <>
-          <TodayExtras day={day} goal={goal} entries={others} evening={phase === 'evening'} />
-          <div className="mt-4"><StampCard stamps={stamps} /></div>
+          <TodayExtras day={day} goal={goal} entries={others} evening={evening} reminders={reminders} />
+          {(evening || stamps.length === 0) && <div className="mt-4"><StampCard stamps={stamps} /></div>}
         </>
       )}
     </div>

@@ -21,7 +21,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
   const celebrate = useCelebrate()
   const thisWeek = weekOf(day)
   const saved = targetFor(store.of('target'), goal.id, thisWeek)
-  const [text, setText] = useDraft('target', '')
+  const [text, setText] = useDraft(targetId(goal.id, thisWeek), '')
   const [writing, setWriting] = useState(!!text)
 
   const wanted = useReviewChange(thisWeek)

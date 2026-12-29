@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Bar } from '../components/charts'
 import { Bubble, Compass, Envelope, Flask, Fork, Look, Path, Person, Rise, Ring, Scales, Shield, Swap, Three, Timer, Wind } from '../components/icons'
 import { TraitIcon } from '../components/TraitIcon'
-import { Card } from '../components/Page'
+import { Card, Row } from '../components/Page'
 import { Button } from '../components/ui'
 import { courseOf } from '../content/courses'
 import { CHAPTER, traitOf } from '../content/traits'
@@ -33,6 +33,9 @@ function Group({ title, tools }: { title: string; tools: Tool[] }) {
   )
 }
 
+/** Whether the whole toolbox is left open on this phone. */
+const ALL = 'proof-all-tools'
+
 export function Grow() {
   const store = useStore()
   const { open } = useNav()
@@ -51,6 +54,12 @@ export function Grow() {
   const plans = store.of('plan').length + 1
   const decisions = store.of('decision').length
   const run = store.of('course').find((c) => !c.endedAt)
+
+  const [all, setAll] = useState(() => { try { return localStorage.getItem(ALL) === '1' } catch { return false } })
+  const toggle = () => {
+    setAll(!all)
+    try { localStorage.setItem(ALL, all ? '0' : '1') } catch { /* Folded again next time. */ }
+  }
 
   return (
     <div className="space-y-7">
@@ -74,6 +83,23 @@ export function Grow() {
           <div className="mt-4"><Button wide onClick={() => open('traits')}>Bir özellik seç</Button></div>
         </Card>
       )}
+      <section>
+        <h2 className="font-serif text-2xl">Bugün neye ihtiyacın var?</h2>
+        <Card rows className="mt-2">
+          <ul className="divide-y divide-rule">
+            {arrived && <li><Row icon={<Envelope />} title="Bir mektubun geldi" note="Geçmişteki sen yazdı" onClick={() => open('letters')} /></li>}
+            {run && <li><Row icon={<Path />} title={courseOf(run.course)?.name ?? 'Yolculuğun'} note={`${run.days.length} / 7 durak`} onClick={() => open('course', run.course)} /></li>}
+            <li><Row icon={<Scales />} title="Aklıma bir düşünce takıldı" note="Onu kanıtla karşılaştır" onClick={() => open('thoughts')} /></li>
+            <li><Row icon={<Fork />} title="Bir karar vermem gerek" note="Seç, yaz, sonra dönüp bak" onClick={() => open('decisions')} /></li>
+            <li><Row icon={<Timer />} title="Odaklanmak istiyorum" note="Tek iş, belirli bir süre" onClick={() => open('focus')} /></li>
+            <li><Row icon={<Person />} title="Yönümü düşünmek istiyorum" note="Olmak istediğin kişi ve üç değerin" onClick={() => open('profile')} /></li>
+          </ul>
+        </Card>
+      </section>
+      <button type="button" aria-expanded={all} onClick={toggle} className="flex min-h-12 w-full items-center justify-between font-medium text-pen">
+        Bütün araçlar <span aria-hidden className={`font-serif text-2xl transition-transform ${all ? 'rotate-90' : ''}`}>›</span>
+      </button>
+      {all && <div className="animate-rise space-y-7">
       <Group title="Şu an için" tools={[
         [<Ring />, 'Zor bir an', 'Vazgeçme isteği, kaygı', 'hard'],
         [<Shield />, 'Eğer, o zaman', plans ? `${plans} hazır plan` : 'Zor anlar için önceden karar ver', 'plans'],
@@ -98,6 +124,7 @@ export function Grow() {
         [<Three />, 'Üç iyi şey', 'Bugün iyi gidenleri yakala', 'good'],
         [<Look />, 'Proof nasıl çalışır?', 'İki dakikalık rehber', 'guide'],
       ]} />
+      </div>}
     </div>
   )
 }

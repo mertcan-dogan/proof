@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 export type PageName =
   | 'habit' | 'habitForm' | 'trait' | 'traits' | 'mission' | 'thought' | 'thoughts' | 'experiment' | 'experiments'
   | 'belief' | 'beliefs' | 'letters' | 'letter' | 'compass' | 'profile' | 'courses' | 'course' | 'hard' | 'breath'
-  | 'focus' | 'questions' | 'badges' | 'insights' | 'reminder' | 'dreams' | 'guide' | 'plans' | 'decisions' | 'decision' | 'good' | 'story' | 'year' | 'routine'
+  | 'focus' | 'questions' | 'badges' | 'insights' | 'reminder' | 'dreams' | 'guide' | 'plans' | 'decisions' | 'decision' | 'good' | 'story' | 'year' | 'routine' | 'final'
   /** Not a page of its own: leads to the week in the history tab. */
   | 'week'
 

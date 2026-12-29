@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
 import { courseOf } from '../content/courses'
 import { nudgeFor } from '../lib/coach'
-import { GOAL_DAYS, addDays, goalDayNumber, type DayKey } from '../lib/dates'
+import { GOAL_DAYS, addDays, formatDay, goalDayNumber, weekOf, type DayKey } from '../lib/dates'
 import { currentFocus, doneMissions, openMission } from '../lib/growth'
 import { useNav } from '../lib/nav'
 import { useSeen } from '../lib/seen'
@@ -12,17 +12,16 @@ import { GoodCard, QuestionCard } from '../screens/Self'
 import { HabitList, habitsFor } from './HabitList'
 import { Path } from './icons'
 import { Card, Row } from './Page'
-import { allProofs } from '../lib/proofs'
+import { allProofs, somePastProofs, type Proof } from '../lib/proofs'
 import { proofFromBefore } from '../lib/story'
-import { TargetCard } from './Target'
+import { TargetCard, targetFor } from './Target'
 import { TraitIcon } from './TraitIcon'
 import { Button } from './ui'
 
-/** What sits under the day's one step. Nothing appears here until it has been started. */
-export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal: Goal; entries: Entry[]; evening: boolean }) {
+/** Today's habits for this half of the day, or nothing when there are none. */
+export function HabitsCard({ day, evening }: { day: DayKey; evening: boolean }) {
   const store = useStore()
   const { open } = useNav()
-  const { hide } = useSeen()
   // Evening habits wait for the evening. In the evening everything can still be ticked.
   const all = habitsFor(store.of('habit'), day)
   const order = evening ? ['evening', 'any', 'morning'] : ['morning', 'any']
@@ -31,6 +30,28 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
   const isDone = (id: string) => checks.some((c) => c.habitId === id && c.date === day)
   const waiting = all.filter((h) => !habits.includes(h) && !isDone(h.id)).length
   const left = habits.filter((h) => !isDone(h.id)).length
+  if (!habits.length) return null
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="font-serif text-2xl">Alışkanlıkların</h2>
+        {left === 0 && <p className="text-leaf-ink">Hepsi tamam</p>}
+      </div>
+      <HabitList day={day} habits={habits} showPlants evening={evening} />
+      {left >= 2 && <Button kind="quiet" onClick={() => open('routine', `${day} ${evening ? 'evening' : 'morning'}`)}>Sırayla yap</Button>}
+      {waiting > 0 && <p className="border-t border-rule pt-3 text-sm text-soft">Akşam için {waiting} alışkanlığın daha var.</p>}
+    </Card>
+  )
+}
+
+export interface Reminders { backup: string | null; sunday: boolean; onBackup: () => void; onReview: () => void }
+
+/** What sits under the day's one step. Nothing appears here until it has been started. */
+export function TodayExtras({ day, goal, entries, evening, reminders }: { day: DayKey; goal: Goal; entries: Entry[]; evening: boolean; reminders: Reminders }) {
+  const store = useStore()
+  const { open } = useNav()
+  // In the first days the goal itself has only just been written.
+  const number = goalDayNumber(goal.startDate, day)
   const focus = currentFocus(store.of('focus'))
   const trait = focus && traitOf(focus.trait)
   const missions = store.of('mission')
@@ -43,24 +64,11 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
   // A walk that has been left alone for two weeks stops asking.
   const stop = run && course && lesson && (run.days.at(-1)?.date ?? run.date) >= addDays(day, -14)
     ? { id: course.id, title: `Sıradaki durak: ${lesson.title}`, note: `${course.name}, ${run.days.length} / ${course.lessons.length}` } : null
-  const nudge = nudgeFor(entries, store.all, day)
-  const memory = evening ? null : proofFromBefore(allProofs(entries, store.all).filter((p) => !p.id.startsWith('target:')), day)
-
   return (
     <div className="mt-4 space-y-4">
-      {goalDayNumber(goal.startDate, day) >= 1 && goalDayNumber(goal.startDate, day) <= GOAL_DAYS && <TargetCard goal={goal} day={day} />}
+      {(number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={weekOf(day)} goal={goal} day={day} />}
 
-      {habits.length > 0 && (
-        <Card>
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="font-serif text-2xl">Alışkanlıkların</h2>
-            {left === 0 && <p className="text-leaf-ink">Hepsi tamam</p>}
-          </div>
-          <HabitList day={day} habits={habits} showPlants />
-          {left >= 2 && <Button kind="quiet" onClick={() => open('routine', `${day} ${evening ? 'evening' : 'morning'}`)}>Sırayla yap</Button>}
-          {waiting > 0 && <p className="border-t border-rule pt-3 text-sm text-soft">Akşam için {waiting} alışkanlığın daha var.</p>}
-        </Card>
-      )}
+      <HabitsCard day={day} evening={evening} />
 
       {((focus && trait) || stop) && (
         <Card rows className="divide-y divide-rule">
@@ -68,7 +76,7 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
           {focus && trait && <Row
             icon={<TraitIcon id={trait.id} />}
             title={mission ? mission.text : count >= CHAPTER ? `${trait.name} bölümünü tamamla` : doneToday ? `Bugün ${trait.identity} biriydin` : `Bir ${trait.name.toLocaleLowerCase('tr')} görevi seç`}
-            note={`${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
+            note={mission?.when?.trim() || `${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
             onClick={() => open('mission', focus.id)}
           />}
           {stop && <Row icon={<Path />} title={stop.title} note={stop.note} onClick={() => open('course', stop.id)} />}
@@ -77,25 +85,49 @@ export function TodayExtras({ day, goal, entries, evening }: { day: DayKey; goal
 
       {evening && <EveningCard day={day} />}
 
-      {nudge && (
-        <Card tone="wash" key={nudge.id}>
-          <h2 className="font-serif text-xl leading-tight break-words">{nudge.title}</h2>
-          <p className="mt-1 break-words">{nudge.text}</p>
-          <div className="mt-1 flex flex-wrap justify-between gap-x-6">
-            <Button kind="quiet" onClick={() => open(nudge.page, nudge.target)}>{nudge.button}</Button>
-            <button type="button" onClick={() => hide(nudge.id)} className="min-h-12 text-soft">Şimdi değil</button>
-          </div>
-        </Card>
-      )}
-
-      {!nudge && memory && (
-        <Card tone="wash">
-          <p className="text-soft">{memory.ago}{memory.proof.from && `, ${memory.proof.from}`}</p>
-          <p className="mt-1 font-serif text-xl leading-snug break-words whitespace-pre-wrap">{memory.proof.text}</p>
-        </Card>
-      )}
+      <Suggestion day={day} entries={entries} evening={evening} reminders={reminders} />
     </div>
   )
+}
+
+/** At most one card a day asks for something. What belongs to this very day comes first. */
+function Suggestion({ day, entries, evening, reminders: r }: { day: DayKey; entries: Entry[]; evening: boolean; reminders: Reminders }) {
+  const store = useStore()
+  const { open } = useNav()
+  const { hide } = useSeen()
+  const away = store.of('seen').flatMap((s) => s.hidden).filter((h) => h.date === day).map((h) => h.text)
+  const proofs = allProofs(entries, store.all).filter((p) => !p.id.startsWith('target:'))
+  const lately = entries.filter((e) => e.date < day && e.date >= addDays(day, -4) && e.did).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2)
+  const doubt = !evening && lately.length === 2 && lately.every((e) => e.did === 'no') ? somePastProofs(proofs, 0)[0] : undefined
+  const nudge = nudgeFor(entries, store.all, day)
+  const memory = evening ? null : proofFromBefore(proofs, day)
+
+  const ask = (id: string, title: string, text: string, button: string, go: () => void) => (
+    <Card tone="wash" key={id}>
+      <h2 className="font-serif text-xl leading-tight break-words">{title}</h2>
+      <p className="mt-1 break-words">{text}</p>
+      <div className="mt-1 flex flex-wrap justify-between gap-x-6">
+        <Button kind="quiet" onClick={go}>{button}</Button>
+        <button type="button" onClick={() => hide(id, day)} className="min-h-12 text-soft">Şimdi değil</button>
+      </div>
+    </Card>
+  )
+  const past = (when: string, proof: Proof) => (
+    <Card tone="wash">
+      <p className="text-soft">{when}</p>
+      <p className="mt-1 font-serif text-xl leading-snug break-words whitespace-pre-wrap">{proof.text}</p>
+    </Card>
+  )
+
+  // Offering a reminder once is enough, whichever way it is answered.
+  const offer = nudge && ask(nudge.id, nudge.title, nudge.text, nudge.button, () => { if (nudge.id === 'new-reminder') hide(nudge.id, day); open(nudge.page, nudge.target) })
+  if (nudge?.id.startsWith('letter-')) return offer
+  if (r.sunday && !away.includes('sunday')) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
+  if (r.backup && !away.includes('backup')) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
+  if (doubt) return past(`Bunu sen yaptın, ${formatDay(doubt.date)}`, doubt)
+  if (offer) return offer
+  if (memory) return past(`${memory.ago}${memory.proof.from ? `, ${memory.proof.from}` : ''}`, memory.proof)
+  return null
 }
 
 const LIKES = 'proof-evening'

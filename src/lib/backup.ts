@@ -1,7 +1,7 @@
-import { BackupError, damaged, day, filled, flag, list, object, orNull, text, time, type Loose } from './read'
+import { BackupError, damaged, day, filled, flag, list, object, oneOf, orNull, text, time, type Loose } from './read'
 import { readRecord, type AnyRecord } from './records'
 import {
-  emptyEntry, emptyFinalReview, emptyReview, type Did, type Entry, type Goal, type IfThenPlan,
+  emptyEntry, emptyFinalReview, emptyReview, type Did, type Entry, type FinalReviewFields, type Goal, type IfThenPlan,
   type Review,
 } from './types'
 
@@ -16,12 +16,12 @@ export interface JournalData {
 
 export interface Backup extends JournalData {
   app: 'proof'
-  format: 3
+  format: 4
   exportedAt: string
 }
 
 export function toBackup(data: JournalData, now = new Date()): Backup {
-  return { app: 'proof', format: 3, exportedAt: now.toISOString(), ...data }
+  return { app: 'proof', format: 4, exportedAt: now.toISOString(), ...data }
 }
 
 const yesNoOrBlank = orNull(flag)
@@ -35,6 +35,12 @@ function readPlan(v: unknown): IfThenPlan {
   return texts({ ifText: '', thenText: '' }, object(v))
 }
 
+const readReached = orNull(oneOf('yes', 'partly', 'no'))
+function readFinal(v: Loose): FinalReviewFields {
+  const { changed, proudest, carry } = emptyFinalReview
+  return { ...texts({ changed, proudest, carry }, v), reached: v.reached === undefined ? null : readReached(v.reached) }
+}
+
 function readGoal(value: unknown): Goal {
   const v = object(value)
   return {
@@ -44,7 +50,7 @@ function readGoal(value: unknown): Goal {
     plan: readPlan(v.plan),
     startDate: day(v.startDate),
     oldPlans: list(v.oldPlans).map((p) => ({ ...readPlan(p), replacedAt: time(object(p).replacedAt) })),
-    ...(v.finalReview === undefined ? {} : { finalReview: texts(emptyFinalReview, object(v.finalReview)) }),
+    ...(v.finalReview === undefined ? {} : { finalReview: readFinal(object(v.finalReview)) }),
     createdAt: time(v.createdAt),
     updatedAt: time(v.updatedAt),
   }
@@ -88,13 +94,14 @@ export function readBackup(contents: string): Backup {
     throw new BackupError('not-proof')
   }
   const v = raw as Loose
-  if (typeof v.format === 'number' && v.format > 3) throw new BackupError('newer')
-  if (v.format !== 1 && v.format !== 2 && v.format !== 3) damaged()
+  if (typeof v.format === 'number' && v.format > 4) throw new BackupError('newer')
+  if (![1, 2, 3, 4].includes(v.format as number)) damaged()
 
   const goals = list(v.goals).map(readGoal)
   const entries = list(v.entries).map(readEntry)
   const reviews = list(v.reviews).map(readReview)
-  // The first format had no records, the second had fewer kinds of them.
+  // The first format had no records, the second had fewer kinds of them,
+  // and the third had no outcome for a goal and no time for a mission.
   const records = v.format === 1 ? [] : list(v.records).map(readRecord)
   noRepeats(goals.map((g) => g.id))
   noRepeats(records.map((r) => r.id))
@@ -102,7 +109,7 @@ export function readBackup(contents: string): Backup {
   noRepeats(reviews.map((r) => r.week))
   if (goals.filter((g) => g.status === 'active').length > 1) damaged()
   if (entries.length && !goals.length) damaged()
-  return { app: 'proof', format: 3, exportedAt: time(v.exportedAt), goals, entries, reviews, records }
+  return { app: 'proof', format: 4, exportedAt: time(v.exportedAt), goals, entries, reviews, records }
 }
 
 const WEEK_MS = 7 * 86_400_000

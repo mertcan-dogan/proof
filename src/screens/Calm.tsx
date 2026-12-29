@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { PlanLine } from '../components/DayFields'
 import { Card, Page, Row } from '../components/Page'
 import { Button, Chips, Choice, Field } from '../components/ui'
+import { chime, readyChime } from '../lib/chime'
 import { formatDay } from '../lib/dates'
 import { getAllEntries } from '../lib/db'
 import { keepRunning, noteSession, readRunning, type Running } from '../lib/focusTimer'
@@ -51,7 +52,7 @@ export function BreathPage() {
   const [minutes, setMinutes] = useState(2)
   const [endsAt, setEndsAt] = useState<number | null>(null)
   const [done, setDone] = useState(false)
-  const left = useCountdown(endsAt, () => { setEndsAt(null); setDone(true) })
+  const left = useCountdown(endsAt, () => { setEndsAt(null); setDone(true); chime() })
   const passed = minutes * 60 - left
   const beat = passed % (IN + OUT)
   const inhale = beat < IN
@@ -62,7 +63,7 @@ export function BreathPage() {
         {done ? <Helped tool="nefes" /> : (
           <>
             <Choice label="Süre" value={minutes} onChange={setMinutes} options={[1, 2, 3].map((value) => ({ value, label: `${value} dk` }))} />
-            <Button wide onClick={() => setEndsAt(Date.now() + minutes * 60_000)}>Başla</Button>
+            <Button wide onClick={() => { readyChime(); setEndsAt(Date.now() + minutes * 60_000) }}>Başla</Button>
             <p className="text-soft">Başın dönerse dur ve normal nefesine dön.</p>
           </>
         )}
@@ -131,11 +132,12 @@ export function FocusPage({ id: start }: { id?: string }) {
       </div>
       <Choice label="Kaç dakika?" value={minutes} onChange={setMinutes} options={[2, 10, 25, 45].map((value) => ({ value, label: `${value}` }))} />
       <Button wide onClick={() => {
+        readyChime()
         const r = { endsAt: Date.now() + minutes * 60_000, minutes, label: label.trim() }
         keepRunning(r)
         setRunning(r)
       }}>Başlat</Button>
-      <p className="text-soft">Telefon kilitlenirse süre işlemeye devam eder, ama ses çalmaz.</p>
+      <p className="text-soft">Süre dolunca uygulama açıksa kısa bir ses duyarsın. Telefon sessizdeyse ya da kilitliyse ses çalmaz, ama süre işlemeye devam eder.</p>
       {sessions.length > 0 && (
         <Card>
           <h2 className="font-serif text-2xl">{total} dakika odaklandın</h2>

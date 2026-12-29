@@ -17,7 +17,7 @@ const one = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
 /** The 28 days told back one picture at a time. */
 export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   const store = useStore()
-  const { back } = useNav()
+  const { back, swap } = useNav()
   const today = useToday()
   const { entries, failed, load } = useEntries()
   const [at, setAt] = useState(0)
@@ -36,7 +36,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
       title: s.over ? '28 günün hikâyesi' : 'Hikâyen şimdiye kadar',
       body: (
         <>
-          <p className="text-soft">{formatDay(goal.startDate)} günü şunu diledin</p>
+          <p className="text-soft">{formatDay(s.first)} günü şunu diledin</p>
           <p className="mt-2 font-serif text-3xl leading-snug break-words">{goal.wish}</p>
           <p className="mt-8 text-soft">Ve şunu seçtin</p>
           <p className="mt-2 font-serif text-3xl leading-snug break-words text-pen">Ben her gün {goal.identity} biriyim.</p>
@@ -117,6 +117,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   ]
   const slide = slides[Math.min(at, slides.length - 1)]!
   const last = at >= slides.length - 1
+  const toFinal = s.over && goal.status === 'active' && !goal.finalReview?.reached
 
   return (
     <div className="flex min-h-[calc(100svh-11rem)] flex-col">
@@ -130,7 +131,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
       </div>
       <div className="flex gap-3">
         {at > 0 && <Button kind="quiet" onClick={() => setAt(at - 1)}>Geri</Button>}
-        <div className="flex-1"><Button wide onClick={() => (last ? back() : setAt(at + 1))}>{last ? 'Bitir' : 'Sonraki'}</Button></div>
+        <div className="flex-1"><Button wide onClick={() => (!last ? setAt(at + 1) : toFinal ? swap('final') : back())}>{!last ? 'Sonraki' : toFinal ? 'Dileğin ne oldu?' : 'Bitir'}</Button></div>
       </div>
     </div>
   )

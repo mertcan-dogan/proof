@@ -45,13 +45,17 @@ describe('suggestions', () => {
   })
 
   it('offers one new thing at a time, and stays away for a week once put away', () => {
-    const one = [entry('2027-01-19', { did: 'yes' })]
+    const one = [entry('2027-01-19', { did: 'no' })]
+    const stamped = [entry('2027-01-19', { did: 'yes' })]
+    expect(nudgeFor(stamped, [], today)?.id).toBe('new-reminder')
+    // A reminder is offered once, ever.
+    expect(nudgeFor(stamped, [rec('seen', '2026-01-01', { badges: [], hidden: [{ date: '2026-01-01', text: 'new-reminder' }] })], today)?.id).toBe('new-habit')
     expect(nudgeFor(one, [], today)?.id).toBe('new-habit')
     const seen = rec('seen', today, { badges: [], hidden: [{ date: today, text: 'new-habit' }] })
     expect(nudgeFor(one, [seen], today)).toBeNull()
     expect(nudgeFor(one, [seen], addDays(today, 7))?.id).toBe('new-habit')
     // Not wanting habits does not hide the rest.
-    const two = [...one, entry('2027-01-18', { did: 'yes' })]
+    const two = [...one, entry('2027-01-18', { did: 'no' })]
     expect(nudgeFor(two, [seen], today)).toBeNull()
     expect(nudgeFor(two, [seen], addDays(today, 1))?.id).toBe('new-trait')
   })
