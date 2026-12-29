@@ -40,6 +40,7 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
       line('Ne zaman ve nerede', e.whenWhere)
       line('Yaptım mı', e.did && did[e.did])
       line('Kanıtım', e.proof)
+      if (e.obstacleShowed) line('Engel çıktı', e.usedPlan === null ? 'Evet' : e.usedPlan ? 'Evet, planımı uyguladım' : 'Evet, planımı uygulamadım')
       if (e.mood !== null) line('Ruh hâlim', `${e.mood} / 5`)
       line('Notlar', e.notes)
     }
@@ -68,11 +69,19 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
     out.push(`${formatFullDay(m.date)}, ${traitOf(m.trait)?.name ?? ''}`, m.text)
     line('Notum', m.note)
   })
+  section('KARAKTER BÖLÜMLERİM', byDate(ofKind(records, 'focus').filter((f) => f.why.trim() || f.learned.trim())), (f) => {
+    out.push(`${formatFullDay(f.date)}, ${traitOf(f.trait)?.name ?? ''}`)
+    line('Neden seçtim', f.why)
+    line('Öğrendiğim', f.learned)
+  })
   section('TARTTIĞIM DÜŞÜNCELER', byDate(ofKind(records, 'thought').filter((t) => t.done)), (t) => {
     out.push(formatFullDay(t.date))
     line('Olay', t.situation)
     line('İlk düşünce', `${t.thought} (%${t.before ?? 0})`)
     line('Tuzaklar', t.traps.map((id) => trapOf(id)?.name).filter(Boolean).join(', '))
+    line('Hissettiğim', t.feelings.join(', '))
+    line('Destekleyen', t.supports)
+    line('Karşı çıkan', t.against)
     line('Dengeli düşünce', `${t.balanced} (ilk düşünceye inancım: %${t.after ?? 0})`)
     line('Adımım', t.step)
   })
@@ -102,6 +111,7 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
   section('İYİ GİDEN ŞEYLER', byDate(ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim()))), (g) => out.push(`${formatFullDay(g.date)}: ${g.items.map((t) => t.trim()).filter(Boolean).join(' / ')}`))
   section('CEVAPLARIM', byDate(ofKind(records, 'answer').filter((a) => a.text.trim())), (a) => out.push(`${formatFullDay(a.date)}, ${a.question}`, a.text))
   section('YOLCULUK NOTLARIM', ofKind(records, 'course'), (c) => { for (const d of c.days) out.push(`- ${formatFullDay(d.date)}: ${d.text}`) })
+  section('ODAK SÜRELERİM', byDate(ofKind(records, 'session')), (s) => out.push(`${formatFullDay(s.date)}: ${s.minutes} dakika${s.label.trim() ? `, ${s.label.trim()}` : ''}`))
   section('SAATİMDEN', byDate(ofKind(records, 'watch').filter((w) => Object.keys(w.values).length > 0)), (w) => out.push(`${formatFullDay(w.date)}: ${metricsOf(ofKind(records, 'watchset')[0]).filter((m) => w.values[m.id] !== undefined).map((m) => `${m.name} ${show(m, w.values[m.id]!)}`).join(', ')}`))
   section('PUSULAM', byDate(ofKind(records, 'compass').filter((c) => c.done)), (c) => {
     out.push(formatFullDay(c.date), areas.map(([id, name]) => `${name}: ${c.scores[id] ?? '-'}`).join(', '))

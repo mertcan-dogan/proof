@@ -22,8 +22,13 @@ function contents(d: JournalData): string {
   const days = d.entries.filter((e) => !isBlank(e)).length
   const reviews = d.reviews.filter((r) => !isBlankReview(r)).length
   // Habits and the rest. What the app keeps for itself isn't counted.
-  const records = d.records.filter((r) => r.type !== 'seen' && r.type !== 'watchset').length
-  return `${d.goals.length} hedef, ${days} gün, ${reviews} haftalık değerlendirme ve ${records} başka kayıt`
+  const records = d.records.filter((r) => r.type !== 'seen' && r.type !== 'watchset' && r.type !== 'watch').length
+  const watch = d.records.filter((r) => r.type === 'watch' && Object.keys(r.values).length > 0).length
+  const parts = [
+    `${d.goals.length} hedef`, `${days} gün yazı`,
+    reviews && `${reviews} haftalık değerlendirme`, watch && `${watch} günlük saat bilgisi`, records && `${records} başka kayıt`,
+  ].filter(Boolean)
+  return `${parts.slice(0, -1).join(', ')} ve ${parts.at(-1)}`
 }
 
 const holdsAnything = (d: JournalData) => d.goals.length + d.entries.length + d.reviews.length + d.records.length > 0

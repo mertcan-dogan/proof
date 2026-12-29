@@ -513,7 +513,7 @@ describe('backup', () => {
     upload('kedi')
     expect(await screen.findByText(/Bu bir Proof yedeği değil/)).toBeTruthy()
     upload(file)
-    await screen.findByText(/Dosyada 1 hedef, 1 gün/)
+    await screen.findByText(/Dosyada 1 hedef ve 1 gün yazı var/)
     await user.click(await screen.findByRole('button', { name: 'Vazgeç' }))
     expect((await getEntry('2027-01-04'))?.proof).toBe('yeni')
     upload(file)

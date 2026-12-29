@@ -43,7 +43,10 @@ export function activeDays(entries: Entry[], records: AnyRecord[]): Set<DayKey> 
   for (const r of records) {
     if (r.type === 'check' || r.type === 'session' || (r.type === 'mission' && r.done) || (r.type === 'thought' && r.done)) days.add(r.date)
     if (r.type === 'experiment' && r.done) days.add(r.date)
+    if (r.type === 'decision' && r.made) days.add(r.date)
     if (r.type === 'decision' && r.lookedOn) days.add(r.lookedOn)
+    if (r.type === 'good' && r.items.some((t) => t.trim())) days.add(r.date)
+    if (r.type === 'plan') r.used.forEach((d) => days.add(d))
     if (r.type === 'belief') r.evidence.forEach((e) => days.add(e.date))
     if (r.type === 'course') r.days.forEach((d) => days.add(d.date))
   }
