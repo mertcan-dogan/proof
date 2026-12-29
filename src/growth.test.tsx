@@ -690,3 +690,39 @@ describe('the end of a goal and the first step of the next', () => {
     expect(screen.getByText('Gelecek haftanın hedefi hazır.')).toBeTruthy()
   })
 })
+
+describe('getting around', () => {
+  it('closes one page at a time when the phone’s own back is used', async () => {
+    render(<App />)
+    await tab('Gelişim')
+    await press('Bir özellik seç')
+    await press(/^Cesaret/)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cesaret' })).toBeTruthy()
+    history.back()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Karakter' })).toBeTruthy()
+    await press('‹ Geri')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gelişim' })).toBeTruthy()
+    await press('Bir özellik seç')
+    await tab('Bugün')
+    expect(await screen.findByLabelText('Bugünkü tek adımım')).toBeTruthy()
+    await waitFor(() => expect(history.state).toBeNull())
+  })
+})
+
+describe('a hard day', () => {
+  it('makes the step smaller for one day only', async () => {
+    const { id } = (await getAllData()).goals[0]!
+    await saveEntry('2027-01-04', id, { action: 'Bir paragraf yaz' })
+    setClock('2027-01-04T09:00:00Z')
+    render(<App />)
+    await press('Biraz küçült')
+    expect(await screen.findByText('Bir paragraf yaz, yalnızca iki dakika')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'İki dakikayı başlat' })).toBeTruthy()
+    await waitFor(async () => expect((await getAllData()).entries[0]!.action).toMatch(/iki dakika$/))
+    cleanup()
+    setClock('2027-01-05T09:00:00Z')
+    render(<App />)
+    await press('Bugün de bu')
+    await waitFor(async () => expect((await getAllData()).entries[1]!.action).toBe('Bir paragraf yaz'))
+  })
+})

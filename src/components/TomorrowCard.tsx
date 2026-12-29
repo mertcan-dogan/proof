@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { addDays, type DayKey } from '../lib/dates'
+import { whole } from '../lib/small'
 import { recentAnswers } from '../lib/stamps'
 import type { Entry, EntryFields } from '../lib/types'
 import { Card } from './Page'
@@ -13,7 +14,7 @@ export function TomorrowCard({ day, today, entry, change, others, quiet }: {
 }) {
   const chosen = entry.action.trim()
   const [open, setOpen] = useState(false)
-  const again = today.action.trim()
+  const again = whole(today.action)
   const ideas = [...new Set([again, ...recentAnswers(others, 'action', day)])].filter(Boolean).slice(0, 3)
 
   if (!open && chosen) {
@@ -35,7 +36,7 @@ export function TomorrowCard({ day, today, entry, change, others, quiet }: {
         <>
           <Chips
             label="Yarın için öneriler" options={ideas}
-            onPick={(action) => change({ action, whenWhere: action === again ? today.whenWhere.trim() : others.filter((e) => e.date < addDays(day, 1) && e.action.trim() === action).at(-1)?.whenWhere.trim() ?? '' })}
+            onPick={(action) => change({ action, whenWhere: action === again ? today.whenWhere.trim() : others.filter((e) => e.date < addDays(day, 1) && whole(e.action) === action).at(-1)?.whenWhere.trim() ?? '' })}
           />
           <Button kind="quiet" onClick={() => setOpen(true)}>{ideas.length ? 'Başka bir adım yaz' : 'Bir adım yaz'}</Button>
         </>

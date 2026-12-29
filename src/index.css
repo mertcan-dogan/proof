@@ -27,6 +27,7 @@
   --animate-press: press 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   --animate-ripple: ripple 0.9s 0.25s ease-out both;
   --animate-rise: rise 0.35s ease-out both;
+  --animate-page: page 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both;
   --animate-toast: toast 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
   --animate-fall: fall 1.8s ease-in both;
   --animate-breathe: breathe 10s ease-in-out infinite;
@@ -72,7 +73,9 @@
 @keyframes rise {
   0% { opacity: 0; transform: translateY(10px); }
 }
-
+@keyframes page {
+  0% { opacity: 0; transform: translateX(28px); }
+}
 @keyframes toast {
   0% { opacity: 0; transform: translateY(24px) scale(0.96); }
 }

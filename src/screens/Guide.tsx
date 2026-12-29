@@ -7,7 +7,7 @@ const parts = [
   ['Alışkanlık', 'Tekrar etmek istediğin küçük şeyler. Her yaptığında çiçeğin büyür, ara verince solmaz.'],
   ['Gelişim', 'Karakter görevleri, düşünce araçları ve yönünü bulmana yardım eden sayfalar. Hepsini kullanman gerekmez.'],
   ['Geçmiş', 'Eski günlerin, arama ve haftalık değerlendirme.'],
-  ['İlerleme', 'Kanıtların, rozetlerin, ipuçların ve yedeğin.'],
+  ['İlerleme', 'Kanıtların, rozetlerin, ipuçların, yedeğin ve yıldızlarından yapılan duvar kâğıdın.'],
 ] as const
 
 export function Guide() {
@@ -31,7 +31,7 @@ export function Guide() {
         <h2 className="font-serif text-2xl">Günde üç dakika</h2>
         <ul className="mt-2 list-disc space-y-2 pl-5">
           <li>Sabah bir dakika: adımını seç.</li>
-          <li>Gün içinde: yapınca işaretle.</li>
+          <li>Gün içinde: yapınca işaretle. Zor bir günse adımını küçült.</li>
           <li>Akşam iki dakika: günü mühürle, istersen yarının adımını seç.</li>
         </ul>
         <p className="mt-3 text-soft">Geri kalan her şey isteğe bağlı. Haftada bir yeni şey eklemek yeterli.</p>
@@ -46,6 +46,7 @@ export function Guide() {
         <h2 className="font-serif text-xl">Bir günü atlarsan</h2>
         <p className="mt-1">Hiçbir şey bozulmaz, hiçbir şey silinmez. Kaldığın yerden, küçük bir adımla devam et.</p>
       </Card>
+      <p className="text-soft">Açtığın bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.</p>
       <p className="text-soft">Yazdıkların yalnızca bu cihazda durur. Proof bir terapi ya da tıbbi araç değildir.</p>
       <Button kind="quiet" onClick={() => open('reminder')}>Hatırlatıcı kur</Button>
     </Page>

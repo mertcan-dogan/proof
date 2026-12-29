@@ -3,8 +3,7 @@ import { getAllEntries } from '../lib/db'
 import { useNav } from '../lib/nav'
 import { stampsFor } from '../lib/stamps'
 import type { Entry, Goal } from '../lib/types'
-import { Card } from './Page'
-import { Stamp } from './Stamp'
+import { Stamp, onInk } from './Stamp'
 import { Button } from './ui'
 
 /** The end of the 28 days: what was gathered, then a way to look back and on. */
@@ -18,7 +17,7 @@ export function FinishCard({ goal, lastDay, onFinalReview }: { goal: Goal; lastD
   }, [goal.id])
   const story = stamps.length >= 3
   return (
-    <Card className="mt-6 text-center">
+    <section className="my-6 rounded-2xl p-6 text-center shadow-card" style={onInk(Math.max(0, Math.floor((stamps.length - 1) / 7)))}>
       {story && (
         <ul aria-hidden className="mx-auto mb-4 flex max-w-72 flex-wrap justify-center gap-1">
           {stamps.map((e, i) => (
@@ -33,6 +32,6 @@ export function FinishCard({ goal, lastDay, onFinalReview }: { goal: Goal; lastD
       </p>
       {story && <Button wide onClick={() => open('story', goal.id)}>Hikâyeni izle</Button>}
       <Button kind="quiet" onClick={onFinalReview}>Son değerlendirmeyi aç</Button>
-    </Card>
+    </section>
   )
 }

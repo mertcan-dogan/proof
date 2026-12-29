@@ -1,6 +1,10 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { addDays, formatDay, type DayKey } from '../lib/dates'
+import { readyChime } from '../lib/chime'
+import { keepRunning, readRunning } from '../lib/focusTimer'
+import { useNav } from '../lib/nav'
 import { proofForToday } from '../lib/proofs'
+import { isSmall, smaller, whole } from '../lib/small'
 import { useStore } from '../lib/store'
 import { recentAnswers } from '../lib/stamps'
 import type { Entry, EntryFields, Goal } from '../lib/types'
@@ -23,6 +27,7 @@ export function MorningPlan({
   onWish: () => void
   onDid: () => void
 }) {
+  const { open } = useNav()
   const [writing, setWriting] = useState(!entry.action.trim())
   // Yesterday's step is offered again until something else is wanted.
   const [other, setOther] = useState(!!entry.action.trim())
@@ -35,9 +40,9 @@ export function MorningPlan({
         {writing && !other && last ? (
           <div className="mt-5">
             <h2 className="text-soft">{last.date === addDays(day, -1) ? 'Dünkü adımın' : 'Son adımın'}</h2>
-            <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{last.action.trim()}</p>
+            <p className="font-serif text-3xl leading-snug break-words whitespace-pre-wrap">{whole(last.action)}</p>
             <div className="mt-5 space-y-1">
-              <Button wide onClick={() => { change({ action: last.action.trim(), whenWhere: last.whenWhere.trim() }); setOther(true); setWriting(false) }}>Bugün de bu</Button>
+              <Button wide onClick={() => { change({ action: whole(last.action), whenWhere: last.whenWhere.trim() }); setOther(true); setWriting(false) }}>Bugün de bu</Button>
               <p className="text-center"><Button kind="quiet" onClick={() => setOther(true)}>Başka bir adım</Button></p>
             </div>
           </div>
@@ -77,7 +82,12 @@ export function MorningPlan({
             {entry.whenWhere.trim() && <p className="mt-2 break-words whitespace-pre-wrap">{entry.whenWhere.trim()}</p>}
             <div className="mt-5 space-y-1">
               <Button wide onClick={onDid}>{entry.did === null ? 'Yaptım!' : 'Bugünün kaydını gör'}</Button>
-              <p className="text-center"><Button kind="quiet" onClick={() => setWriting(true)}>Adımı değiştir</Button></p>
+              <div className="flex flex-wrap justify-center gap-x-6">
+                {entry.did === null && (isSmall(entry.action)
+                  ? <Button kind="quiet" onClick={() => { readyChime(); if (!readRunning()) keepRunning({ endsAt: Date.now() + 120_000, minutes: 2, label: whole(entry.action) }); open('focus') }}>İki dakikayı başlat</Button>
+                  : <Button kind="quiet" onClick={() => change({ action: smaller(entry.action) })}>Biraz küçült</Button>)}
+                <Button kind="quiet" onClick={() => setWriting(true)}>Değiştir</Button>
+              </div>
             </div>
           </div>
         )}

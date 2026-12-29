@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Plant } from '../components/Plant'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import {
   createGoal, getEntry, getSetupDraft, requestPersistentStorage, saveEntry, saveSetupDraft, updateGoal,
@@ -306,7 +307,11 @@ export function Setup({
       ) : (
         <>
           <div className="flex min-h-12 items-center justify-between">
-            <p className="font-serif text-xl">{previous ? 'Yeni hedef' : 'Proof'}</p>
+            <p className="flex items-end gap-2 font-serif text-xl">
+              {/* Grows a little with every answer. */}
+              <Plant key={step} kind={0} stage={step} low className="h-14 w-11 animate-grow" />
+              {previous ? 'Yeni hedef' : 'Proof'}
+            </p>
             {previous && <Button kind="quiet" onClick={onCancel}>Şimdi değil</Button>}
           </div>
           <div

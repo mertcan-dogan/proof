@@ -25,6 +25,7 @@ import { History } from './screens/History'
 import { LetterPage, Letters } from './screens/Letters'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
+import { WallpaperPage } from './screens/Wallpaper'
 import { WidgetPage } from './screens/WidgetPage'
 import { ReminderPage } from './screens/Reminder'
 import { CompassPage, GoodPage, ProfilePage, QuestionsPage } from './screens/Self'
@@ -89,7 +90,27 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
   const scrolled = useRef<{ y: number; from: Element | null }[]>([])
   const returning = useRef(false)
 
+  /** How many pages lie on the tab. The phone's own history follows it, so swiping back from the edge closes one page. */
+  const depth = useRef(0)
+  useEffect(() => {
+    // Whatever was open before a reload is not open now.
+    if (window.history.state?.pages) window.history.replaceState(null, '')
+    const went = (e: PopStateEvent) => {
+      const to = (e.state as { pages?: number } | null)?.pages ?? 0
+      if (to >= depth.current) return
+      depth.current = to
+      scrolled.current.length = to + 1
+      returning.current = true
+      setPages((p) => p.slice(0, to))
+    }
+    window.addEventListener('popstate', went)
+    return () => window.removeEventListener('popstate', went)
+  }, [])
+
   const go = useCallback((tab: Tab, week?: boolean) => {
+    const under = window.history.state?.pages as number | undefined
+    depth.current = 0
+    if (under) window.history.go(-under)
     scrolled.current = []
     setPages([])
     setAt((a) => ({ tab, visit: a.visit + 1, week }))
@@ -99,10 +120,16 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
     open: (name, id) => {
       if (name === 'week') return go('history', true)
       scrolled.current.push({ y: window.scrollY, from: document.activeElement })
+      depth.current += 1
+      window.history.pushState({ pages: depth.current }, '')
       setPages((p) => [...p, { name, id }])
     },
     swap: (name, id) => setPages((p) => [...p.slice(0, -1), { name, id }]),
     back: () => {
+      if (!depth.current) return
+      // The answer comes back through "popstate", exactly as it does for a swipe.
+      if (window.history.state?.pages === depth.current) return window.history.back()
+      depth.current -= 1
       returning.current = true
       setPages((p) => p.slice(0, -1))
     },
@@ -189,7 +216,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                   />
                 )}
               </div>
-              {page && <div key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} onNewGoal={() => setForm('new')} onGoalChange={refresh} /></div>}
+              {page && <div className="animate-page" key={pages.length + page.name + (page.id ?? '')}><OpenPage page={page} goal={goal} goals={goals} onNewGoal={() => setForm('new')} onGoalChange={refresh} /></div>}
             </>,
           )}
           <Watcher goals={goals} />
@@ -269,6 +296,7 @@ function OpenPage({ page: { name, id }, goal, goals, onNewGoal, onGoalChange }: 
     case 'hard': return <HardPage id={id} goal={goal} />
     case 'breath': return <BreathPage />
     case 'focus': return <FocusPage id={id} />
+    case 'wallpaper': return <WallpaperPage goal={goal} />
     case 'badges': return <BadgesPage goals={goals} />
     case 'insights': return <InsightsPage />
     case 'reminder': return <ReminderPage goals={goals} />

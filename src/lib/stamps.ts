@@ -1,3 +1,4 @@
+import { whole } from './small'
 import type { DayKey } from './dates'
 import type { Entry, EntryFields } from './types'
 
@@ -31,7 +32,7 @@ export function recentAnswers(entries: Entry[], field: 'action' | 'whenWhere', b
   const answers = entries
     .filter((e) => e.date < before)
     .sort((a, b) => b.date.localeCompare(a.date))
-    .map((e) => e[field].trim())
+    .map((e) => whole(e[field]))
     .filter(Boolean)
   return [...new Set(answers)].slice(0, count)
 }
