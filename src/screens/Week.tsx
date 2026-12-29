@@ -14,7 +14,7 @@ import { targetFor, targetId } from '../components/Target'
 import { useStore } from '../lib/store'
 import { proofOf, stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
-import { isBlank, emptyReview, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
+import { isBlank, emptyReview, planTried, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
 import { useNav } from '../lib/nav'
 import { useReviewChange } from '../lib/useReviewChange'
 import { useAutosave } from '../lib/useAutosave'
@@ -64,7 +64,7 @@ export function Week({
       <SummaryList summary={summariseWeek(entries, week)} />
       <WeekRecords week={week} goal={goal} />
       <Questions key={week} week={week} goalId={goal.id} canAim={addDays(week, 7) < goalEnd(goal.startDate)} />
-      <PlanSection key={weekGoal.id} goal={weekGoal} onGoalChange={onGoalChange} />
+      <PlanSection key={weekGoal.id} goal={weekGoal} tried={planTried(weekGoal, entries)} onGoalChange={onGoalChange} />
       <BackupCard />
     </div>
   )
@@ -157,7 +157,7 @@ function Questions({ week, goalId, canAim }: { week: DayKey; goalId: string; can
   )
 }
 
-function PlanSection({ goal, onGoalChange }: { goal: Goal; onGoalChange: (goal: Goal) => void }) {
+function PlanSection({ goal, tried, onGoalChange }: { goal: Goal; tried: { met: number; used: number }; onGoalChange: (goal: Goal) => void }) {
   const [draft, setDraft] = useState<IfThenPlan | null>(null)
   const [problem, setProblem] = useState<'empty' | 'failed' | null>(null)
 
@@ -198,6 +198,13 @@ function PlanSection({ goal, onGoalChange }: { goal: Goal; onGoalChange: (goal: 
     <section className="mt-6 rounded-2xl bg-wash p-5">
       <h2 className="font-serif text-2xl">Engel için planım</h2>
       <p className="mt-3 font-serif text-xl"><PlanLine plan={goal.plan} /></p>
+      {tried.met > 0 && (
+        <p className="mt-2 text-soft">
+          {tried.used
+            ? `Engel ${tried.met} gün karşına çıktı, ${tried.used === tried.met ? 'hepsinde' : `${tried.used} gününde`} bu planı uyguladın.`
+            : `Engel ${tried.met} gün karşına çıktı. Planın o ana uymuyorsa daha küçük bir “o zaman” dene.`}
+        </p>
+      )}
 
       {draft ? (
         <div className="mt-8 space-y-8">

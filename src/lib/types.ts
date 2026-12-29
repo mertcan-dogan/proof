@@ -98,6 +98,14 @@ export function isBlank(e: EntryFields): boolean {
   )
 }
 
+/** The days on which the present plan has been tried: how often it was needed, and how often used. */
+export function planTried(goal: Goal, entries: Entry[]) {
+  const changed = goal.oldPlans.at(-1)
+  const since = changed && journalDay(new Date(changed.replacedAt))
+  const met = entries.filter((e) => e.goalId === goal.id && e.obstacleShowed && e.usedPlan !== null && (!since || e.date > since))
+  return { met: met.length, used: met.filter((e) => e.usedPlan).length }
+}
+
 /** The if-then plan that was in force at the end of a given day. */
 export function planOn(goal: Goal, day: DayKey): IfThenPlan {
   return goal.oldPlans.find((p) => journalDay(new Date(p.replacedAt)) > day) ?? goal.plan

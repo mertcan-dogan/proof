@@ -87,7 +87,7 @@ export function TodayExtras({ day, goal, entries, evening, closed, light, remind
         </Card>
       )}
 
-      {!light && <Suggestion day={day} goalId={goal.id} entries={entries} reminders={reminders} />}
+      {!light && <Suggestion day={day} goal={goal} entries={entries} reminders={reminders} />}
 
       {evening && <More>{target}<EveningCard day={day} /></More>}
     </div>
@@ -114,7 +114,7 @@ function More({ children }: { children: ReactNode }) {
 }
 
 /** At most one card a day asks for something. What belongs to this very day comes first. */
-function Suggestion({ day, goalId, entries, reminders: r }: { day: DayKey; goalId: string; entries: Entry[]; reminders: Reminders }) {
+function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: Goal; entries: Entry[]; reminders: Reminders }) {
   const store = useStore()
   const { open } = useNav()
   const { hide } = useSeen()
@@ -122,7 +122,7 @@ function Suggestion({ day, goalId, entries, reminders: r }: { day: DayKey; goalI
   const away = (id: string, days: number) => hidden.some((h) => h.text === id && h.date > addDays(day, -days))
   // Worked out just after a tap has been shown, so ticking a habit stays instant.
   const records = useDeferredValue(store.all)
-  const nudge = useMemo(() => nudgeFor(entries, records, day, goalId), [entries, records, day, goalId])
+  const nudge = useMemo(() => nudgeFor(entries, records, day, goal), [entries, records, day, goal])
 
   const ask = (id: string, title: string, text: string, button: string, go: () => void) => (
     <Card tone="wash" key={id}>

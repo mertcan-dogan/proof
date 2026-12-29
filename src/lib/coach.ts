@@ -6,7 +6,7 @@ import { habitStats, type Habit } from './habits'
 import { currentFocus } from './growth'
 import type { PageName } from './nav'
 import { ofKind, type AnyRecord } from './records'
-import type { Entry } from './types'
+import { planTried, type Entry, type Goal } from './types'
 
 export interface Nudge { id: string; title: string; text: string; button: string; page: PageName; target?: string }
 
@@ -14,20 +14,20 @@ export interface Nudge { id: string; title: string; text: string; button: string
  * At most one suggestion for the day, the most useful first. Anything put away
  * stays away for a week.
  */
-export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: string): Nudge | null {
+export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, goal?: Goal): Nudge | null {
   const away = ofKind(records, 'seen').flatMap((s) => s.hidden).filter((h) => h.date > addDays(today, -7))
   // Putting one new corner away is an answer for that day, not a call for the next one.
   // So is having begun one: finishing it should not be rewarded with the next.
   const begun = ['profile', 'letter', 'plan', 'course', 'compass', 'belief'].some((t) => records.some((r) => r.type === t && r.date === today))
   const enough = begun || away.some((h) => h.date === today && h.text.startsWith('new-'))
   // Looked for one at a time, so nothing is worked out that will not be shown.
-  for (const n of found(entries, records, today, goalId)) {
+  for (const n of found(entries, records, today, goal)) {
     if (!away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) return n
   }
   return null
 }
 
-function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: string): Generator<Nudge> {
+function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goal?: Goal): Generator<Nudge> {
   const letter = ofKind(records, 'letter').find((l) => l.sealed && !l.opened && l.openOn <= today)
   if (letter) yield { id: `letter-${letter.id}`, title: 'Geçmişten bir mektubun var', text: 'Kendine yazdığın mektubun günü geldi.', button: 'Mektubu gör', page: 'letter', target: letter.id }
 
@@ -38,9 +38,9 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: 
   if (test) yield { id: `test-${test.id}`, title: 'Deneyinin sonucu ne oldu?', text: test.prediction, button: 'Sonucu yaz', page: 'experiment', target: test.id }
 
   const recent = entries.filter((e) => e.date < today && e.date >= addDays(today, -7))
-  // The plan belongs to this goal, so only its own days can judge it.
-  const plans = recent.filter((e) => e.obstacleShowed && (!goalId || e.goalId === goalId))
-  if (plans.length >= 3 && plans.filter((e) => e.usedPlan).length <= 1) {
+  // The plan belongs to this goal, and only the days since it was last changed can judge it.
+  const plan = goal && planTried(goal, recent)
+  if (plan && plan.met >= 3 && plan.used <= 1) {
     yield { id: 'plan', title: 'Engel birkaç gündür karşına çıkıyor', text: 'Şimdiki planın o ana tam uymuyor olabilir. Daha küçük bir “o zaman” dene.', button: 'Plana bak', page: 'week' }
   }
 

@@ -9,7 +9,7 @@ import { calendarFile } from './reminder'
 import { earliestStart, goalFor } from './goals'
 import { allProofs, proofForToday } from './proofs'
 import { storyOf } from './story'
-import { emptyEntry, type Entry, type Goal } from './types'
+import { emptyEntry, planTried, type Entry, type Goal } from './types'
 
 const at = '2027-01-01T08:00:00Z'
 let n = 0
@@ -76,7 +76,13 @@ describe('suggestions', () => {
 
   it('points to the plan when the obstacle keeps showing up', () => {
     const days = [17, 18, 19].map((d) => entry(`2027-01-${d}`, { obstacleShowed: true, usedPlan: false }))
-    expect(nudgeFor(days, [], today)).toMatchObject({ id: 'plan', page: 'week' })
+    const goal = { id: days[0]!.goalId, oldPlans: [] } as unknown as Goal
+    expect(nudgeFor(days, [], today, goal)).toMatchObject({ id: 'plan', page: 'week' })
+    expect(planTried(goal, days)).toEqual({ met: 3, used: 0 })
+    // A plan that has just been changed gets its own chance.
+    const changed = { ...goal, oldPlans: [{ ifText: 'a', thenText: 'b', replacedAt: '2027-01-18T20:00:00.000Z' }] }
+    expect(planTried(changed, days)).toEqual({ met: 1, used: 0 })
+    expect(nudgeFor(days, [], today, changed)?.id).not.toBe('plan')
   })
 })
 
