@@ -72,7 +72,7 @@ export function FinalPage({ goal, onNewGoal, onGoalChange }: { goal: Goal; onNew
         <p className="text-soft">Başlarken şunu diledin</p>
         <p className="mt-1 mb-5 font-serif text-2xl leading-snug break-words">{goal.wish}</p>
         <Choice
-          label="Dileğin ne oldu?" value={reached} onChange={(r) => change({ reached: r })}
+          stacked label="Dileğin ne oldu?" value={reached} onChange={(r) => change({ reached: r })}
           options={(['yes', 'partly', 'no'] as const).map((r) => ({ value: r, label: reachedNames[r] }))}
         />
         {reached && <p className="mt-4 animate-rise">{replies[reached]}</p>}

@@ -13,7 +13,10 @@ export function yearOf(entries: Entry[], records: AnyRecord[], year: string) {
     ['Biten deney', ofKind(records, 'experiment').filter((e) => e.done).map((e) => e.date)],
     ['Odak seansı', ofKind(records, 'session').map((s) => s.date)],
     ['İyi giden şeyler', ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim())).map((g) => g.date)],
-    ['Karar', ofKind(records, 'decision').filter((d) => d.made).flatMap((d) => [d.date, ...(d.lookedOn ? [d.lookedOn] : [])])],
+    ['Karar', ofKind(records, 'decision').filter((d) => d.made).map((d) => d.date)],
+    ['Dönüp bakılan karar', ofKind(records, 'decision').flatMap((d) => (d.lookedOn ? [d.lookedOn] : []))],
+    ['Yolculuk durağı', ofKind(records, 'course').flatMap((c) => c.days.map((d) => d.date))],
+    ['Yeni hikâye kanıtı', ofKind(records, 'belief').flatMap((b) => b.evidence.map((e) => e.date))],
     ['Uygulanan plan', ofKind(records, 'plan').flatMap((p) => p.used)],
   ]
   const days = new Map<DayKey, number>()

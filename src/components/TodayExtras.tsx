@@ -43,7 +43,7 @@ export function HabitsCard({ day, evening }: { day: DayKey; evening: boolean }) 
   )
 }
 
-export interface Reminders { backup: string | null; sunday: boolean; onBackup: () => void; onReview: () => void }
+export interface Reminders { /** Undefined until it is known. */ backup: string | null | undefined; sunday: boolean | undefined; onBackup: () => void; onReview: () => void }
 
 /** What sits under the day's one step. Nothing appears here until it has been started. */
 export function TodayExtras({ day, goal, entries, evening, closed, light, calm, tomorrow, reminders }: {
@@ -83,7 +83,7 @@ export function TodayExtras({ day, goal, entries, evening, closed, light, calm, 
     </Card>
   )
   return (
-    <div className="mt-4 space-y-4">
+    <div className="space-y-4">
       {!closed && target}
 
       {!(closed && ticked) && <HabitsCard day={day} evening={evening} />}
@@ -160,6 +160,7 @@ function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: G
   // A reminder is offered once and an insight shown once, whichever way it is answered.
   const offer = nudge && ask(nudge.id, nudge.title, nudge.text, nudge.button, () => { if (nudge.id === 'new-reminder' || nudge.id.startsWith('insight-')) hide(nudge.id, day); open(nudge.page, nudge.target) })
   // What was promised for today comes before what can wait. An older promise lets Sunday go first.
+  if (r.sunday === undefined || r.backup === undefined) return null
   const looksBack = r.sunday && !away('sunday', 1)
   if (nudge?.due && (nudge.due === day || !looksBack)) return offer
   if (looksBack) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)

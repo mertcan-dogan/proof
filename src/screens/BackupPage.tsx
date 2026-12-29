@@ -95,8 +95,8 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
 
   return (
     <div>
-      <Button kind="quiet" onClick={onBack}>Geri dön</Button>
-      <h1 className="mt-4 font-serif text-4xl">Yedekleme</h1>
+      <div className="flex min-h-12 items-center"><Button kind="back" onClick={onBack}>‹ Geri</Button></div>
+      <h1 className="mt-2 font-serif text-4xl">Yedekleme</h1>
       <p className="mt-3 text-soft">
         Günlüğün yalnızca bu cihazda durur. Telefonunu kaybedersen onu ancak bir yedekten geri getirebilirsin.
       </p>

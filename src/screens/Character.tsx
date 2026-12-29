@@ -76,7 +76,7 @@ export function TraitPage({ id }: { id?: string }) {
   const count = now ? doneMissions(missions, now.id).length : 0
 
   return (
-    <Page title={trait.name} lead={trait.about}>
+    <Page title={trait.name} lead={trait.about} onBack={again && !now ? () => setAgain(false) : undefined}>
       {now ? (
         <Card>
           <p className="font-serif text-xl text-pen">Ben {trait.identity} biriyim.</p>
@@ -122,7 +122,7 @@ export function TraitPage({ id }: { id?: string }) {
           <div className="mt-3">
             <LineChart
               values={[...finished.flatMap((f) => [f.before, f.after]), ...(now ? [now.before] : [])]} min={1} max={10}
-              label={finished.map((f) => `${f.before} ile başladın, ${f.after} ile bitirdin`).join('. ')} start="İlk bölüm" end="Son bölüm"
+              label={finished.map((f) => `${f.before} ile başladın, ${f.after} ile bitirdin`).join('. ')} start={finished.length === 1 && !now ? `Başlarken ${finished[0]!.before}` : 'İlk bölüm'} end={finished.length === 1 && !now ? `Bitirirken ${finished[0]!.after}` : now ? 'Bu bölüm' : 'Son bölüm'}
             />
           </div>
           <ul className="mt-3 space-y-3">
@@ -184,7 +184,7 @@ export function MissionPage({ id, goal }: { id?: string; goal: Goal }) {
       store.remove(mission.id)
     }
     return (
-      <Page title={finishing ? 'Nasıl geçti?' : 'Görevin'}>
+      <Page title={finishing ? 'Nasıl geçti?' : 'Görevin'} onBack={finishing ? () => setFinishing(false) : undefined}>
         <Card>
           <p className="text-soft">{trait.name}, {levels[mission.level].toLocaleLowerCase('tr')}</p>
           <p className="mt-1 font-serif text-3xl leading-snug break-words">{mission.text}</p>

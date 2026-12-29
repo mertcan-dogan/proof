@@ -6,6 +6,7 @@ import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
 import { Face } from './icons'
 import { Moods } from './Moods'
+import { Plant } from './Plant'
 import { Stamp, onInk } from './Stamp'
 import { Button, Choice, Field } from './ui'
 
@@ -91,7 +92,7 @@ export function EveningFlow({
   }
 
   const title = (text: string) => (
-    <h2 ref={heading} tabIndex={-1} className="font-serif text-3xl leading-tight outline-none">{text}</h2>
+    <h2 ref={heading} tabIndex={-1} className={`font-serif leading-tight outline-none ${step === 1 || step === 2 ? 'text-3xl' : 'text-2xl'}`}>{text}</h2>
   )
 
   if (step === CLOSED) {
@@ -109,7 +110,7 @@ export function EveningFlow({
         {!fixing && !quick && step !== SOFT && <p className="text-soft">{step + 1} / {LAST + 1}</p>}
       </div>
 
-      <div key={step} className="mt-2 animate-rise space-y-6">
+      <div key={step} className={`mt-2 animate-rise ${step === 1 || step === 2 ? 'space-y-6' : 'space-y-4'}`}>
         {step === 0 && (
           <>
             {title('Bugün adımını attın mı?')}
@@ -225,7 +226,8 @@ function Closed({
   ]
   return (
     <section className="overflow-hidden rounded-2xl bg-raised px-5 pb-5 text-center shadow-card">
-      <div className={`-mx-5 px-5 ${count > 0 ? 'pt-7 pb-6' : 'pt-2'}`} style={count > 0 ? onInk(Math.floor(stampNumber / 7)) : undefined}>
+      <div data-sky="night" className={`-mx-5 px-5 ${count > 0 ? 'pt-7 pb-6' : 'scene garden pt-6 pb-5'}`} style={count > 0 ? onInk(Math.floor(stampNumber / 7)) : undefined}>
+      {count === 0 && <Plant kind={0} stage={1} low className="mx-auto h-20 w-28" />}
       {count > 0 && (
         <div className="relative mx-auto mt-2 size-36">
           {pressed && <span aria-hidden className="only-moving absolute inset-0 animate-ripple rounded-full border-4 border-pen" />}

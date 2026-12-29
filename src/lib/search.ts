@@ -1,6 +1,7 @@
 import type { PageName } from './nav'
 import type { AnyRecord } from './records'
-import type { Entry } from './types'
+import { lastDayOf } from './goals'
+import type { Entry, Goal, Review } from './types'
 
 /**
  * Turkish-aware and forgiving: "ISPARTA", "ısparta" and "isparta" all match,
@@ -78,7 +79,7 @@ export interface Note { id: string; date: string; label: string; text: string; p
 export interface NoteResult extends Note { pieces: Piece[] }
 
 /** Everything written outside the daily pages. A sealed letter stays out until it is opened. */
-export function notesFrom(records: AnyRecord[]): Note[] {
+export function notesFrom(records: AnyRecord[], goals: Goal[] = [], reviews: Review[] = []): Note[] {
   const notes: Note[] = []
   const add = (r: AnyRecord, label: string, page: PageName, target: string | undefined, ...texts: string[]) =>
     notes.push({ id: r.id, date: r.date, label, text: texts.map((t) => t.trim()).filter(Boolean).join('\n'), page, target })
@@ -91,7 +92,9 @@ export function notesFrom(records: AnyRecord[]): Note[] {
       case 'belief': add(r, 'Yeni hikâye', 'belief', r.id, r.old, r.fresh, ...r.evidence.map((e) => e.text)); break
       case 'letter': if (r.opened || !r.sealed) add(r, 'Mektup', 'letter', r.id, r.text); break
       case 'answer': add(r, 'Günün sorusu', 'questions', undefined, r.question, r.text); break
-      case 'course': add(r, 'Yolculuk', 'course', r.course, ...r.days.map((d) => d.text)); break
+      case 'course': r.days.forEach((d, i) => { if (d.text.trim()) notes.push({ id: `${r.id}-${i}`, date: d.date, label: 'Yolculuk', text: d.text.trim(), page: 'course', target: r.course }) }); break
+      case 'compass': add(r, 'Pusula', 'compass', undefined, r.step); break
+      case 'focus': add(r, 'Karakter', 'trait', r.trait, r.why, r.learned); break
       case 'profile': add(r, 'Olmak istediğim kişi', 'profile', undefined, r.vision, ...r.values, ...r.rules, r.note); break
       case 'plan': add(r, 'Eğer, o zaman', 'plans', undefined, r.ifText, r.thenText); break
       case 'decision': add(r, 'Karar', 'decision', r.id, r.question, r.options, r.choice, r.why, r.cost, r.expect, r.result, r.learned); break
@@ -100,6 +103,11 @@ export function notesFrom(records: AnyRecord[]): Note[] {
       case 'target': add(r, 'Haftanın hedefi', 'week', undefined, r.text); break
     }
   }
+  for (const g of goals) {
+    const f = g.finalReview
+    if (f) notes.push({ id: `final-${g.id}`, date: lastDayOf(g), label: 'Son değerlendirme', text: [f.changed, f.proudest, f.carry].map((t) => t.trim()).filter(Boolean).join('\n'), page: 'story', target: g.id })
+  }
+  for (const r of reviews) notes.push({ id: `week-${r.week}`, date: r.week, label: 'Haftaya bakış', text: [r.moved, r.blocked, r.change].map((t) => t.trim()).filter(Boolean).join('\n'), page: 'week' })
   return notes
 }
 

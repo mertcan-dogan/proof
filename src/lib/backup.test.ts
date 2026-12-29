@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { backupDue, BackupError, readBackup, toBackup, type JournalData } from './backup'
 import {
-  createGoal, getAllData, getLastBackup, getUndoData, replaceAllData, saveEntry, saveFinalReview,
-  saveReview, undoImport, updateGoal,
+  createGoal, getAllData, getLastBackup, getSetupDraft, getUndoData, replaceAllData, saveEntry, saveFinalReview,
+  saveReview, saveSetupDraft, undoImport, updateGoal,
 } from './db'
 import type { Goal } from './types'
 
@@ -45,9 +45,13 @@ describe('export and import', () => {
 
   it('can undo an import', async () => {
     const original = await fillJournal()
+    const half = { identity: 'çizen', wish: 'Yirmi eskiz', outcome: '', obstacle: '', plan: { ifText: '', thenText: '' }, startDate: '2027-02-01' }
+    await saveSetupDraft(half)
     await replaceAllData({ goals: [], entries: [], reviews: [], records: [] }, '2027-01-01T00:00:00Z')
     expect((await getAllData()).entries).toEqual([])
+    expect(await getSetupDraft()).toBeNull()
     await undoImport()
+    expect(await getSetupDraft()).toEqual(half)
     expect(await getAllData()).toEqual(original)
     expect(await getUndoData()).toBeNull()
     expect(await getLastBackup()).toBeNull()

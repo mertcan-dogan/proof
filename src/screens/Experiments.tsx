@@ -31,7 +31,7 @@ export function Experiments() {
             {all.map((e) => (
               <li key={e.id}>
                 <Row
-                  icon={<Flask />} title={e.prediction.trim() || e.belief.trim() || 'Yarım kalan deney'}
+                  words icon={<span className={e.done ? 'text-leaf-ink' : ''}><Flask /></span>} title={e.prediction.trim() || e.belief.trim() || 'Yarım kalan deney'}
                   note={e.done ? (e.verdict ? verdicts[e.verdict] : 'Tamam') : e.started ? `Sonuç bekliyor, ${formatDay(e.due)}` : 'Yarım kaldı, devam et'}
                   onClick={() => open('experiment', e.id)}
                 />
@@ -54,8 +54,11 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   const [asking, setAsking] = useState(false)
   const saved = store.of('experiment').find((r) => r.id === id)
   const e: Fields<'experiment'> = saved ?? {
-    belief: '', prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
+    // Opened from a weighed thought: nothing is kept until something is written.
+    belief: store.of('thought').find((t) => opened === `from:${t.id}`)?.thought.trim() ?? '', prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
   }
+  // A half-finished one goes on from the first question without an answer.
+  const [start] = useState(() => (!saved || !e.belief.trim() ? 0 : !e.prediction.trim() || e.sure === null ? 1 : 2))
   // A day that passed while this lay unfinished moves on.
   const due = e.due < today ? addDays(today, 1) : e.due
   const lessonOf = (x: Fields<'experiment'>) => x.learned.trim() || x.result.trim()
@@ -74,7 +77,7 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   const stories = store.of('belief').filter((b) => !b.archived && !b.evidence.some((x) => x.text === lesson))
   const when = [['Bugün', 0], ['Yarın', 1], ['3 gün sonra', 3], ['Bir hafta sonra', 7]] as const
 
-  const remove = <Button kind="quiet" onClick={() => setAsking(true)}>Bu deneyi sil</Button>
+  const remove = <Button kind="danger" onClick={() => setAsking(true)}>Bu deneyi sil</Button>
   const confirm = asking && (
         <Confirm title="Bu deney silinsin mi?" confirmLabel="Deneyi sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(id!); back() }}>
           Tahminin ve yazdığın sonuç silinir. Bu geri alınamaz.
@@ -84,7 +87,7 @@ export function ExperimentPage({ id: opened }: { id?: string }) {
   if (!e.started) {
     return (
       <Steps
-        name="Yeni deney" doneLabel="Deneyi başlat" foot={saved && <>{remove}{confirm}</>}
+        name="Yeni deney" start={start} doneLabel="Deneyi başlat" foot={saved && <>{remove}{confirm}</>}
         onDone={() => { change({ started: true, due }); back() }}
         steps={[
           {

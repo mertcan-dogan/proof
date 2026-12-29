@@ -19,7 +19,7 @@ export function lastDayOf(goal: Goal): DayKey {
  * that evening still belongs to the goal that is finishing.
  */
 export function goalFor(goals: Goal[], day: DayKey): Goal | null {
-  const covers = (g: Goal) => day >= g.startDate && day <= lastDayOf(g)
+  const covers = (g: Goal) => day >= (g.firstDate ?? g.startDate) && day <= lastDayOf(g)
   const active = activeGoal(goals)
   if (active && covers(active)) return active
   return pastGoals(goals).find(covers) ?? active

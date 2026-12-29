@@ -4,13 +4,46 @@ import { ofKind, type AnyRecord } from './records'
 import { isStamped, proofOf } from './stamps'
 import type { Entry, Goal } from './types'
 
-export interface Badge { id: string; name: string; about: string; have: number; need: number }
+export interface Badge { id: string; name: string; about: string; /** The same, before it is earned. */ todo: string; have: number; need: number }
+
+const todos: Record<string, string> = {
+  'muhur-1': 'İlk adımını at.',
+  'muhur-7': 'Yedi ayrı gün adım at.',
+  'muhur-28': '28 mühür topla.',
+  'muhur-100': 'Yüz ayrı gün adım at.',
+  'kanit-10': '10 kanıt yaz.',
+  'kanit-50': '50 kanıt yaz.',
+  'donus-1': 'Ara verirsen geri dön.',
+  'donus-5': 'Beş kez geri dön.',
+  'kucuk-10': 'Zor günlerde 10 kez küçük hâlini yap.',
+  'plan-5': 'Engel çıkınca 5 kez planını uygula.',
+  'tohum': 'Bir alışkanlığı ilk kez yap.',
+  'cicek': 'Bir alışkanlığı 21 kez yap.',
+  'kok': 'Bir alışkanlığı 66 kez yap.',
+  'bahce': 'Üç alışkanlığına çiçek açtır.',
+  'gorev-1': 'İlk karakter görevini yap.',
+  'gorev-10': 'On karakter görevi yap.',
+  'cesur-5': 'Beş cesur görev yap.',
+  'bolum': 'Bir karakter bölümünü tamamla.',
+  'terazi': 'İlk düşünceni tart.',
+  'terazi-10': 'On düşünce tart.',
+  'deney': 'Bir tahminini gerçekte sına.',
+  'hikaye': 'Yeni hikâyene 10 kanıt topla.',
+  'odak': 'Toplam 120 dakika odaklan.',
+  'karar': 'Bir kararına dönüp bak.',
+  'iyi-10': 'On gün iyi giden şeyleri yaz.',
+  'yol': 'Bir yolculuğu tamamla.',
+  'hedef': 'Bir hedefi tamamlayıp yenisine geç.',
+  'gun-50': 'Elli ayrı günde kendin için bir şey yap.',
+}
 
 /** Days with any sign of effort: a stamp, a habit, a mission or something written. */
 export function activeDays(entries: Entry[], records: AnyRecord[]): Set<DayKey> {
   const days = new Set(entries.filter(isStamped).map((e) => e.date))
   for (const r of records) {
     if (r.type === 'check' || r.type === 'session' || (r.type === 'mission' && r.done) || (r.type === 'thought' && r.done)) days.add(r.date)
+    if (r.type === 'experiment' && r.done) days.add(r.date)
+    if (r.type === 'decision' && r.lookedOn) days.add(r.lookedOn)
     if (r.type === 'belief') r.evidence.forEach((e) => days.add(e.date))
     if (r.type === 'course') r.days.forEach((d) => days.add(d.date))
   }
@@ -43,7 +76,7 @@ export function badgesFor(goals: Goal[], entries: Entry[], records: AnyRecord[])
   const minutes = ofKind(records, 'session').reduce((n, s) => n + s.minutes, 0)
   const plans = entries.filter((e) => e.obstacleShowed && e.usedPlan).length + ofKind(records, 'plan').reduce((n, p) => n + p.used.length, 0)
   const tiny = checks.filter((c) => c.size === 'tiny').length + entries.filter((e) => e.did === 'partly').length
-  const b = (id: string, name: string, about: string, have: number, need: number): Badge => ({ id, name, about, have: Math.min(have, need), need })
+  const b = (id: string, name: string, about: string, have: number, need: number): Badge => ({ id, name, about, todo: todos[id]!, have: Math.min(have, need), need })
   return [
     b('muhur-1', 'İlk mühür', 'İlk adımını attın.', stamps, 1),
     b('muhur-7', 'Yedi mühür', 'Yedi ayrı gün adım attın.', stamps, 7),

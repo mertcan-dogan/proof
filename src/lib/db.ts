@@ -105,7 +105,7 @@ export async function createGoal(fields: GoalFields, previousId?: string): Promi
 }
 
 /** Updates a goal. A changed if-then plan moves the old one into oldPlans. */
-export async function updateGoal(id: string, changes: Partial<GoalFields>): Promise<Goal> {
+export async function updateGoal(id: string, changes: Partial<GoalFields> & Pick<Goal, 'firstDate'>): Promise<Goal> {
   const tx = (await db()).transaction('goals', 'readwrite')
   const before = await tx.store.get(id)
   if (!before) throw new Error('That goal could not be found.')
@@ -254,7 +254,8 @@ export async function saveSetupDraft(draft: GoalFields): Promise<void> {
 const LAST_BACKUP = 'lastBackup'
 const BEFORE_IMPORT = 'beforeImport'
 
-type Undo = { data: JournalData; lastBackup: string | null }
+type Drafts = { setup?: GoalFields; plan?: { goalId: string; plan: IfThenPlan } }
+type Undo = { data: JournalData; lastBackup: string | null; /** Half-written answers. Missing in copies kept by an earlier version. */ drafts?: Drafts }
 
 export async function getAllData(): Promise<JournalData> {
   const tx = (await db()).transaction(['goals', 'entries', 'reviews', 'records'])
@@ -285,7 +286,7 @@ export async function getUndoData(): Promise<JournalData | null> {
  * Swaps the whole journal in one transaction: it either all happens or nothing
  * changes. What was here before is kept so the swap can be undone.
  */
-async function swapData(next: JournalData, lastBackup: string | null, keepUndo: boolean) {
+async function swapData(next: JournalData, lastBackup: string | null, keepUndo: boolean, drafts: Drafts = {}) {
   const tx = (await db()).transaction(['goals', 'entries', 'reviews', 'records', 'kv'], 'readwrite')
   const goals = tx.objectStore('goals')
   const entries = tx.objectStore('entries')
@@ -298,6 +299,7 @@ async function swapData(next: JournalData, lastBackup: string | null, keepUndo: 
       records: await records.getAll(),
     },
     lastBackup: ((await kv.get(LAST_BACKUP)) as string | undefined) ?? null,
+    drafts: { setup: (await kv.get(SETUP_DRAFT)) as Drafts['setup'], plan: (await kv.get(PLAN_DRAFT)) as Drafts['plan'] },
   }
   const hadData = before.data.goals.length + before.data.entries.length + before.data.records.length > 0
   const work: Promise<unknown>[] = []
@@ -315,8 +317,8 @@ async function swapData(next: JournalData, lastBackup: string | null, keepUndo: 
     for (const e of next.entries) add(entries.put(e))
     for (const r of next.reviews) add(reviews.put(r))
     for (const r of next.records ?? []) add(records.put(r))
-    add(kv.delete(SETUP_DRAFT))
-    add(kv.delete(PLAN_DRAFT))
+    add(drafts.setup ? kv.put(drafts.setup, SETUP_DRAFT) : kv.delete(SETUP_DRAFT))
+    add(drafts.plan ? kv.put(drafts.plan, PLAN_DRAFT) : kv.delete(PLAN_DRAFT))
     add(lastBackup ? kv.put(lastBackup, LAST_BACKUP) : kv.delete(LAST_BACKUP))
     add(keepUndo && hadData ? kv.put(before, BEFORE_IMPORT) : kv.delete(BEFORE_IMPORT))
   } catch (e) {
@@ -334,7 +336,7 @@ export async function replaceAllData(next: JournalData, backedUpAt: string): Pro
 export async function undoImport(): Promise<void> {
   const undo = (await (await db()).get('kv', BEFORE_IMPORT)) as Undo | undefined
   if (!undo) throw new Error('There is no import to undo.')
-  await swapData(undo.data, undo.lastBackup, false)
+  await swapData(undo.data, undo.lastBackup, false, undo.drafts)
 }
 
 export async function isStorageProtected(): Promise<boolean> {

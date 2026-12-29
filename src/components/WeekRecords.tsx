@@ -20,6 +20,8 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
   const counts = [
     ['tartılan düşünce', store.of('thought').filter((t) => t.done && within(t)).length],
     ['biten deney', store.of('experiment').filter((e) => e.done && within(e)).length],
+    ['dönüp bakılan karar', store.of('decision').filter((d) => d.lookedOn && weekOf(d.lookedOn) === week).length],
+    ['yolculuk durağı', store.of('course').flatMap((c) => c.days).filter(within).length],
     ['günün sorusu cevabı', store.of('answer').filter((a) => a.text.trim() && within(a)).length],
   ] as const
   const target = targetFor(store.of('target'), goal.id, week) ?? store.of('target').find((t) => t.date === week)

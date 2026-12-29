@@ -4,7 +4,7 @@ import { ofKind, type AnyRecord } from './records'
 import { proofOf } from './stamps'
 import type { Entry } from './types'
 
-export interface Proof { id: string; date: DayKey; text: string; /** Where it came from, or null for the evening page. */ from: string | null; /** Something understood, not something done. */ lesson?: true; /** The part in the user's own words, when the rest is the app's. */ own?: string }
+export interface Proof { id: string; date: DayKey; text: string; /** Where it came from, or null for the evening page. */ from: string | null; /** Something understood, not something done. */ lesson?: true; /** The part in the user's own words, when the rest is the app's. */ own?: string; /** The character trait it belongs to. */ trait?: string }
 
 /** A target carries the Monday of its week; it was reached on the day it was last touched, or when its week ended. */
 const tickedOn = (t: { date: DayKey; updatedAt: string }) => {
@@ -19,7 +19,7 @@ export function allProofs(entries: Entry[], records: AnyRecord[]): Proof[] {
   return [
     ...entries.filter(proofOf).map((e) => ({ id: e.date, date: e.date, text: proofOf(e), from: null })),
     ...ofKind(records, 'mission').filter((m) => m.done).map((m) => ({
-      id: m.id, date: m.date, text: m.note.trim() ? `${m.text}\n${m.note.trim()}` : m.text, from: traitOf(m.trait)?.name ?? 'Karakter', own: m.note.trim(),
+      id: m.id, date: m.date, text: m.note.trim() ? `${m.text}\n${m.note.trim()}` : m.text, from: traitOf(m.trait)?.name ?? 'Karakter', own: m.note.trim(), ...(traitOf(m.trait) && { trait: m.trait }),
     })),
     ...ofKind(records, 'belief').flatMap((b) => b.evidence.map((e, i) => ({ id: `${b.id}-${i}`, date: e.date, text: e.text, from: b.fresh })).filter((p) => !lessons.has(p.text))),
     ...ofKind(records, 'experiment').filter((e) => e.done && e.learned.trim()).map((e) => ({ id: e.id, date: e.date, text: e.learned.trim(), from: 'Deneyden öğrendiğim', lesson: true as const })),

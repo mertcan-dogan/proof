@@ -30,7 +30,7 @@ export function Decisions() {
             {all.map((d) => (
               <li key={d.id}>
                 <Row
-                  icon={<Fork />} title={d.question.trim() || 'Yarım kalan karar'}
+                  words icon={<span className={d.done ? 'text-leaf-ink' : ''}><Fork /></span>} title={d.question.trim() || 'Yarım kalan karar'}
                   note={d.done ? (d.outcome ? outcomes[d.outcome] : 'Tamam') : d.made ? `Dönüp bakma günü: ${formatFullDay(d.due)}` : 'Yarım kaldı, devam et'}
                   onClick={() => open('decision', d.id)}
                 />
@@ -56,6 +56,8 @@ export function DecisionPage({ id: opened }: { id?: string }) {
     question: '', options: '', choice: '', why: '', cost: '', expect: '', sure: null, due: addDays(today, 30), made: false,
     result: '', outcome: null, again: null, learned: '', done: false, lookedOn: null,
   }
+  // A half-finished one goes on from the first question without an answer.
+  const [start] = useState(() => (!d.question.trim() ? 0 : !d.choice.trim() ? 1 : 2))
   const change = (changes: Partial<Fields<'decision'> & { date: string }>) => {
     if (saved) store.patch(saved, changes)
     else setId(store.add('decision', { ...d, ...changes }).id)
@@ -63,7 +65,7 @@ export function DecisionPage({ id: opened }: { id?: string }) {
 
   const learned = store.of('decision').filter((x) => x.done && x.id !== id && x.learned.trim()).sort((a, b) => (b.lookedOn ?? b.date).localeCompare(a.lookedOn ?? a.date))[0]?.learned.trim()
 
-  const remove = <Button kind="quiet" onClick={() => setAsking(true)}>Bu kararı sil</Button>
+  const remove = <Button kind="danger" onClick={() => setAsking(true)}>Bu kararı sil</Button>
   const confirm = asking && (
         <Confirm title="Bu karar silinsin mi?" confirmLabel="Kararı sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(id!); back() }}>
           Yazdıkların ve değerlendirmen silinir. Bu geri alınamaz.
@@ -73,7 +75,7 @@ export function DecisionPage({ id: opened }: { id?: string }) {
   if (!d.made) {
     return (
       <Steps
-        name="Yeni karar" doneLabel="Kararı kaydet" foot={saved && <>{remove}{confirm}</>}
+        name="Yeni karar" start={start} doneLabel="Kararı kaydet" foot={saved && <>{remove}{confirm}</>}
         onDone={() => { change({ made: true, date: today, ...(d.due <= today && { due: addDays(today, 30) }) }); back() }}
         steps={[
           {

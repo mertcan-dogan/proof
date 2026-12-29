@@ -83,7 +83,7 @@ export function StampCard({ stamps, earlier = 0 }: { stamps: Entry[]; /** Stamps
       <ul className="-mx-2 mt-4 grid grid-cols-7 gap-0.5">
         {Array.from({ length: places }, (_, i) => {
           const e = stamps[i]
-          if (!e) return <li key={i} aria-hidden className="grid aspect-square place-items-center"><span className="size-3/5 rounded-full border border-dashed border-rule" /></li>
+          if (!e) return <li key={i} aria-hidden className="grid aspect-square place-items-center"><span className={`size-3/5 rounded-full border border-dashed ${i === stamps.length ? 'border-pen bg-wash' : 'border-edge'}`} /></li>
           return (
             <li key={i}>
               <button

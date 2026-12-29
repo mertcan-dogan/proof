@@ -27,10 +27,11 @@ export function Dreams() {
             {all.map((d) => (
               <li key={d.id} className="py-4">
                 <p className={`font-serif text-xl break-words ${d.done ? 'text-soft' : ''}`}>{d.text}</p>
+                {d.done && <p className="text-sm text-leaf-ink">Listeden çıktı</p>}
                 {d.why && <p className="break-words text-soft">{d.why}</p>}
                 <div className="flex gap-6">
                   <Button kind="quiet" onClick={() => store.patch(d, { done: !d.done })}>{d.done ? 'Listeye geri al' : 'Oldu'}</Button>
-                  <Button kind="quiet" onClick={() => setRemoving(d)}>Sil</Button>
+                  <Button kind="danger" onClick={() => setRemoving(d)}>Sil</Button>
                 </div>
               </li>
             ))}

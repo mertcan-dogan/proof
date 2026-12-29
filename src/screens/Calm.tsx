@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { PlanLine } from '../components/DayFields'
+import { Fork, Shield, Timer, Wind } from '../components/icons'
 import { Immersive } from '../components/Immersive'
 import { Card, Page, Row } from '../components/Page'
+import { TraitIcon } from '../components/TraitIcon'
 import { Button, Chips, Choice, Field } from '../components/ui'
 import { chime, readyChime } from '../lib/chime'
 import { formatDay } from '../lib/dates'
@@ -51,6 +53,7 @@ function Helped({ tool }: { tool: string }) {
   )
 }
 
+
 const IN = 4, OUT = 6
 
 export function BreathPage() {
@@ -67,6 +70,7 @@ export function BreathPage() {
       <Page title="Uzun nefes" lead="Dört sayıda al, altı sayıda ver. Nefes verişinin uzun olması bedenin yavaşlamasına yardım eder.">
         {done ? <Helped tool="nefes" /> : (
           <>
+            <div aria-hidden className="grid h-44 place-items-center"><span className="grid size-40 place-items-center rounded-full bg-wash"><span className="size-24 rounded-full bg-partly" /></span></div>
             <Choice label="Süre" value={minutes} onChange={setMinutes} options={[1, 2, 3].map((value) => ({ value, label: `${value} dk` }))} />
             <Button wide onClick={() => { readyChime(); setEndsAt(Date.now() + minutes * 60_000) }}>Başla</Button>
             <p className="text-soft">Başın dönerse dur ve normal nefesine dön.</p>
@@ -173,6 +177,10 @@ const hards = [
   { id: 'aksadi', title: 'Ara verdim, dönmek zor', note: 'En kısa dönüş yolu' },
 ] as const
 
+const hardIcons: Record<(typeof hards)[number]['id'], ReactNode> = {
+  baslayamamak: <Timer />, birakmak: <Fork />, istek: <TraitIcon id="sakinlik" />, kaygi: <Wind />, suphe: <Shield />, kizgin: <TraitIcon id="sefkat" />, aksadi: <TraitIcon id="azim" />,
+}
+
 const proofLine = (p: Proof) => (
   <li key={p.id}>
     <span className="block text-sm text-soft">{formatDay(p.date)}</span>
@@ -229,19 +237,19 @@ export function HardPage({ id, goal }: { id?: string; goal: Goal | null }) {
             <p className="mt-1 font-serif text-xl break-words whitespace-pre-wrap">{note}</p>
           </Card>
         )}
+        <Card rows>
+          <ul className="divide-y divide-rule">
+            {hards.map((h) => (
+              <li key={h.id}><Row icon={hardIcons[h.id]} title={h.title} note={helpful(h.id) ? `Daha önce ${helpful(h.id)} kez iyi geldi` : h.note} onClick={() => open('hard', h.id)} /></li>
+            ))}
+          </ul>
+        </Card>
         {plans.length > 0 && (
           <Card>
             <h2 className="font-serif text-xl">Hazır planların</h2>
             <PlanList plans={plans} />
           </Card>
         )}
-        <Card rows>
-          <ul className="divide-y divide-rule">
-            {hards.map((h) => (
-              <li key={h.id}><Row title={h.title} note={helpful(h.id) ? `Daha önce ${helpful(h.id)} kez iyi geldi` : h.note} onClick={() => open('hard', h.id)} /></li>
-            ))}
-          </ul>
-        </Card>
         <Card tone="wash">
           <h2 className="font-serif text-xl">Bundan daha ağırsa</h2>
           <p className="mt-1">

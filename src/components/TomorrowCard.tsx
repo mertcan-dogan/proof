@@ -7,16 +7,16 @@ import { Card } from './Page'
 import { Button, Chips, Field } from './ui'
 
 /** The evening is a good time to decide, so the morning only has to begin. */
-export function TomorrowCard({ day, today, entry, change, others, goalId, same, quiet }: {
+export function TomorrowCard({ day, today, entry, change, others, goalIds, same, quiet }: {
   day: DayKey; today: EntryFields; entry: EntryFields; change: (changes: Partial<EntryFields>) => void; others: Entry[]
-  goalId: string; /** Tomorrow still belongs to today's goal. */ same: boolean
+  goalIds: string[]; /** Tomorrow still belongs to today's goal. */ same: boolean
   /** After a hard day it is one line, not a question. */
   quiet: boolean
 }) {
   const chosen = entry.action.trim()
   const [open, setOpen] = useState(false)
   const again = same && today.did !== 'no' ? whole(today.action) : ''
-  const ideas = [...new Set([again, ...usualSteps(others, goalId, day)])].filter(Boolean).slice(0, 3)
+  const ideas = [...new Set([again, ...usualSteps(others, goalIds, day)])].filter(Boolean).slice(0, 3)
 
   if (!open && chosen) {
     return (

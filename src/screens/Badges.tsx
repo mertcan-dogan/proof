@@ -22,17 +22,18 @@ export function BadgesPage({ goals }: { goals: Goal[] }) {
   if (!entries) return null
   const all = badgesFor(goals, entries, store.all)
   const won = earned(all, badges).length
+  // What was won first, then what is nearest.
+  const order = all.map((b, i) => ({ b, i, has: isEarned(b, badges) })).sort((x, y) => Number(y.has) - Number(x.has) || (x.has ? 0 : y.b.have / y.b.need - x.b.have / x.b.need))
   return (
     <Page title="Rozetler" lead="Hiçbiri için günleri art arda tamamlaman gerekmez. Ara vermek rozetlerini eksiltmez.">
       <p className="font-serif text-2xl">{won} / {all.length} rozet</p>
       <ul className="grid grid-cols-2 gap-3">
-        {all.map((b, i) => {
-          const has = isEarned(b, badges)
+        {order.map(({ b, i, has }) => {
           return (
             <li key={b.id} className="flex flex-col items-center rounded-2xl bg-raised p-4 text-center shadow-card">
               <BadgeArt index={i} won={has} />
               <span className="mt-3 font-serif text-lg leading-tight">{b.name}</span>
-              <span className="mt-1 text-sm text-soft">{b.about}</span>
+              <span className="mt-1 text-sm text-soft">{has ? b.about : b.todo}</span>
               {!has && b.need > 1 && (
                 <span className="mt-auto w-full pt-3">
                   <Bar value={b.have} max={b.need} />
@@ -97,7 +98,7 @@ export function InsightsPage() {
         <h2 className="font-serif text-2xl">Son 28 gün</h2>
         <ul aria-hidden className="mt-3 grid grid-cols-14 gap-1.5">
           {Array.from({ length: 28 }, (_, i) => addDays(today, i - 27)).map((d) => (
-            <li key={d} className={`aspect-square rounded-md ${days.has(d) ? 'bg-leaf' : d < begun ? 'border border-dashed border-rule' : 'bg-rule'}`} />
+            <li key={d} className={`aspect-square rounded-md ${days.has(d) ? 'bg-leaf' : d < begun ? 'border border-dashed border-edge' : 'bg-rule'}`} />
           ))}
         </ul>
         <p className="mt-3 text-soft">{moods.map((_, i) => addDays(today, i - 27)).filter((d) => days.has(d)).length} günde kendin için bir şey yaptın.</p>

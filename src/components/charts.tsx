@@ -47,7 +47,7 @@ export function Wheel({ names, now, before }: { names: string[]; now: number[]; 
   }
   const outline = (v: number[]) => v.map((n, i) => at(i, n * 9.5).map((x) => x.toFixed(1)).join(',')).join(' ')
   return (
-    <svg viewBox="0 0 320 300" role="img" aria-label={names.map((n, i) => `${n} ${now[i]}`).join(', ')} className="w-full">
+    <svg viewBox="-22 0 364 300" role="img" aria-label={names.map((n, i) => `${n} ${now[i]}`).join(', ')} className="w-full">
       {[2.5, 5, 7.5, 10].map((n) => <polygon key={n} points={outline(names.map(() => n))} fill="none" stroke="var(--color-rule)" />)}
       {names.map((n, i) => {
         const [x, y] = at(i, 95)
@@ -55,7 +55,7 @@ export function Wheel({ names, now, before }: { names: string[]; now: number[]; 
         return (
           <g key={n}>
             <path d={`M160 150L${x} ${y}`} stroke="var(--color-rule)" />
-            <text x={tx} y={ty + 4} fontSize="11" fill="var(--color-soft)" textAnchor={Math.abs(tx - 160) < 14 ? 'middle' : tx > 160 ? 'start' : 'end'}>{n}</text>
+            <text x={tx} y={ty + 4} fontSize="14" fill="var(--color-soft)" textAnchor={Math.abs(tx - 160) < 14 ? 'middle' : tx > 160 ? 'start' : 'end'}>{n}</text>
           </g>
         )
       })}

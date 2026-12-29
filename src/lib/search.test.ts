@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markMatches, searchEntries } from './search'
+import { markMatches, notesFrom, searchEntries, searchNotes } from './search'
 import { emptyEntry, planOn, type Entry, type Goal } from './types'
 
 const entry = (date: string, fields: Partial<Entry>): Entry => ({
@@ -54,4 +54,15 @@ describe('the plan on a past day', () => {
     expect(planOn(goal, '2027-01-10').ifText).toBe('ikinci')
     expect(planOn(goal, '2027-01-20').ifText).toBe('üçüncü')
   })
+})
+
+it('finds what was written on the way, each under its own day', () => {
+  const at = '2027-01-27T10:00:00.000Z'
+  const goal = { id: 'g', identity: 'x', wish: 'w', outcome: '', obstacle: '', plan: { ifText: '', thenText: '' }, oldPlans: [], createdAt: at, updatedAt: at, status: 'archived', startDate: '2027-01-01', finalReview: { changed: 'Yeni koltuk', proudest: '', carry: '' } } as const
+  const notes = notesFrom([
+    { id: 'c', type: 'course', date: '2027-01-01', course: 'ozguven', days: [{ date: '2027-01-27', text: 'durak bir' }, { date: '2027-01-28', text: 'durak iki' }], endedAt: null, createdAt: at, updatedAt: at },
+    { id: 'p', type: 'compass', date: '2027-02-08', scores: {}, area: '', step: 'Ali’yi aramak', done: true, createdAt: at, updatedAt: at },
+  ], [{ ...goal, oldPlans: [] }], [{ week: '2027-01-04', goalId: 'g', moved: 'Defter', blocked: '', change: '', updatedAt: at }])
+  expect(searchNotes(notes, 'durak').map((n) => n.date)).toEqual(['2027-01-28', '2027-01-27'])
+  for (const word of ['aramak', 'koltuk', 'defter']) expect(searchNotes(notes, word)).toHaveLength(1)
 })

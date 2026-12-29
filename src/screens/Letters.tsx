@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Envelope } from '../components/icons'
 import { Card, Empty, Page, Row } from '../components/Page'
+import { Stamp } from '../components/Stamp'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import { addDays, addMonths, formatFullDay, isDayKey, type DayKey } from '../lib/dates'
 import { useNav } from '../lib/nav'
@@ -21,7 +22,7 @@ export function Letters() {
             {all.map((l) => (
               <li key={l.id}>
                 <Row
-                  icon={<Envelope />}
+                  icon={l.sealed && l.openOn > today ? <Stamp number={7} className="size-8" /> : <span className={l.sealed && !l.opened ? 'text-stamp-2' : ''}><Envelope /></span>}
                   title={!l.sealed ? 'Taslak' : l.openOn <= today ? (l.opened ? 'Açtığın mektup' : 'Mektubun geldi!') : 'Mühürlü'}
                   note={l.sealed ? `${formatFullDay(l.openOn)}${l.openOn > today ? ' günü açılır' : ''}` : 'Henüz mühürlemedin'}
                   onClick={() => open('letter', l.id)}
@@ -58,7 +59,7 @@ export function LetterPage({ id: opened }: { id?: string }) {
   const times = [['28 gün', addDays(today, 28)], ['3 ay', monthsOn(today, 3)], ['6 ay', monthsOn(today, 6)], ['1 yıl', monthsOn(today, 12)]] as const
   const remove = saved && (
     <>
-      <Button kind="quiet" onClick={() => setAsking('delete')}>Mektubu sil</Button>
+      <Button kind="danger" onClick={() => setAsking('delete')}>Mektubu sil</Button>
       {asking === 'delete' && (
         <Confirm title="Bu mektup silinsin mi?" confirmLabel="Mektubu sil" cancelLabel="Vazgeç" onCancel={() => setAsking(null)} onConfirm={() => { store.remove(saved.id); back() }}>
           Mektup kalıcı olarak silinir. Bu geri alınamaz.

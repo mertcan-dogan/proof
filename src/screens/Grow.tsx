@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Bar } from '../components/charts'
 import { CourseIcon } from '../components/CourseIcon'
-import { Bubble, Compass, Envelope, Flask, Fork, Look, Path, Person, Rise, Ring, Scales, Shield, Swap, Three, Timer, Wind } from '../components/icons'
+import { Bubble, Compass, Envelope, Flask, Fork, Look, Path, Person, Star, Ring, Scales, Shield, Swap, Three, Timer, Wind } from '../components/icons'
 import { TraitIcon } from '../components/TraitIcon'
 import { Card, Row } from '../components/Page'
 import { onInk } from '../components/Stamp'
@@ -118,7 +118,7 @@ export function Grow() {
       <Group title="Yönün" ink={3} tools={[
         [<Person />, 'Olmak istediğim kişi', store.of('profile')[0]?.values.join(', ') || 'Yönün ve üç değerin', 'profile'],
         [<Compass />, 'Pusula', 'Hayatının on parçası', 'compass'],
-        [<Rise />, 'Sıradaki hedefler', dreams ? `${dreams} hedef bekliyor` : 'Sonrası için bir kenara yaz', 'dreams'],
+        [<Star />, 'Sıradaki hedefler', dreams ? `${dreams} hedef bekliyor` : 'Sonrası için bir kenara yaz', 'dreams'],
         [<Envelope />, 'Geleceğe mektup', arrived ? 'Bir mektubun geldi!' : letters.length ? `${letters.length} mektup` : 'İlerideki sana yaz', 'letters'],
       ]} />
       <Group title="Keşfet" ink={4} tools={[

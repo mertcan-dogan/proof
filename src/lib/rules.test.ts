@@ -191,7 +191,7 @@ describe('a lesson kept as proof of a new story', () => {
 it('offers the usual steps before the one-offs, and only those of this goal', () => {
   const day = (date: string, action: string, goalId = 'g', did: Entry['did'] = 'yes'): Entry => ({ ...emptyEntry, date, goalId, action, did, updatedAt: `${date}T20:00:00.000Z` })
   const days = [day('2027-01-04', 'Yürü'), day('2027-01-05', 'Yürü'), day('2027-01-06', 'Sahilde yürü'), day('2027-01-07', 'Koş', 'g', 'no'), day('2027-01-08', 'Oku', 'other')]
-  expect(usualSteps(days, 'g', '2027-01-09')).toEqual(['Yürü', 'Sahilde yürü'])
+  expect(usualSteps(days, ['g'], '2027-01-09')).toEqual(['Yürü', 'Sahilde yürü'])
 })
 
 it('tells a day that was only planned from one that was opened', () => {
@@ -199,4 +199,11 @@ it('tells a day that was only planned from one that was opened', () => {
   expect(onlyPlanned(e)).toBe(true)
   expect(onlyPlanned({ ...e, updatedAt: '2027-01-05T09:00:00.000Z' })).toBe(false)
   expect(onlyPlanned({ ...e, did: 'yes' })).toBe(false)
+})
+
+it('keeps the days before a restart with their own goal', () => {
+  const base = { identity: 'x', wish: 'w', outcome: '', obstacle: '', plan: { ifText: '', thenText: '' }, oldPlans: [], createdAt: '', updatedAt: '2027-02-05T10:00:00.000Z' }
+  const old: Goal = { ...base, id: 'a', status: 'archived', startDate: '2027-02-03', firstDate: '2027-01-18', finalReview: { changed: '', proudest: '', carry: '', reached: 'yes' } }
+  const fresh: Goal = { ...base, id: 'b', status: 'active', startDate: '2027-02-06' }
+  expect(['2027-01-29', '2027-02-05', '2027-02-06'].map((d) => goalFor([old, fresh], d)?.id)).toEqual(['a', 'a', 'b'])
 })

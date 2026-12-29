@@ -97,7 +97,8 @@ export function Setup({
     getFinalReview(previous.id).then((r) => { if (live) setCarry(r?.carry.trim() ?? '') }, () => {})
     return () => { live = false }
   }, [goal, previous])
-  const dreams = useStore().of('dream').filter((d) => !d.done).map((d) => d.text)
+  const store = useStore()
+  const dreams = store.of('dream').filter((d) => !d.done).map((d) => d.text)
 
   useEffect(() => {
     if (goal) return
@@ -185,6 +186,8 @@ export function Setup({
       if (goal) await updateGoal(goal.id, clean)
       else {
         const made = await createGoal(clean, previous?.id)
+        // A wish taken from the list for later has begun, so it no longer waits there.
+        for (const d of store.of('dream')) if (!d.done && d.text.trim() === clean.wish) store.patch(d, { done: true })
         const action = first.trim()
         // The goal is safe by now, so a step that can't be saved doesn't undo it.
         const wanted = clean.startDate >= journalDay() && (action || (planned?.open && planned.action && clean.startDate > journalDay()))

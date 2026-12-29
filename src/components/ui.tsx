@@ -6,7 +6,7 @@ export function Button({
 }: {
   children: ReactNode
   onClick?: () => void
-  kind?: 'main' | 'quiet'
+  kind?: 'main' | 'quiet' | 'back' | 'danger'
   type?: 'button' | 'submit'
   disabled?: boolean
   wide?: boolean
@@ -14,6 +14,8 @@ export function Button({
   const look =
     kind === 'main'
       ? 'bg-pen text-on-pen px-6 transition-transform active:scale-[0.97]'
+      : kind === 'back' ? 'text-pen px-2 -mx-2 text-lg'
+      : kind === 'danger' ? 'text-alert px-2 -mx-2'
       : 'text-pen underline decoration-1 underline-offset-4 px-2 -mx-2'
   return (
     <button
@@ -113,7 +115,7 @@ export function Choice<T extends string | number | boolean>({
         {options.map((o) => (
           <label
             key={String(o.value)}
-            className="relative flex min-h-13 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper text-center max-[359px]:text-[0.9375rem] has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
+            className="relative flex min-h-13 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl border border-edge bg-paper px-1.5 text-center leading-tight max-[359px]:text-[0.9375rem] has-checked:border-pen has-checked:bg-pen has-checked:text-on-pen has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-pen"
           >
             <input
               type="radio"

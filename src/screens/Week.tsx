@@ -12,6 +12,7 @@ import { WeekRecords } from '../components/WeekRecords'
 import { addDays, formatDay, formatWeek, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
 import { targetFor, targetId } from '../components/Target'
 import { useStore } from '../lib/store'
+import { activeDays } from '../lib/badges'
 import { proofOf, stampNumbers } from '../lib/stamps'
 import { tidyPlan } from '../lib/tidy'
 import { isBlank, emptyReview, onlyPlanned, planTried, type Entry, type Goal, type IfThenPlan, type ReviewFields } from '../lib/types'
@@ -30,6 +31,7 @@ export function weekToReview(today: DayKey, firstStart: DayKey): DayKey {
 export function Week({
   goal, goals, firstStart, onGoalChange,
 }: { goal: Goal; goals: Goal[]; firstStart: DayKey; onGoalChange: (goal: Goal) => void }) {
+  const records = useStore().all
   const [today] = useState(() => journalDay())
   const [week, setWeek] = useState(() => weekToReview(today, firstStart))
   const [entries, setEntries] = useState<Entry[] | null>(null)
@@ -44,6 +46,7 @@ export function Week({
   if (failed) return <Unreadable retry={load} />
   if (!entries) return null
 
+  const active = activeDays([], records)
   const thisWeek = weekOf(today)
   const weekGoal = week === thisWeek ? goal : goalFor(goals, addDays(week, 6)) ?? goal
   const firstWeek = weekOf([firstStart, today, ...entries.map((e) => e.date)].reduce((a, b) => (a < b ? a : b)))
@@ -59,11 +62,11 @@ export function Week({
         <StepButton label="Sonraki hafta" sign="›" disabled={week >= thisWeek} onClick={() => setWeek(addDays(week, 7))} />
       </div>
 
-      <Days week={week} entries={entries.filter((e) => e.date <= today)} />
+      <Days week={week} entries={entries.filter((e) => e.date <= today)} active={active} />
       <Proofs proofs={entries.filter((e) => weekOf(e.date) === week && proofOf(e))} />
       <Questions key={week} week={week} goalId={goal.id} canAim={weekGoal.id === goal.id && addDays(week, 7) < goalEnd(goal.startDate)} ending={week === thisWeek && addDays(week, 7) >= goalEnd(goal.startDate)} />
       <WeekRecords week={week} goal={goal} />
-      <SummaryList summary={summariseWeek(entries, week)} />
+      <SummaryList summary={summariseWeek(entries, week)} other={[...active].some((d) => weekOf(d) === week)} />
       <PlanSection key={weekGoal.id} goal={weekGoal} tried={planTried(weekGoal, entries)} onGoalChange={onGoalChange} />
       <BackupCard />
     </div>
@@ -71,14 +74,14 @@ export function Week({
 }
 
 /** The week at a glance: a stamp for each step, and nothing said about the rest. */
-function Days({ week, entries }: { week: DayKey; entries: Entry[] }) {
+function Days({ week, entries, active }: { week: DayKey; entries: Entry[]; active: Set<DayKey> }) {
   const numbers = stampNumbers(entries)
   return (
     <ul className="mt-4 grid grid-cols-7 gap-1 rounded-2xl bg-raised p-4 shadow-card">
       {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((name, i) => {
         const day = addDays(week, i)
         const number = numbers.get(day)
-        const noted = entries.some((e) => e.date === day && !isBlank(e) && !onlyPlanned(e))
+        const noted = active.has(day) || entries.some((e) => e.date === day && !isBlank(e) && !onlyPlanned(e))
         return (
           <li key={day} className="text-center text-sm text-soft">
             <span aria-hidden>{name}</span>
@@ -149,12 +152,12 @@ function Questions({ week, goalId, canAim, ending }: { week: DayKey; goalId: str
             <Button kind="quiet" onClick={() => open('plans')}>Bunun için bir plan yaz</Button>
           </div>
         )}
+        <SaveStatus status={status} retry={retry} />
       </div>
       <Fold label="Biraz daha yaz" open={!!(value.moved.trim() || value.blocked.trim())}>
           <Field label="Ne ilerledi?" lines={2} value={value.moved} onChange={(moved) => change({ moved })} />
           <Field label="Ne engel oldu?" lines={2} value={value.blocked} onChange={(blocked) => change({ blocked })} />
       </Fold>
-      <SaveStatus status={status} retry={retry} />
     </section>
   )
 }

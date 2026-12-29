@@ -190,6 +190,11 @@ describe('plans, decisions, good things and the story', () => {
     await press(/Aklıma bir düşünce takıldı/)
     await press(/^Zor ama denenir/)
     await press('Bunu bir deneyle sına')
+    // Only looking keeps nothing.
+    expect((await screen.findByLabelText('İnancım') as HTMLTextAreaElement).value).toBe('Ben zaten beceremem.')
+    expect(await kept('experiment')).toHaveLength(0)
+    await press('Devam')
+    type('Tahminim', 'İlk satırda takılırım')
     await waitFor(async () => expect((await kept('experiment'))[0]).toMatchObject({ belief: 'Ben zaten beceremem.', started: false }))
     await tab('Gelişim')
     await press(/Aklıma bir düşünce takıldı/)

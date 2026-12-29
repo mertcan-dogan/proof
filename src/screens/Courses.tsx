@@ -68,7 +68,7 @@ export function CoursePage({ id }: { id?: string }) {
   }
 
   return (
-    <Page title={course.name} lead={course.about}>
+    <Page title={course.name} lead={course.about} onBack={ahead ? () => setAhead(false) : undefined}>
       <div>
         <p className="text-soft">{done.length} / {course.lessons.length} durak</p>
         <Trail done={done.length} count={course.lessons.length} />

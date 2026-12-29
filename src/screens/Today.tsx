@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Card } from '../components/Page'
 import { Button } from '../components/ui'
 import { SaveStatus, Unreadable } from '../components/DayFields'
 import { EveningFlow, type EveningStep } from '../components/EveningFlow'
@@ -18,7 +19,7 @@ import { backupDue } from '../lib/backup'
 import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
 import { activeGoal, goalFor } from '../lib/goals'
 import { useNav } from '../lib/nav'
-import { isStamped, stampsFor } from '../lib/stamps'
+import { isStamped, stampNumbers, stampsFor } from '../lib/stamps'
 import { useSeen } from '../lib/seen'
 import { useStore } from '../lib/store'
 import { useEntries } from '../lib/useEntries'
@@ -88,7 +89,7 @@ export function Today({
   const sealed = stampsFor(entries ?? [], goal.id).length
   const progress =
     number < 1
-      ? `28 günün ${formatDay(goal.startDate)} günü başlıyor`
+      ? `28 günün başlangıcı ${dayParts(goal.startDate).date}`
       : number > GOAL_DAYS
         ? '28 günün tamamlandı'
         : `${GOAL_DAYS} günün ${number}. günü`
@@ -138,47 +139,49 @@ export function Today({
       <DayPages
         key={`${day} ${goal.id}`}
         day={day} goal={goal} nextGoal={goalOn(goals, addDays(day, 1))} number={number} late={clock === 'evening' || current !== day} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal} onGoalChange={onGoalChange} onFinalReview={onFinalReview}
+        kin={(g) => goals.filter((x) => x.id === g.id || x.wish.trim() === g.wish.trim()).map((x) => x.id)}
         reminders={{ backup, sunday, onBackup, onReview }}
       />
     </div>
   )
 }
 
-/** The goal whose 28 days cover this day, if any does. */
+/** The goal a day is planned for: its own, or the one about to begin. None once the 28 days are over. */
 function goalOn(goals: Goal[], day: DayKey): Goal | null {
   const goal = goalFor(goals, day)
   const number = goal ? goalDayNumber(goal.startDate, day) : 0
-  return number >= 1 && number <= GOAL_DAYS ? goal : null
+  return number <= GOAL_DAYS ? goal : null
 }
 
 /** What to say about backing up, or null when nothing is due. */
-function useBackupDue(goals: Goal[], day: DayKey): string | null {
+function useBackupDue(goals: Goal[], day: DayKey): string | null | undefined {
   const [last, setLast] = useState<{ at: string | null } | null>(null)
   useEffect(() => {
     let live = true
-    getLastBackup().then((at) => { if (live) setLast({ at }) }, () => {})
+    getLastBackup().then((at) => { if (live) setLast({ at }) }, () => { if (live) setLast({ at: new Date().toISOString() }) })
     return () => { live = false }
   }, [day])
-  if (!last || !backupDue(last.at, goals)) return null
+  if (!last) return undefined
+  if (!backupDue(last.at, goals)) return null
   return last.at ? 'Son yedeğinin üzerinden 7 günden fazla geçti.' : 'Günlüğünün henüz bir yedeği yok.'
 }
 
 /** Offers the weekly review on Sundays until it has been started. */
-function useSundayReview(day: DayKey): boolean {
-  const [show, setShow] = useState(false)
+function useSundayReview(day: DayKey): boolean | undefined {
+  const [show, setShow] = useState<boolean>()
   useEffect(() => {
     let live = true
-    setShow(false)
-    if (isSunday(day)) getReview(weekOf(day)).then((r) => { if (live) setShow(!r || isBlankReview(r)) }, () => {})
+    setShow(isSunday(day) ? undefined : false)
+    if (isSunday(day)) getReview(weekOf(day)).then((r) => { if (live) setShow(!r || isBlankReview(r)) }, () => { if (live) setShow(false) })
     return () => { live = false }
   }, [day])
   return show
 }
 
 function DayPages({
-  day, goal, nextGoal, number, late, phase, onPhase, onEditGoal, onGoalChange, onFinalReview, reminders,
+  day, goal, nextGoal, kin, number, late, phase, onPhase, onEditGoal, onGoalChange, onFinalReview, reminders,
 }: {
-  day: DayKey; goal: Goal; nextGoal: Goal | null; number: number; late: boolean; phase: Phase; onPhase: (p: Phase) => void
+  day: DayKey; goal: Goal; nextGoal: Goal | null; /** This goal and earlier ones with the same wish. */ kin: (goal: Goal) => string[]; number: number; late: boolean; phase: Phase; onPhase: (p: Phase) => void
   onEditGoal: () => void; onGoalChange: () => void; onFinalReview: () => void; reminders: Reminders
 }) {
   const store = useStore()
@@ -202,7 +205,7 @@ function DayPages({
       setOthers(all.filter((e) => e.date !== day))
       const before = all.find((e) => e.date === addDays(day, -1))
       const put = store.of('seen').some((s) => s.hidden.some((h) => h.text === `evening-${before?.date}`))
-      setMissed(before && before.goalId === goal.id && before.did === null && before.action.trim() && !put ? before.date : null)
+      setMissed(before && before.did === null && before.action.trim() && !put ? before.date : null)
     }, () => {})
     return () => { live = false }
   }, [day])
@@ -228,7 +231,7 @@ function DayPages({
       {missed && !back && !evening && (
         <div className="mb-4">
           <Yesterday
-            key={missed} day={missed} goalId={goal.id} onHide={() => { hide(`evening-${missed}`, day); setMissed(null) }}
+            key={missed} day={missed} goalId={others.find((e) => e.date === missed)?.goalId ?? goal.id} number={stampNumbers(others).get(missed)} onHide={() => { hide(`evening-${missed}`, day); setMissed(null) }}
             onAnswer={(e) => setOthers((all) => all.map((o) => (o.date === missed ? { ...o, ...e } : o)))}
           />
         </div>
@@ -236,15 +239,15 @@ function DayPages({
       {back && asking !== 'open' && (
         <div className="mb-4">
           <WelcomeBack
-            stamps={stamps.length} garden={store.of('check').length > 0} number={number}
-            onRestart={() => void updateGoal(goal.id, { startDate: day }).then(onGoalChange, () => setFailed(true))}
+            stamps={stamps.length} day={day} garden={store.of('check').length > 0} number={number}
+            onRestart={() => void updateGoal(goal.id, { startDate: day, firstDate: goal.firstDate ?? goal.startDate }).then(onGoalChange, () => setFailed(true))}
           />
           {failed && <p role="alert" className="mt-2 text-alert">Kaydedilemedi. Lütfen tekrar dene.</p>}
         </div>
       )}
       {phase === 'morning' ? (
         <MorningPlan
-          day={day} goal={goal} entry={entry} change={change} others={others} onWish={onFinalReview}
+          day={day} goal={goal} kin={kin(goal)} entry={entry} change={change} others={others} onWish={onFinalReview}
           ideas={[...store.of('compass'), ...store.of('thought')].filter((t) => t.done && t.step.trim() && t.date >= addDays(day, -3) && t.date <= day && !others.some((e) => e.date >= t.date && e.action.trim() === t.step.trim())).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).map((t) => t.step.trim()).slice(-1)}
           onEditGoal={onEditGoal}
           onDid={() => {
@@ -269,6 +272,15 @@ function DayPages({
         <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal)} />
       )}
       {!before && finish}
+      {goal.status === 'active' && goal.finalReview?.reached === 'yes' && number < GOAL_DAYS && !(evening && asking === 'open') && (
+        <div className="my-4">
+          <Card tone="wash">
+            <h2 className="font-serif text-xl">Dileğin gerçekleşti</h2>
+            <p className="mt-1">Hazır olduğunda yeni bir hedef seçebilirsin. Acelesi yok, adımların o zamana kadar burada sürer.</p>
+            <Button kind="quiet" onClick={onFinalReview}>Yeni hedefimi seç</Button>
+          </Card>
+        </div>
+      )}
       {evening && asking === 'open' ? null : back || (evening && asking === 'first') ? (
         <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
       ) : (
@@ -276,7 +288,7 @@ function DayPages({
           <TodayExtras
             tomorrow={closed && late && nextGoal && next.entry && next.entry.did === null && (
               <div>
-                <TomorrowCard day={day} today={entry} entry={next.entry} change={next.change} others={others} goalId={nextGoal.id} same={nextGoal.id === goal.id} quiet={entry.did === 'no'} />
+                <TomorrowCard day={day} today={entry} entry={next.entry} change={next.change} others={others} goalIds={kin(nextGoal)} same={nextGoal.id === goal.id} quiet={entry.did === 'no'} />
                 {next.status === 'failed' && <SaveStatus status={next.status} retry={next.retry} />}
               </div>
             )}

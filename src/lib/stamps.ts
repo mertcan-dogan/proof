@@ -27,10 +27,10 @@ export function stampNumbers(entries: Entry[]): Map<DayKey, number> {
   return found
 }
 
-/** Steps to choose from again: what was really done, the usual ones before the one-offs. */
-export function usualSteps(entries: Entry[], goalId: string, before: DayKey, count = 3): string[] {
+/** Steps to choose from again: not the ones that didn't happen, and the usual ones before the one-offs. */
+export function usualSteps(entries: Entry[], goalIds: string[], before: DayKey, count = 3): string[] {
   const done = new Map<string, number>()
-  for (const e of entries.filter((e) => e.goalId === goalId && e.date < before && e.did !== 'no').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 28)) {
+  for (const e of entries.filter((e) => goalIds.includes(e.goalId) && e.date < before && e.did !== 'no').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 28)) {
     const step = whole(e.action)
     if (step) done.set(step, (done.get(step) ?? 0) + 1)
   }

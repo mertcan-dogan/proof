@@ -4,7 +4,7 @@ import { Scales } from '../components/icons'
 import { Card, Empty, More, Page, Picks, Row, Slider, Steps, toggled } from '../components/Page'
 import { Button, Chips, Confirm, Field } from '../components/ui'
 import { trapOf, traps } from '../content/traps'
-import { addDays, formatDay } from '../lib/dates'
+import { formatDay } from '../lib/dates'
 import { useNav } from '../lib/nav'
 import type { Fields, RecordOf } from '../lib/records'
 import { useStore } from '../lib/store'
@@ -41,8 +41,8 @@ export function Thoughts() {
             <More items={all}>{(r) => (
               <li key={r.id}>
                 <Row
-                  icon={<Scales />} title={r.balanced.trim() || r.thought.trim() || r.situation.trim() || 'Yarım kalan kayıt'}
-                  note={r.done ? formatDay(r.date) : 'Yarım kaldı, devam et'} onClick={() => open('thought', r.id)}
+                  words icon={<Scales />} title={r.balanced.trim() || r.thought.trim() || r.situation.trim() || 'Yarım kalan kayıt'}
+                  note={r.done ? <>{formatDay(r.date)}{r.before !== null && r.after !== null && r.after < r.before && <span className="whitespace-nowrap text-leaf-ink"> inancın %{r.before} → %{r.after}</span>}</> : 'Yarım kaldı, devam et'} onClick={() => open('thought', r.id)}
                 />
               </li>
             )}</More>
@@ -90,7 +90,7 @@ export function ThoughtPage({ id: opened }: { id?: string }) {
   return (
     <Steps
       name="Düşünceyi tart" start={start} doneLabel="Tartmayı bitir" onBack={editing ? () => setEditing(false) : undefined}
-      foot={saved && !saved.done && <><Button kind="quiet" onClick={() => setAsking(true)}>Bu kaydı sil</Button>{asking && <Confirm title="Bu kayıt silinsin mi?" confirmLabel="Kaydı sil" cancelLabel="Vazgeç" onConfirm={() => { store.remove(saved.id); back() }} onCancel={() => setAsking(false)}>Bu düşünce kaydı silinir. Bu geri alınamaz.</Confirm>}</>}
+      foot={saved && !saved.done && <><Button kind="danger" onClick={() => setAsking(true)}>Bu kaydı sil</Button>{asking && <Confirm title="Bu kayıt silinsin mi?" confirmLabel="Kaydı sil" cancelLabel="Vazgeç" onConfirm={() => { store.remove(saved.id); back() }} onCancel={() => setAsking(false)}>Bu düşünce kaydı silinir. Bu geri alınamaz.</Confirm>}</>}
       onDone={() => { change(r.done ? {} : { done: true, date: today }); setEditing(false) }}
       steps={[
         {
@@ -160,10 +160,7 @@ function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
 }) {
   const store = useStore()
   const { open } = useNav()
-  const today = useToday()
-  const test = () => open('experiment', store.add('experiment', {
-    belief: r.thought.trim(), prediction: '', sure: null, test: '', due: addDays(today, 1), started: false, result: '', verdict: null, learned: '', done: false,
-  }).id)
+  const test = () => open('experiment', `from:${r.id}`)
   const tested = store.of('experiment').find((e) => e.belief === r.thought.trim())
   const eased = (r.before ?? 0) - (r.after ?? 0)
   return (
@@ -193,7 +190,7 @@ function Weighed({ record: r, onEdit, onDelete, asking, onCancel, onConfirm }: {
       <Button wide={eased < 10} kind={eased < 10 ? 'main' : 'quiet'} onClick={tested ? () => open('experiment', tested.id) : test}>
         {!tested ? 'Bunu bir deneyle sına' : tested.done ? 'Deneyinin sonucuna bak' : tested.started ? 'Deneyine bak' : 'Yarım kalan deneye devam et'}
       </Button>
-      <div><Button kind="quiet" onClick={onDelete}>Bu kaydı sil</Button></div>
+      <div><Button kind="danger" onClick={onDelete}>Bu kaydı sil</Button></div>
       {asking && <Confirm title="Bu kayıt silinsin mi?" confirmLabel="Kaydı sil" cancelLabel="Vazgeç" onConfirm={onConfirm} onCancel={onCancel}>Bu düşünce kaydı silinir. Bu geri alınamaz.</Confirm>}
     </Page>
   )

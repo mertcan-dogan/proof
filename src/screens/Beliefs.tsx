@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { LineChart } from '../components/charts'
 import { useCelebrate } from '../components/Celebrate'
-import { Swap } from '../components/icons'
 import { Card, Empty, Page, Row, Slider, Steps } from '../components/Page'
 import { Stamp } from '../components/Stamp'
 import { Button, Chips, Confirm, Field } from '../components/ui'
@@ -29,7 +28,7 @@ export function Beliefs() {
           <ul className="divide-y divide-rule">
             {all.map((b) => (
               <li key={b.id}>
-                <Row icon={<Swap />} title={b.fresh} note={`${b.evidence.length} kanıt${b.archived ? ', arşivde' : ''}`} onClick={() => open('belief', b.id)} />
+                <Row words icon={<span className="font-serif text-xl">{b.evidence.length}</span>} title={b.fresh} note={`kanıt topladın${b.archived ? ', arşivde' : ''}`} onClick={() => open('belief', b.id)} />
               </li>
             ))}
           </ul>
@@ -161,7 +160,7 @@ export function BeliefPage({ id }: { id?: string }) {
 
       <div className="flex flex-wrap gap-x-6">
         <Button kind="quiet" onClick={() => store.patch(b, { archived: !b.archived })}>{b.archived ? 'Arşivden çıkar' : 'Arşive kaldır'}</Button>
-        <Button kind="quiet" onClick={() => setAsking(true)}>Sil</Button>
+        <Button kind="danger" onClick={() => setAsking(true)}>Sil</Button>
       </div>
       {asking && (
         <Confirm title="Bu hikâye silinsin mi?" confirmLabel="Hikâyeyi sil" cancelLabel="Vazgeç" onCancel={() => setAsking(false)} onConfirm={() => { store.remove(b.id); back() }}>

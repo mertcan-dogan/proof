@@ -49,9 +49,9 @@ export function PlanList({ plans, onChange }: { plans: Plan[]; onChange?: (p: Pl
                   store.patch(p, { used: usedToday ? p.used.filter((d) => d !== today) : [...p.used, today] })
                   if (!usedToday) celebrate({ art: <span className="scale-150 text-leaf"><Seal /></span>, title: 'Planını uyguladın', text: 'Kararı önceden vermiştin, o an yalnızca yaptın.' })
                 }}
-                className={`min-h-11 font-medium ${usedToday ? 'text-leaf-ink' : 'text-pen underline underline-offset-4'}`}
+                className={`my-1 min-h-11 rounded-full px-4 font-medium transition-transform active:scale-95 ${usedToday ? 'bg-leaf-ink text-raised' : 'bg-wash text-pen'}`}
               >
-                {usedToday ? 'Bugün uyguladın' : 'Bugün uyguladım'}
+                {usedToday ? 'Bugün uyguladın ✓' : 'Bugün uyguladım'}
               </button>
               {onChange && <button type="button" onClick={() => onChange(p)} className="min-h-11 text-soft underline underline-offset-4">Düzenle</button>}
               {p.used.length > 0 && <span className="text-sm text-soft">{p.used.length} gün uyguladın</span>}
@@ -99,7 +99,7 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
         Planı kaydet
       </Button>
       {plan && (draft.ifText !== saved.ifText || draft.thenText !== saved.thenText) && <Undo onClick={() => setDraft(saved)} />}
-      {plan && <Button kind="quiet" onClick={() => setRemoving(true)}>Sil</Button>}
+      {plan && <Button kind="danger" onClick={() => setRemoving(true)}>Sil</Button>}
       {removing && plan && (
         <Confirm title="Bu plan silinsin mi?" confirmLabel="Planı sil" cancelLabel="Vazgeç" onCancel={() => setRemoving(false)} onConfirm={() => { setDraft(saved); store.remove(plan.id); onClose() }}>
           Plan ve uyguladığın günlerin kaydı silinir. Bu geri alınamaz.

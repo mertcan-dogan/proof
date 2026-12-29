@@ -15,7 +15,7 @@ export function Page({ title, lead, children, action, onBack }: {
   return (
     <div>
       <div className="flex min-h-12 items-center justify-between">
-        <Button kind="quiet" onClick={onBack ?? back}>‹ Geri</Button>
+        <Button kind="back" onClick={onBack ?? back}>‹ Geri</Button>
         {action}
       </div>
       <h1 ref={heading} tabIndex={-1} className="mt-2 font-serif text-4xl leading-tight break-words outline-none">{title}</h1>
@@ -35,12 +35,12 @@ export function Card({ children, tone = 'raised', rows, className = '' }: {
 }
 
 /** A row that leads somewhere. */
-export function Row({ icon, title, note, onClick, end }: { icon?: ReactNode; title: ReactNode; note?: ReactNode; onClick: () => void; end?: ReactNode }) {
+export function Row({ icon, title, note, onClick, end, words }: { /** The title is something the user wrote. */ words?: boolean; icon?: ReactNode; title: ReactNode; note?: ReactNode; onClick: () => void; end?: ReactNode }) {
   return (
     <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center gap-4 py-3 text-left">
       {icon && <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wash text-pen">{icon}</span>}
       <span className="min-w-0 flex-1">
-        <span className="block font-medium break-words">{title}</span>
+        <span className={`block break-words ${words ? 'font-serif text-lg leading-snug' : 'font-medium'}`}>{title}</span>
         {note && <span className="block text-sm break-words text-soft">{note}</span>}
       </span>
       {end ?? <span aria-hidden className="font-serif text-2xl text-soft">›</span>}

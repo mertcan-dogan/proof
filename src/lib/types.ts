@@ -35,6 +35,8 @@ export interface Goal extends GoalFields {
   status: 'active' | 'archived'
   oldPlans: PlanVersion[]
   finalReview?: FinalReviewFields
+  /** Where the goal first began, when its 28 days were later counted anew. */
+  firstDate?: DayKey
   createdAt: string
   updatedAt: string
 }

@@ -1,10 +1,10 @@
-import { Bubble, Compass, Face, Moon, Path, Rise, Shield, Sprout, Wind } from './icons'
+import { Bubble, Compass, Face, Moon, Path, Shield, Sprout, Wind } from './icons'
 import { TraitIcon } from './TraitIcon'
 
 /** A picture of its own for every journey. */
 export function CourseIcon({ id }: { id: string }) {
   switch (id) {
-    case 'erteleme': return <Rise />
+    case 'erteleme': return <TraitIcon id="sabir" />
     case 'ozguven': return <Shield />
     case 'endise': return <Wind />
     case 'odaklanma': return <TraitIcon id="odak" />

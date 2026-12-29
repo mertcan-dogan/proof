@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { addDays, formatDay, type DayKey } from '../lib/dates'
 import { readyChime } from '../lib/chime'
-import { startTimer } from '../lib/focusTimer'
+import { readRunning, startTimer } from '../lib/focusTimer'
 import { useNav } from '../lib/nav'
 import { proofForToday } from '../lib/proofs'
 import { isShrunk, isSmall, smaller, whole } from '../lib/small'
@@ -14,10 +14,12 @@ import { Button, Chips, Field } from './ui'
 
 /** Choose one small step; after that, the step itself with a button to say it's done. */
 export function MorningPlan({
-  day, goal, entry, change, others, ideas, onEditGoal, onWish, onDid,
+  day, goal, kin, entry, change, others, ideas, onEditGoal, onWish, onDid,
 }: {
   day: DayKey
   goal: Goal
+  /** This goal and earlier ones with the same wish. */
+  kin: string[]
   entry: EntryFields
   change: (changes: Partial<EntryFields>) => void
   others: Entry[]
@@ -33,7 +35,7 @@ export function MorningPlan({
   const [writing, setWriting] = useState(!entry.action.trim())
   // Yesterday's step is offered again until something else is wanted.
   const [other, setOther] = useState(!!entry.action.trim())
-  const last = others.filter((e) => e.date < day && e.goalId === goal.id && e.action.trim()).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const last = others.filter((e) => e.date < day && kin.includes(e.goalId) && e.action.trim()).sort((a, b) => b.date.localeCompare(a.date))[0]
   return (
     <div className="space-y-4">
       <section className="rounded-2xl bg-raised p-5 shadow-card">
@@ -60,7 +62,7 @@ export function MorningPlan({
                 onChange={(action) => { setOther(true); change({ action }) }}
               />
               {!entry.action.trim() && (
-                <Chips label="Son adımların" options={usualSteps(others, goal.id, day, 4).filter((a) => a !== declined).slice(0, 3)} onPick={(action) => change({ action })} />
+                <Chips label="Son adımların" options={usualSteps(others, kin, day, 4).filter((a) => a !== declined).slice(0, 3)} onPick={(action) => change({ action })} />
               )}
             </div>
             {entry.action.trim() && (
@@ -88,7 +90,7 @@ export function MorningPlan({
               <Button wide onClick={onDid}>{entry.did === null ? 'Yaptım!' : 'Bugünün kaydını gör'}</Button>
               <div className="flex flex-wrap justify-center gap-x-6">
                 {entry.did === null && (isSmall(entry.action)
-                  ? <Button kind="quiet" onClick={() => { readyChime(); startTimer(store, 2, whole(entry.action)); open('focus') }}>İki dakikayı başlat</Button>
+                  ? <Button kind="quiet" onClick={() => { if (!readRunning()) { readyChime(); startTimer(store, 2, whole(entry.action)) } open('focus') }}>İki dakikayı başlat</Button>
                   : <Button kind="quiet" onClick={() => change({ action: smaller(entry.action) })}>Biraz küçült</Button>)}
                 <Button kind="quiet" onClick={() => { if (isShrunk(entry.action)) change({ action: whole(entry.action) }); setWriting(true) }}>Değiştir</Button>
               </div>

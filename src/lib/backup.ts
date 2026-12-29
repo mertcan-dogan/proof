@@ -49,6 +49,7 @@ function readGoal(value: unknown): Goal {
     ...texts({ identity: '', wish: '', outcome: '', obstacle: '' }, v),
     plan: readPlan(v.plan),
     startDate: day(v.startDate),
+    ...(v.firstDate === undefined ? {} : { firstDate: day(v.firstDate) }),
     oldPlans: list(v.oldPlans).map((p) => ({ ...readPlan(p), replacedAt: time(object(p).replacedAt) })),
     ...(v.finalReview === undefined ? {} : { finalReview: readFinal(object(v.finalReview)) }),
     createdAt: time(v.createdAt),

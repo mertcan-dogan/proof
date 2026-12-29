@@ -6,6 +6,7 @@ import { areas, values } from '../content/compass'
 import { questionFor } from '../content/questions'
 import { addDays, daysBetween, formatDay, formatFullDay } from '../lib/dates'
 import type { Fields } from '../lib/records'
+import { useBackStep } from '../lib/nav'
 import { useStore } from '../lib/store'
 import { useDraft } from '../lib/useDraft'
 import { useToday } from '../lib/useToday'
@@ -85,23 +86,24 @@ export function CompassPage() {
   const [filling, setFilling] = useState(false)
   const now = done.at(-1)
   const before = done.at(-2)
+  const scored = areas.findLast(([id]) => draft?.scores[id])?.[0]
+  const undoLast = () => { if (draft && scored) store.patch(draft, { scores: Object.fromEntries(Object.entries(draft.scores).filter(([id]) => id !== scored)) }) }
+  const stale = !!draft && draft.date < addDays(today, -7)
+  const asking = filling || !now
+  // Swiping back goes one question back, then closes the questions.
+  useBackStep(asking && ((!!scored && !stale) || (filling && !!now)), () => (scored && !stale ? undoLast() : setFilling(false)))
 
-  if (filling || !now) {
+  if (asking) {
     const c: Fields<'compass'> = draft ?? { scores: {}, area: '', step: '', done: false }
     const change = (changes: Partial<Fields<'compass'> & { date: string }>) =>
       draft ? store.patch(draft, changes) : store.add('compass', { ...c, ...changes })
-    if (draft && draft.date < addDays(today, -7)) {
+    if (draft && stale) {
       return (
         <Page title="Yarım kalan pusulan" lead={`${formatFullDay(draft.date)} günü başlamıştın. O günden beri puanların değişmiş olabilir.`}>
           <Button wide onClick={() => change({ scores: {}, area: '', step: '', date: today })}>Baştan başla</Button>
           <p className="text-center"><Button kind="quiet" onClick={() => change({ date: today })}>Kaldığım yerden devam et</Button></p>
         </Page>
       )
-    }
-    // Leaves out the last score given, so its question comes back.
-    const undo = () => {
-      const last = areas.findLast(([id]) => c.scores[id])
-      if (last) change({ scores: Object.fromEntries(Object.entries(c.scores).filter(([id]) => id !== last[0])) })
     }
     const next = areas.find(([id]) => !c.scores[id])
     if (next) {
@@ -112,7 +114,7 @@ export function CompassPage() {
           title={name}
           lead="1 çok kötü, 10 çok iyi. İlk aklına gelen sayı yeter."
           action={at > 0 && (
-            <Button kind="quiet" onClick={undo}>Öncekine dön</Button>
+            <Button kind="quiet" onClick={undoLast}>Öncekine dön</Button>
           )}
         >
           <p className="text-soft">{at + 1} / {areas.length}</p>
@@ -132,7 +134,7 @@ export function CompassPage() {
       )
     }
     return (
-      <Page title="Hangisi biraz ilgi istiyor?" lead="En düşük olan olmak zorunda değil. Değiştirmek istediğin birini seç." action={<Button kind="quiet" onClick={undo}>Öncekine dön</Button>}>
+      <Page title="Hangisi biraz ilgi istiyor?" lead="En düşük olan olmak zorunda değil. Değiştirmek istediğin birini seç." action={<Button kind="quiet" onClick={undoLast}>Öncekine dön</Button>}>
         <Picks label="Alanlar" options={areas.map(([id, name]) => ({ id, name: `${name} ${c.scores[id]}` }))} on={[c.area]} onToggle={(area) => change({ area })} />
         <Field label="Bunu bir puan artıracak küçük şey" lines={2} placeholder="Pazar günü bir arkadaşımla yürümek" value={c.step} onChange={(step) => change({ step })} />
         <Button wide disabled={!c.area} onClick={() => { change({ done: true, date: today }); setFilling(false) }}>Pusulamı göster</Button>

@@ -5,7 +5,7 @@ import { Card, Page } from '../components/Page'
 import { Plant } from '../components/Plant'
 import { skyAt, useHour } from '../components/Scene'
 import { Button, Confirm } from '../components/ui'
-import { formatDay, formatMonth, monthOf } from '../lib/dates'
+import { formatDay, formatMonth, monthOf, weekday } from '../lib/dates'
 import { habitStats, stageOf, stages, times, timesDone, untilNext } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
@@ -54,9 +54,10 @@ export function HabitPage({ id }: { id?: string }) {
         <h2 className="font-serif text-2xl">Son 28 gün</h2>
         <p className="text-soft">Unuttuğun bir günü işaretlemek için dokun.</p>
         <div className="-mx-2 mt-3 grid grid-cols-7 gap-1">
-          {days.map(({ day, due, done }) => (
+          {days.slice(0, 7).map(({ day }) => <span key={`n${day}`} aria-hidden className="text-center text-xs text-soft">{['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][weekday(day)]}</span>)}
+          {days.map(({ day, due, done }) => day < habit.date && !done ? <span key={day} aria-hidden className="m-auto size-1 rounded-full bg-edge" /> : (
             <button
-              key={day} type="button" aria-pressed={!!done} disabled={day < habit.date && !done}
+              key={day} type="button" aria-pressed={!!done}
               aria-label={`${formatDay(day)}: ${done ? (done === 'tiny' ? 'küçük hâli yapıldı' : quit ? 'uzak duruldu' : 'yapıldı') : 'işaret yok'}`}
               onClick={() => mark(habit, day, done ? null : 'full')}
               className={`grid aspect-square place-items-center rounded-lg text-sm ${
@@ -103,7 +104,7 @@ export function HabitPage({ id }: { id?: string }) {
         <Button kind="quiet" onClick={() => { store.patch(habit, { archived: !habit.archived }); if (!habit.archived) back() }}>
           {habit.archived ? 'Bahçeye geri al' : 'Dinlenmeye al'}
         </Button>
-        <Button kind="quiet" onClick={() => setAsking(true)}>Sil</Button>
+        <Button kind="danger" onClick={() => setAsking(true)}>Sil</Button>
       </div>
 
       {asking && (

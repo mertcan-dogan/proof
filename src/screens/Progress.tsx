@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../components/ui'
 import { PlanLine, Unreadable } from '../components/DayFields'
-import { Bell, Chart, Look, Medal, Moon, Seal } from '../components/icons'
+import { Bell, Chart, Look, Medal, Moon, Tiles } from '../components/icons'
 import { Card, Row } from '../components/Page'
 import { ProofList } from '../components/ProofList'
 import { StampCard, onInk } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
 import { badgesFor, earned } from '../lib/badges'
 import { getAllEntries } from '../lib/db'
-import { GOAL_DAYS, formatDay, formatFullDay, goalDayNumber, journalDay } from '../lib/dates'
+import { GOAL_DAYS, dayParts, formatDay, formatFullDay, goalDayNumber, journalDay } from '../lib/dates'
 import { pastGoals, lastDayOf } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { allProofs } from '../lib/proofs'
@@ -51,35 +51,39 @@ export function Progress({
       </div>
 
       <Votes entries={entries} row={Math.max(0, stampsFor(entries, goal.id).length - 1)} />
+      <Card className="mt-5">
+        <p className="font-serif text-xl break-words">{goal.wish}</p>
+        <p className="mt-3 text-soft">
+          {number < 1
+            ? `28 günün başlangıcı ${dayParts(goal.startDate).date}`
+            : number > GOAL_DAYS
+              ? '28 günün tamamlandı'
+              : `${GOAL_DAYS} günün ${number}. günü`}
+        </p>
+        <div aria-hidden className="mt-2 h-2 rounded-full bg-rule">
+          <div
+            className="h-2 rounded-full bg-pen"
+            style={{ width: `${(Math.min(Math.max(number, 0), GOAL_DAYS) / GOAL_DAYS) * 100}%` }}
+          />
+        </div>
+        {number >= GOAL_DAYS && <div className="mt-4"><Button wide onClick={() => open('final')}>Son değerlendirme</Button></div>}
+      </Card>
       <div className="mt-5"><StampCard stamps={stampsFor(entries, goal.id)} /></div>
       <Card rows className="mt-5">
         <ul className="divide-y divide-rule">
           {stampsFor(entries, goal.id).length >= 3 && <li><Row icon={<Look />} title="Hikâyen" note={number > GOAL_DAYS ? '28 günün baştan sona' : 'Bu hedefte şimdiye kadar'} onClick={() => open('story', goal.id)} /></li>}
           <li><Row icon={<Medal />} title="Rozetler" note={`${won.length} rozet kazandın`} onClick={() => open('badges')} /></li>
           <li><Row icon={<Chart />} title="İpuçları" note="Kayıtlarında birlikte görülenler" onClick={() => open('insights')} /></li>
-          <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam kısa bir uyarı" onClick={() => open('reminder')} /></li>
-          <li><Row icon={<Moon />} title="Kilit ekranın" note="Yıldızlarından bir duvar kâğıdı" onClick={() => open('wallpaper')} /></li>
-          <li><Row icon={<Seal />} title="Widget" note="Bugünkü adımın ana ekranında" onClick={() => open('widget')} /></li>
         </ul>
       </Card>
-
-      <section className="mt-8">
-        <p className="text-xl">
-          {number < 1
-            ? `28 günün ${formatDay(goal.startDate)} günü başlıyor`
-            : number > GOAL_DAYS
-              ? '28 günün tamamlandı'
-              : `${GOAL_DAYS} günün ${number}. günü`}
-        </p>
-        <div aria-hidden className="mt-3 h-2 rounded-full bg-rule">
-          <div
-            className="h-2 rounded-full bg-pen"
-            style={{ width: `${(Math.min(Math.max(number, 0), GOAL_DAYS) / GOAL_DAYS) * 100}%` }}
-          />
-        </div>
-        <p className="mt-4 font-serif text-xl">{goal.wish}</p>
-        {number >= GOAL_DAYS && <div className="mt-4"><Button wide onClick={() => open('final')}>Son değerlendirme</Button></div>}
-      </section>
+      <Card rows className="mt-5">
+        <h2 className="sr-only">Telefonunda</h2>
+        <ul className="divide-y divide-rule">
+          <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam kısa bir uyarı" onClick={() => open('reminder')} /></li>
+          <li><Row icon={<Moon />} title="Kilit ekranın" note="Yıldızlarından bir duvar kâğıdı" onClick={() => open('wallpaper')} /></li>
+          <li><Row icon={<Tiles />} title="Widget" note="Bugünkü adımın ana ekranında" onClick={() => open('widget')} /></li>
+        </ul>
+      </Card>
 
       <section className="mt-14">
         <h2 className="font-serif text-2xl">Kanıtlarım</h2>
@@ -118,7 +122,9 @@ function Votes({ entries, row }: { entries: Entry[]; /** The latest seal, whose 
     ['günlük adım', entries.filter(isStamped).length],
     ['alışkanlık işareti', store.of('check').length],
     ['karakter görevi', store.of('mission').filter((m) => m.done).length],
-    ['tartılmış düşünce ve deney', store.of('thought').filter((t) => t.done).length + store.of('experiment').filter((e) => e.done).length],
+    ['tartılmış düşünce', store.of('thought').filter((t) => t.done).length],
+    ['biten deney', store.of('experiment').filter((e) => e.done).length],
+    ['yolculuk durağı', store.of('course').reduce((n, c) => n + c.days.length, 0)],
     ['yeni hikâye kanıtı', store.of('belief').reduce((n, b) => n + b.evidence.length, 0)],
   ] as const).filter(([, n]) => n > 0)
   const total = parts.reduce((n, [, x]) => n + x, 0)

@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useState } fr
 import { Button, StepButton } from '../components/ui'
 import { More } from '../components/Page'
 import { Stamp } from '../components/Stamp'
-import { getAllEntries } from '../lib/db'
+import { getAllData } from '../lib/db'
 import {
   addMonths, formatDay, formatFullDay, formatMonth, journalDay, monthGrid, monthOf, type DayKey,
 } from '../lib/dates'
@@ -10,6 +10,7 @@ import { useNav } from '../lib/nav'
 import { notesFrom, searchEntries, searchNotes, type Piece } from '../lib/search'
 import { useStore } from '../lib/store'
 import { stampNumbers } from '../lib/stamps'
+import type { JournalData } from '../lib/backup'
 import { isBlank, onlyPlanned, type Entry } from '../lib/types'
 import { DAY_CLOSED } from './PastDay'
 
@@ -27,6 +28,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   const store = useStore()
   const { open: openPage } = useNav()
   const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [written, setWritten] = useState<Pick<JournalData, 'goals' | 'reviews'>>()
   const [failed, setFailed] = useState(false)
   const [today, setToday] = useState(() => journalDay())
   const [month, setMonth] = useState(() => monthOf(journalDay()))
@@ -35,8 +37,11 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
 
   const load = useCallback(() => {
     setFailed(false)
-    getAllEntries().then(
-      (all) => setEntries(all.filter((e) => !isBlank(e) && e.date <= journalDay())),
+    getAllData().then(
+      (all) => {
+        setWritten(all)
+        setEntries(all.entries.filter((e) => !isBlank(e) && e.date <= journalDay()))
+      },
       () => setFailed(true),
     )
   }, [])
@@ -58,7 +63,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   const numbers = useMemo(() => stampNumbers(entries ?? []), [entries])
   // Typing stays quick: the results follow a moment behind.
   const wanted = useDeferredValue(query)
-  const notes = useMemo(() => notesFrom(store.all), [store.all])
+  const notes = useMemo(() => notesFrom(store.all, written?.goals, written?.reviews), [store.all, written])
   const results = useMemo(() => searchEntries(entries ?? [], wanted), [entries, wanted])
   const others = useMemo(() => searchNotes(notes, wanted), [notes, wanted])
 

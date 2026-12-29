@@ -6,7 +6,7 @@ import type { Goal } from '../lib/types'
 import { useDraft } from '../lib/useDraft'
 import { useReviewChange } from '../lib/useReviewChange'
 import { useCelebrate } from './Celebrate'
-import { Rise } from './icons'
+import { Flag } from './icons'
 import { Card } from './Page'
 import { Button, Chips, Field } from './ui'
 
@@ -71,7 +71,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
     return (
       <Card rows>
         <button type="button" onClick={() => { setText(''); setWriting(true) }} className="flex min-h-14 w-full items-center gap-4 text-left">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wash text-pen"><Rise /></span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wash text-pen"><Flag /></span>
           <span className="min-w-0 flex-1 py-3">
             <span className="block font-medium">Bu haftaya tek bir hedef koy</span>
             {!wanted && open && <span className="mt-0.5 block text-sm break-words text-soft">Geçen haftadan açık kalan: {open}</span>}
@@ -93,7 +93,7 @@ export function TargetCard({ goal, day }: { goal: Goal; day: DayKey }) {
           type="button" aria-pressed={saved.done} aria-label="Bu haftanın hedefi tamam"
           onClick={() => {
             store.patch(saved, { done: !saved.done })
-            if (!saved.done) celebrate({ art: <span className="scale-150 text-leaf"><Rise /></span>, title: 'Haftanın hedefi tamam', text: saved.text })
+            if (!saved.done) celebrate({ art: <span className="scale-150 text-leaf"><Flag /></span>, title: 'Haftanın hedefi tamam', text: saved.text })
           }}
           className={`grid size-12 shrink-0 place-items-center rounded-full border-2 transition-transform active:scale-90 ${saved.done ? 'border-leaf bg-leaf text-raised' : 'border-edge'}`}
         >

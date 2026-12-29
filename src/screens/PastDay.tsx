@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Confirm } from '../components/ui'
+import { Moon, Sun } from '../components/icons'
+import { Card, Page } from '../components/Page'
 import { DayRecords } from '../components/DayRecords'
 import { ActionFields, EveningFields, SaveStatus, Unreadable } from '../components/DayFields'
 import { deleteEntry, getGoalForDay } from '../lib/db'
@@ -31,16 +33,14 @@ export function PastDay({ day }: { day: DayKey }) {
   }, [day, attempt])
 
   return (
-    <div>
-      <Button kind="quiet" onClick={onBack}>Geçmişe dön</Button>
-      <h1 className="mt-4 font-serif text-4xl">{formatDay(day)}</h1>
+    <Page title={formatDay(day)}>
       {failed && <Unreadable retry={() => setAttempt((n) => n + 1)} />}
-      {goal && <Page day={day} goal={goal} onBack={onBack} />}
-    </div>
+      {goal && <Day day={day} goal={goal} onBack={onBack} />}
+    </Page>
   )
 }
 
-function Page({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => void }) {
+function Day({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => void }) {
   const { entry, change, status, retry } = useEntry(day, goal.id)
   const [asking, setAsking] = useState(false)
   const [notDeleted, setNotDeleted] = useState(false)
@@ -54,12 +54,18 @@ function Page({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => vo
   }
 
   return (
-    <div className="mt-10 space-y-12">
-      <ActionFields entry={entry} change={change} />
-      <EveningFields entry={entry} change={change} obstacle={goal.obstacle} plan={planOn(goal, day)} />
+    <div className="space-y-5">
+      <Card>
+        <h2 className="mb-4 flex items-center gap-2 font-serif text-2xl"><span className="text-sun"><Sun /></span>Sabah</h2>
+        <ActionFields entry={entry} change={change} />
+      </Card>
+      <Card>
+        <h2 className="mb-4 flex items-center gap-2 font-serif text-2xl"><span className="text-pen"><Moon /></span>Akşam</h2>
+        <EveningFields entry={entry} change={change} obstacle={goal.obstacle} plan={planOn(goal, day)} />
+      </Card>
       <SaveStatus status={status} retry={retry} />
       <DayRecords day={day} />
-      {!isBlank(entry) && <Button kind="quiet" onClick={() => setAsking(true)}>Bu günü sil</Button>}
+      {!isBlank(entry) && <Button kind="danger" onClick={() => setAsking(true)}>Bu günü sil</Button>}
       {notDeleted && <p role="alert" className="text-alert">Silinemedi. Lütfen tekrar dene.</p>}
       {asking && (
         <Confirm
@@ -69,7 +75,7 @@ function Page({ day, goal, onBack }: { day: DayKey; goal: Goal; onBack: () => vo
           onConfirm={remove}
           onCancel={() => setAsking(false)}
         >
-          {formatDay(day)} sayfasındaki adım, kanıt, ruh hâli ve notlar silinir. Alışkanlık işaretlerin kalır. Bu geri alınamaz.
+          {formatDay(day)} sayfasındaki adım, kanıt, mühür, engel cevabı, ruh hâli ve notlar silinir. Alışkanlık işaretlerin kalır. Bu geri alınamaz.
         </Confirm>
       )}
     </div>

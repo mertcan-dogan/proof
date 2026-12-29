@@ -44,7 +44,7 @@ export function Guide() {
       </Card>
       <Card tone="wash">
         <h2 className="font-serif text-xl">Bir günü atlarsan</h2>
-        <p className="mt-1">Hiçbir şey bozulmaz, hiçbir şey silinmez. Kaldığın yerden, küçük bir adımla devam et.</p>
+        <p className="mt-1">Hiçbir şey bozulmaz, hiçbir şey silinmez. Kaldığın yerden, küçük bir adımla devam et. Yalnızca akşamı unuttuysan, ertesi sabah iki dokunuşla kapatabilirsin.</p>
       </Card>
       <p className="text-soft">Geri dönmek için ekranın sol kenarından sağa kaydırabilirsin.</p>
       <p className="text-soft">Yazdıkların yalnızca bu cihazda durur. Proof bir terapi ya da tıbbi araç değildir.</p>

@@ -12,7 +12,7 @@ export function PlanLine({ plan }: { plan: IfThenPlan }) {
 /** Everything about an earlier day, on one page. */
 export function ActionFields({ entry, change }: { entry: EntryFields; change: Change }) {
   return (
-    <section className="space-y-8">
+    <section className="space-y-6">
       <Field label="O günün tek adımı" value={entry.action} onChange={(action) => change({ action })} />
       <Field label="Ne zaman ve nerede" value={entry.whenWhere} onChange={(whenWhere) => change({ whenWhere })} />
     </section>
@@ -28,7 +28,7 @@ export function EveningFields({
   entry, change, obstacle, plan,
 }: { entry: EntryFields; change: Change; obstacle: string; plan: IfThenPlan }) {
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <Choice
         label="Yaptım mı?"
         value={entry.did}
@@ -47,7 +47,7 @@ export function EveningFields({
         onChange={(proof) => change({ proof })}
       />
 
-      <section className="space-y-9">
+      <section className="space-y-6">
         <Choice
           label="Engel ortaya çıktı mı?"
           value={entry.obstacleShowed}
@@ -88,7 +88,7 @@ export function SaveStatus({
   status, retry,
 }: Pick<ReturnType<typeof useEntry>, 'status' | 'retry'>) {
   return (
-    <div className="mt-3 min-h-6">
+    <div className="mt-1 min-h-6 text-sm">
       {status === 'failed' ? (
         <div role="alert">
           <p className="text-alert">Son değişikliğin kaydedilmedi. Bu sayfayı açık tut.</p>
