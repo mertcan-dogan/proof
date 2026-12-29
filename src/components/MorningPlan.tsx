@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { addDays, formatDay, type DayKey } from '../lib/dates'
-import type { proofForToday } from '../lib/proofs'
+import { proofForToday } from '../lib/proofs'
+import { useStore } from '../lib/store'
 import { recentAnswers } from '../lib/stamps'
 import type { Entry, EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
@@ -9,15 +10,13 @@ import { Button, Chips, Field } from './ui'
 
 /** Choose one small step; after that, the step itself with a button to say it's done. */
 export function MorningPlan({
-  day, goal, entry, change, others, before, ideas, onEditGoal, onWish, onDid,
+  day, goal, entry, change, others, ideas, onEditGoal, onWish, onDid,
 }: {
   day: DayKey
   goal: Goal
   entry: EntryFields
   change: (changes: Partial<EntryFields>) => void
   others: Entry[]
-  /** Something already done, to read before starting. */
-  before: ReturnType<typeof proofForToday>
   /** Steps written lately in the thinking tools. */
   ideas: string[]
   onEditGoal: () => void
@@ -91,13 +90,7 @@ export function MorningPlan({
         )}
       </section>
 
-      {before && entry.did === null && (
-        <section className="border-l-4 border-leaf py-1 pl-4">
-          <h2 className="text-soft">{before.ago ?? (before.lesson ? 'Bunu daha önce öğrendin' : 'Bunu daha önce yaptın')}</h2>
-          <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{before.text}</p>
-          {!before.ago && <p className="text-sm text-soft">{formatDay(before.date)}</p>}
-        </section>
-      )}
+      {entry.did === null && <PastProof entries={others} day={day} />}
 
       {!writing && entry.did === null && (
         <PictureTimer
@@ -127,5 +120,19 @@ export function MorningPlan({
         </div>
       </details>
     </div>
+  )
+}
+
+/** Something already done, to read before starting. */
+function PastProof({ entries, day }: { entries: Entry[]; day: DayKey }) {
+  const records = useDeferredValue(useStore().all)
+  const before = useMemo(() => proofForToday(entries, records, day), [entries, records, day])
+  if (!before) return null
+  return (
+    <section className="border-l-4 border-leaf py-1 pl-4">
+      <h2 className="text-soft">{before.ago ?? (before.lesson ? 'Bunu daha önce öğrendin' : 'Bunu daha önce yaptın')}</h2>
+      <p className="font-serif text-xl leading-snug break-words whitespace-pre-wrap">{before.text}</p>
+      {!before.ago && <p className="text-sm text-soft">{formatDay(before.date)}</p>}
+    </section>
   )
 }

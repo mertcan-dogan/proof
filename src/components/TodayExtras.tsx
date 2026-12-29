@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { CHAPTER, traitOf } from '../content/traits'
 import { courseOf } from '../content/courses'
 import { nudgeFor } from '../lib/coach'
@@ -97,7 +97,9 @@ function Suggestion({ day, goalId, entries, reminders: r }: { day: DayKey; goalI
   const { hide } = useSeen()
   const hidden = store.of('seen').flatMap((s) => s.hidden)
   const away = (id: string, days: number) => hidden.some((h) => h.text === id && h.date > addDays(day, -days))
-  const nudge = nudgeFor(entries, store.all, day, goalId)
+  // Worked out just after a tap has been shown, so ticking a habit stays instant.
+  const records = useDeferredValue(store.all)
+  const nudge = useMemo(() => nudgeFor(entries, records, day, goalId), [entries, records, day, goalId])
 
   const ask = (id: string, title: string, text: string, button: string, go: () => void) => (
     <Card tone="wash" key={id}>

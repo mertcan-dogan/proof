@@ -10,7 +10,6 @@ import { StampCard } from '../components/Stamp'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
 import { backupDue } from '../lib/backup'
 import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
-import { proofForToday } from '../lib/proofs'
 import { activeGoal, goalFor } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { isStamped, stampsFor } from '../lib/stamps'
@@ -202,7 +201,7 @@ function DayPages({
       )}
       {phase === 'morning' ? (
         <MorningPlan
-          day={day} goal={goal} entry={entry} change={change} others={others} before={proofForToday(others, store.all, day)} onWish={onFinalReview}
+          day={day} goal={goal} entry={entry} change={change} others={others} onWish={onFinalReview}
           ideas={[...store.of('compass'), ...store.of('thought')].filter((t) => t.done && t.step.trim() && t.date >= addDays(day, -3) && t.date <= day && !others.some((e) => e.date >= t.date && e.action.trim() === t.step.trim())).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).map((t) => t.step.trim()).slice(-1)}
           onEditGoal={onEditGoal}
           onDid={() => {

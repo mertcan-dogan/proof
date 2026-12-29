@@ -659,6 +659,7 @@ describe('the end of a goal and the first step of the next', () => {
     render(<App />)
     await tab('Geçmiş')
     await press('Hafta')
+    await screen.findByLabelText('Gelecek hafta neyi farklı yapacaksın?')
     type('Gelecek hafta neyi farklı yapacaksın?', 'Sabah yazmak')
     await press('Gelecek haftanın hedefi yap')
     await waitFor(async () => expect((await kept('target'))[0]).toMatchObject({ date: '2027-01-11', text: 'Sabah yazmak', done: false }))

@@ -20,7 +20,11 @@ export function nudgeFor(entries: Entry[], records: AnyRecord[], today: DayKey, 
   // So is having begun one: finishing it should not be rewarded with the next.
   const begun = ['profile', 'letter', 'plan', 'course', 'compass', 'belief'].some((t) => records.some((r) => r.type === t && r.date === today))
   const enough = begun || away.some((h) => h.date === today && h.text.startsWith('new-'))
-  return candidates(entries, records, today, goalId).find((n) => !away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) ?? null
+  // Looked for one at a time, so nothing is worked out that will not be shown.
+  for (const n of found(entries, records, today, goalId)) {
+    if (!away.some((h) => h.text === n.id) && !(enough && n.id.startsWith('new-'))) return n
+  }
+  return null
 }
 
 function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: string): Generator<Nudge> {
@@ -81,5 +85,3 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: 
   if (days >= 10 && !ofKind(records, 'compass').some((c) => c.done)) yield { id: 'new-compass', title: 'Hayatının bütününe bir bak', text: 'Hayatının on alanına puan ver. Hangisinin ilgi istediğini görmene yardım eder.', button: 'Pusulayı aç', page: 'compass' }
   if (days >= 12 && !ofKind(records, 'belief').length) yield { id: 'new-belief', title: 'Kendinle ilgili hangi cümle eskidi?', text: 'Eski cümlenin yanına yenisini yaz ve ona kanıt topla.', button: 'Cümleyi değiştir', page: 'beliefs' }
 }
-
-const candidates = (...args: Parameters<typeof found>) => [...found(...args)]
