@@ -210,7 +210,7 @@ function Journal({ onReplaced }: { onReplaced: () => void }) {
                 onClick={() => go(t.id)}
                 className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[0.8125rem] ${at.tab === t.id ? 'font-medium text-pen' : 'text-soft'}`}
               >
-                <t.Icon />
+                <span className={`grid h-7 w-14 place-items-center rounded-full transition-colors ${at.tab === t.id ? 'bg-wash' : ''}`}><t.Icon /></span>
                 {t.label}
               </button>
             ))}
@@ -271,7 +271,7 @@ function OpenPage({ page: { name, id }, goal, goals, onNewGoal, onGoalChange }: 
     case 'focus': return <FocusPage id={id} />
     case 'badges': return <BadgesPage goals={goals} />
     case 'insights': return <InsightsPage />
-    case 'reminder': return <ReminderPage />
+    case 'reminder': return <ReminderPage goals={goals} />
     case 'widget': return <WidgetPage goals={goals} />
     case 'dreams': return <Dreams />
     case 'guide': return <Guide />

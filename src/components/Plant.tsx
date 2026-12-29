@@ -57,6 +57,16 @@ export function Plant({ kind, stage, close, low, className = '' }: {
   className?: string
 }) {
   const size = [38, 44, 60, 72, 88, 96][stage]!
+  return (
+    <svg viewBox={close ? `${40 - size / 2} ${95 - size} ${size} ${size}` : '0 0 80 100'} aria-hidden className={className} preserveAspectRatio={low ? 'xMidYMax slice' : undefined}>
+      <PlantParts kind={kind} stage={stage} />
+      <path d="M12 92.500h56" stroke="var(--color-edge)" strokeWidth="1.500" strokeLinecap="round" opacity=".6" />
+    </svg>
+  )
+}
+
+/** The plant in its own little heap of soil, to stand in a larger drawing. */
+export function PlantParts({ kind, stage }: { kind: number; stage: number }) {
   const parts: ReactNode[] = []
   if (stage > 0) {
     parts.push(<path key="stem" d={`M40 91V${tops[stage]}`} stroke="var(--color-stem)" strokeWidth={1.8 + stage * 0.4} strokeLinecap="round" />)
@@ -69,11 +79,10 @@ export function Plant({ kind, stage, close, low, className = '' }: {
     )
   }
   return (
-    <svg viewBox={close ? `${40 - size / 2} ${95 - size} ${size} ${size}` : '0 0 80 100'} aria-hidden className={className} preserveAspectRatio={low ? 'xMidYMax slice' : undefined}>
+    <>
       <path d="M20 92c4-7 11-9 20-9s16 2 20 9z" fill="var(--color-soil)" />
       {stage === 0 && <ellipse cx="40" cy="83" rx="4.500" ry="3.200" fill="var(--color-sun)" transform="rotate(-20 40 83)" />}
       <g className="origin-bottom">{parts}</g>
-      <path d="M12 92.500h56" stroke="var(--color-edge)" strokeWidth="1.500" strokeLinecap="round" opacity=".6" />
-    </svg>
+    </>
   )
 }

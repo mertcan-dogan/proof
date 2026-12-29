@@ -55,6 +55,9 @@ export function journalDay(now: Date = new Date()): DayKey {
   return hour < DAY_STARTS_AT ? addDays(day, -1) : day
 }
 
+/** The hour of the day, 0 to 23, in the journal's own time. */
+export const hourOf = (now: Date = new Date()) => londonNow(now).hour
+
 export type Phase = 'morning' | 'evening'
 
 export function phaseFor(now: Date = new Date()): Phase {

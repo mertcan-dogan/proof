@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card, Empty } from '../components/Page'
 import { HabitList, habitsFor } from '../components/HabitList'
+import { skyAt, useHour } from '../components/Scene'
 import { Plant } from '../components/Plant'
 import { Button } from '../components/ui'
 import { inOrder, stageOf, stages, tally, type Habit } from '../lib/habits'
@@ -12,6 +13,7 @@ export function Habits() {
   const store = useStore()
   const { open } = useNav()
   const today = useToday()
+  const hour = useHour()
   const habits = inOrder(store.of('habit'))
   const live = habits.filter((h) => !h.archived)
   const resting = habits.filter((h) => h.archived)
@@ -48,9 +50,9 @@ export function Habits() {
         </div>
       ) : (
         <div className="mt-6 space-y-5">
-          <Card>
+          <section className="scene garden rounded-2xl p-5 shadow-card" data-sky={skyAt(hour)}>
             <h2 className="sr-only">Bahçen</h2>
-            <ul className={`grid items-end gap-x-2 gap-y-4 ${live.length < 3 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            <ul className={`grid items-start gap-x-2 gap-y-4 ${live.length < 3 ? 'grid-cols-2' : 'grid-cols-3'}`}>
               {live.map((h) => {
                 const n = count(h)
                 return (
@@ -64,7 +66,7 @@ export function Habits() {
                 )
               })}
             </ul>
-          </Card>
+          </section>
 
           <Card>
             <div className="flex items-center justify-between gap-4">

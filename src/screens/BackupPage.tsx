@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Confirm } from '../components/ui'
 import { Unreadable } from '../components/DayFields'
 import {
-  getAllData, getLastBackup, getUndoData, isStorageProtected, replaceAllData, setLastBackup, undoImport,
+  getAllData, getLastBackup, getUndoData, isStorageProtected, replaceAllData, undoImport,
 } from '../lib/db'
-import { BackupError, readBackup, toBackup, type Backup, type JournalData } from '../lib/backup'
+import { BackupError, readBackup, type Backup, type JournalData } from '../lib/backup'
 import { formatFullDay, journalDay } from '../lib/dates'
 import { readableJournal } from '../lib/readable'
-import { handOver } from '../lib/share'
+import { backUpNow, handOver } from '../lib/share'
 import { isBlank, isBlankReview } from '../lib/types'
 
 const problems = {
@@ -54,15 +54,8 @@ export function BackupPage({ onBack, onReplaced }: { onBack: () => void; onRepla
 
   const exportNow = async () => {
     setNote(null)
-    const now = new Date()
-    const file = new File(
-      [JSON.stringify(toBackup(page.data, now), null, 2)],
-      `proof-yedek-${journalDay(now)}.json`,
-      { type: 'application/json' },
-    )
     try {
-      if (!(await handOver(file))) return setNote({ text: 'Yedekleme iptal edildi.' })
-      await setLastBackup(now.toISOString())
+      if (!(await backUpNow())) return setNote({ text: 'Yedekleme iptal edildi.' })
       setNote({ text: 'Yedeğin hazırlandı. Dosyayı bulabileceğin bir yere kaydettiğinden emin ol.' })
       load()
     } catch {

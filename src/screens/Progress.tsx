@@ -4,7 +4,7 @@ import { PlanLine, Unreadable } from '../components/DayFields'
 import { Bell, Chart, Look, Medal, Seal } from '../components/icons'
 import { Card, Row } from '../components/Page'
 import { ProofList } from '../components/ProofList'
-import { StampCard } from '../components/Stamp'
+import { StampCard, onInk } from '../components/Stamp'
 import { SummaryList } from '../components/SummaryList'
 import { badgesFor, earned } from '../lib/badges'
 import { getAllEntries } from '../lib/db'
@@ -49,13 +49,14 @@ export function Progress({
         <Button kind="quiet" onClick={onBackup}>Yedekleme</Button>
       </div>
 
-      <Votes entries={entries} />
+      <Votes entries={entries} row={Math.max(0, stampsFor(entries, goal.id).length - 1)} />
+      <div className="mt-5"><StampCard stamps={stampsFor(entries, goal.id)} /></div>
       <Card rows className="mt-5">
         <ul className="divide-y divide-rule">
           {stampsFor(entries, goal.id).length >= 3 && <li><Row icon={<Look />} title="Hikâyen" note={number > GOAL_DAYS ? '28 günün baştan sona' : 'Bu hedefte şimdiye kadar'} onClick={() => open('story', goal.id)} /></li>}
           <li><Row icon={<Medal />} title="Rozetler" note={`${won.length} rozet kazandın`} onClick={() => open('badges')} /></li>
           <li><Row icon={<Chart />} title="İpuçları" note="Kayıtlarında birlikte görülenler" onClick={() => open('insights')} /></li>
-          <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam için takvim uyarısı" onClick={() => open('reminder')} /></li>
+          <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam kısa bir uyarı" onClick={() => open('reminder')} /></li>
           <li><Row icon={<Seal />} title="Widget" note="Bugünkü adımın ana ekranında" onClick={() => open('widget')} /></li>
         </ul>
       </Card>
@@ -77,8 +78,6 @@ export function Progress({
         <p className="mt-4 font-serif text-xl">{goal.wish}</p>
         {number >= GOAL_DAYS && <div className="mt-4"><Button wide onClick={() => open('final')}>Son değerlendirme</Button></div>}
       </section>
-
-      <div className="mt-8"><StampCard stamps={stampsFor(entries, goal.id)} /></div>
 
       <section className="mt-14">
         <h2 className="font-serif text-2xl">Kanıtlarım</h2>
@@ -111,7 +110,7 @@ export function Progress({
 }
 
 /** Every act and every proof counts once towards the person being grown into. */
-function Votes({ entries }: { entries: Entry[] }) {
+function Votes({ entries, row }: { entries: Entry[]; /** The latest seal, whose ink the card takes. */ row: number }) {
   const store = useStore()
   const parts = ([
     ['günlük adım', entries.filter(isStamped).length],
@@ -122,11 +121,11 @@ function Votes({ entries }: { entries: Entry[] }) {
   ] as const).filter(([, n]) => n > 0)
   const total = parts.reduce((n, [, x]) => n + x, 0)
   return (
-    <Card className="mt-6 text-center">
+    <section className="mt-5 rounded-2xl p-6 text-center shadow-card" style={onInk(Math.floor(row / 7))}>
       <p className="font-serif text-7xl text-pen tabular-nums">{total}</p>
       <p className="mt-1 font-serif text-xl">{total ? 'küçük adım ve kanıt biriktirdin' : 'İlk küçük davranışın burada sayılmaya başlar'}</p>
       {parts.length > 0 && <p className="mt-2 text-sm text-soft">{parts.map(([name, n]) => `${n} ${name}`).join(', ')}</p>}
-    </Card>
+    </section>
   )
 }
 

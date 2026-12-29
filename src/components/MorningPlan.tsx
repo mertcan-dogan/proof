@@ -31,7 +31,6 @@ export function MorningPlan({
     <div className="space-y-4">
       <section className="rounded-2xl bg-raised p-5 shadow-card">
         <p className="font-serif text-lg text-pen">Ben her gün {goal.identity} biriyim.</p>
-        <p className="text-soft break-words">Dileğin: {goal.wish}</p>
 
         {writing && !other && last ? (
           <div className="mt-5">

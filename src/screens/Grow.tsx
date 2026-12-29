@@ -13,7 +13,8 @@ import { useToday } from '../lib/useToday'
 
 type Tool = [icon: ReactNode, title: string, note: string, page: PageName, id?: string]
 
-function Group({ title, tools }: { title: string; tools: Tool[] }) {
+/** Each corner of the toolbox has its own ink. */
+function Group({ title, tools, ink }: { title: string; tools: Tool[]; ink: 1 | 2 | 3 | 4 }) {
   const { open } = useNav()
   return (
     <section>
@@ -22,7 +23,7 @@ function Group({ title, tools }: { title: string; tools: Tool[] }) {
         {tools.map(([icon, name, note, page, id]) => (
           <li key={name} className="flex">
             <button type="button" onClick={() => open(page, id)} className="flex w-full min-w-0 flex-col items-start rounded-2xl bg-raised p-4 text-left shadow-card transition-transform active:scale-[0.97]">
-              <span className="grid size-10 place-items-center rounded-xl bg-wash text-pen">{icon}</span>
+              <span className="grid size-11 place-items-center rounded-xl" style={{ color: `var(--color-stamp-${ink})`, background: `color-mix(in srgb, var(--color-stamp-${ink}) 13%, transparent)` }}>{icon}</span>
               <span className="mt-2 block leading-tight font-medium break-words hyphens-auto">{name}</span>
               <span className="mt-0.5 line-clamp-2 text-sm leading-snug break-words text-soft">{note}</span>
             </button>
@@ -100,25 +101,25 @@ export function Grow() {
         Bütün araçlar <span aria-hidden className={`font-serif text-2xl transition-transform ${all ? 'rotate-90' : ''}`}>›</span>
       </button>
       {all && <div className="animate-rise space-y-7">
-      <Group title="Şu an için" tools={[
+      <Group title="Şu an için" ink={2} tools={[
         [<Ring />, 'Zor bir an', 'Vazgeçme isteği, kaygı', 'hard'],
         [<Shield />, 'Eğer, o zaman', plans ? `${plans} hazır plan` : 'Zor anlar için önceden karar ver', 'plans'],
         [<Timer />, 'Odak süresi', 'Tek iş, belirli bir süre', 'focus'],
         [<Wind />, 'Uzun nefes', 'Bir ila üç dakika', 'breath'],
       ]} />
-      <Group title="Düşüncelerin" tools={[
+      <Group title="Düşüncelerin" ink={1} tools={[
         [<Scales />, 'Düşünceyi tart', thoughts ? `${thoughts} düşünce tarttın` : 'Kanıtla karşılaştır', 'thoughts'],
         [<Flask />, 'Düşünce deneyi', waiting ? `${waiting} deney sonuç bekliyor` : 'Bir tahminini gerçekte sına', 'experiments'],
         [<Swap />, 'Eski hikâye, yeni hikâye', evidence ? `${evidence} kanıt topladın` : 'Kendini yeniden anlat', 'beliefs'],
         [<Fork />, 'Karar defteri', decisions ? `${decisions} karar` : 'Seç, yaz, sonra dönüp bak', 'decisions'],
       ]} />
-      <Group title="Yönün" tools={[
+      <Group title="Yönün" ink={3} tools={[
         [<Person />, 'Olmak istediğim kişi', store.of('profile')[0]?.values.join(', ') || 'Yönün ve üç değerin', 'profile'],
         [<Compass />, 'Pusula', 'Hayatının on parçası', 'compass'],
         [<Rise />, 'Sıradaki hedefler', dreams ? `${dreams} hedef bekliyor` : 'Sonrası için bir kenara yaz', 'dreams'],
         [<Envelope />, 'Geleceğe mektup', arrived ? 'Bir mektubun geldi!' : letters.length ? `${letters.length} mektup` : 'İlerideki sana yaz', 'letters'],
       ]} />
-      <Group title="Keşfet" tools={[
+      <Group title="Keşfet" ink={4} tools={[
         [<Path />, 'Yolculuklar', run ? `${courseOf(run.course)?.name}, ${run.days.length} / 7 durak` : 'Yedi duraklı kısa yollar', 'courses'],
         [<Bubble />, 'Günün sorusu', 'Her gün bir tane', 'questions'],
         [<Three />, 'Üç iyi şey', 'Bugün iyi gidenleri yakala', 'good'],

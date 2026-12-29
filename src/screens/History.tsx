@@ -38,7 +38,7 @@ export function History({ startDate, onOpenToday }: { startDate: DayKey; onOpenT
   const load = useCallback(() => {
     setFailed(false)
     getAllEntries().then(
-      (all) => setEntries(all.filter((e) => !isBlank(e))),
+      (all) => setEntries(all.filter((e) => !isBlank(e) && e.date <= journalDay())),
       () => setFailed(true),
     )
   }, [])

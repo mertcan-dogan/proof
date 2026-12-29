@@ -1,10 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyEntry, type Goal } from '../lib/types'
-import { widgetLink, widgetNews } from '../lib/widget'
+import { saysAlready, widgetLink, widgetNews, type Times } from '../lib/widget'
 import code from './scriptable.js?raw'
 
 /** Stands in for the Scriptable app: remembers what is written, and collects the words on the widget. */
 const phone = new Map<string, string>()
+/** Reminders waiting on the phone, some of them from other scripts. */
+let waiting: { identifier: string; title: string; body: string; at: Date }[] = []
+let refused = false
+class Notice {
+  identifier = ''; title = ''; body = ''; at = new Date(0)
+  setTriggerDate(at: Date) { this.at = at }
+  async schedule() {
+    if (refused) throw new Error('not allowed')
+    waiting = [...waiting.filter((n) => n.identifier !== this.identifier), this]
+  }
+  static async allPending() { return waiting }
+  static async removePending(ids: string[]) { waiting = waiting.filter((n) => !ids.includes(n.identifier)) }
+}
 class Any { constructor(...a: unknown[]) { Object.assign(this, { a }) } }
 const anything = (texts: string[]): never => new Proxy({}, {
   // Not something to wait for.
@@ -23,15 +36,16 @@ async function run(at: string, { link, family = 'medium', decoded = true }: { li
     }) },
     args: { queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
     config: { runsInWidget: !link, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {} },
-    Color: Object.assign(function () {}, { dynamic: () => ({}) }), ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
+    Color: Object.assign(function () {}, { dynamic: () => ({}) }), Notification: Notice, ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
     Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont'].map((n) => [n, () => ({})]))),
   }
   await new Function(...Object.keys(parts), `return (async () => {${code}})()`)(...Object.values(parts))
   return texts
 }
 const goal = { identity: 'yazan', startDate: '2027-01-04' } as Goal
-const news = (day: string, entry: Partial<typeof emptyEntry>, count = 0) => widgetLink(widgetNews(goal, day, { ...emptyEntry, ...entry }, count))
-afterEach(() => { phone.clear(); vi.useRealTimers() })
+const news = (day: string, entry: Partial<typeof emptyEntry>, count = 0, next = '', times: Times | null = null) =>
+  widgetLink(widgetNews(goal, day, { ...emptyEntry, ...entry }, count, { ...emptyEntry, action: next }, times))
+afterEach(() => { phone.clear(); waiting = []; refused = false; vi.useRealTimers() })
 
 describe('the home screen widget', () => {
   it('asks for the first news, then keeps it for later', async () => {
@@ -64,5 +78,42 @@ describe('the home screen widget', () => {
     await run('2027-01-05T20:00:00Z', { link: news('2027-01-05', { action: 'Yaz', did: 'no' }, 1) })
     for (const family of ['small', 'medium', 'large', 'extraLarge', 'accessoryRectangular']) expect(await run('2027-01-05T21:00:00Z', { family })).toContain('Yarın yeni bir sayfa')
     for (const family of ['accessoryCircular', 'accessoryInline']) expect((await run('2027-01-05T21:00:00Z', { family })).length).toBeGreaterThan(0)
+  })
+  it('shows the step chosen the evening before, then forgets it a day later', async () => {
+    await run('2027-01-05T21:00:00Z', { link: news('2027-01-05', { action: 'Yaz', did: 'yes' }, 1, 'Bir sayfa oku') })
+    expect(await run('2027-01-06T02:00:00Z')).toContain('Bugün ilk mührünü bastın')
+    expect(await run('2027-01-06T08:00:00Z')).toEqual(['3. gün', 'Bugünkü adımın', 'Bir sayfa oku'])
+    expect(await run('2027-01-07T08:00:00Z')).toContain('Bugünkü küçük adımın ne?')
+  })
+  it('reminds with each day’s own step, and only while the 28 days run', async () => {
+    const times = { morning: '08:00', evening: '21:00' }
+    waiting = [{ identifier: 'başka', title: '', body: '', at: new Date() }, { identifier: 'proof-evening-1', title: '', body: '', at: new Date() }]
+    await run('2027-01-05T18:00:00Z', { link: news('2027-01-05', { action: 'Yaz' }, 0, 'Bir sayfa oku', times) })
+    const said = () => waiting.filter((n) => n.identifier.startsWith('proof-')).map((n) => `${n.title}: ${n.body}`)
+    expect(waiting.some((n) => n.identifier === 'başka')).toBe(true)
+    expect(said().slice(0, 4)).toEqual(['Mühür vakti: Yaz', 'Bugünkü adımın: Bir sayfa oku', 'Mühür vakti: Bir sayfa oku', 'Günaydın: Bugünkü küçük adımın ne?'])
+    expect(said()).toHaveLength(13)
+    // Sealed: this evening stays quiet.
+    await run('2027-01-05T19:00:00Z', { link: news('2027-01-05', { action: 'Yaz', did: 'yes' }, 1, 'Bir sayfa oku', times) })
+    expect(said()[0]).toBe('Bugünkü adımın: Bir sayfa oku')
+    // The last day is 31 January.
+    await run('2027-01-31T07:00:00Z')
+    expect(said()).toEqual(['Günaydın: Bugünkü küçük adımın ne?', 'Mühür vakti: Bugün nasıl geçti?'])
+    await run('2027-01-31T07:00:00Z', { link: news('2027-01-31', {}) })
+    expect(waiting.map((n) => n.identifier)).toEqual(['başka'])
+  })
+  it('still draws the widget when notifications are refused', async () => {
+    refused = true
+    expect(await run('2027-01-05T09:00:00Z', { link: news('2027-01-05', { action: 'Yaz' }, 0, '', { morning: '', evening: '21:00' }) })).toContain('Yaz')
+    expect(await run('2027-01-05T09:00:00Z')).toContain('Yaz')
+  })
+  it('knows when the widget has already turned the page by itself', () => {
+    const say = (day: string, action: string, next = '', did: 'yes' | null = null, count = 1) =>
+      widgetNews(goal, day, { ...emptyEntry, action, did }, count, { ...emptyEntry, action: next }, null)
+    const evening = say('2027-01-05', 'Yaz', 'Oku', 'yes')
+    expect(saysAlready(evening, say('2027-01-06', 'Oku'))).toBe(true)
+    expect(saysAlready(evening, say('2027-01-06', 'Başka'))).toBe(false)
+    expect(saysAlready(evening, say('2027-01-06', 'Oku', '', 'yes', 2))).toBe(false)
+    expect(saysAlready(evening, say('2027-01-07', 'Oku'))).toBe(false)
   })
 })

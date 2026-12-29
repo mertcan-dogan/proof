@@ -6,7 +6,8 @@ import { goalFor } from '../lib/goals'
 import { stampsFor } from '../lib/stamps'
 import type { Goal } from '../lib/types'
 import { useToday } from '../lib/useToday'
-import { forgetNews, keepNews, lastNews, widgetLink, widgetNews } from '../lib/widget'
+import { addDays } from '../lib/dates'
+import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, widgetLink, widgetNews } from '../lib/widget'
 import code from '../widget/scriptable.js?raw'
 
 export function WidgetPage({ goals }: { goals: Goal[] }) {
@@ -18,20 +19,34 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
   useEffect(() => {
     let live = true
     if (goal) getAllEntries().then((all) => {
-      if (live) setNews(widgetNews(goal, today, all.find((e) => e.date === today) ?? null, stampsFor(all, goal.id).length))
+      if (live) setNews(widgetNews(goal, today, all.find((e) => e.date === today) ?? null, stampsFor(all, goal.id).length, all.find((e) => e.date === addDays(today, 1))))
     }, () => {})
     return () => { live = false }
   }, [goal, today])
+  const [old, setOld] = useState(() => on && !hasNewestCode())
+  const done = () => { keepCode(); setOld(false); setCopied('yes') }
   const copy = () => {
     try {
-      navigator.clipboard.writeText(code).then(() => setCopied('yes'), () => setCopied('no'))
+      navigator.clipboard.writeText(code).then(done, () => setCopied('no'))
     } catch { setCopied('no') }
   }
   return (
     <Page title="Widget" lead="Bugünkü adımın ve mühürlerin ana ekranında dursun. Bunun için ücretsiz Scriptable uygulaması gerekiyor.">
+      {old && (
+        <Card tone="wash">
+          <h2 className="font-serif text-xl">Widget’ının yeni bir kodu var</h2>
+          <p className="mt-1">Yeni kod sabah ve akşam hatırlatabiliyor, akşamdan seçtiğin adımı sabah kendiliğinden gösteriyor.</p>
+          <ol className="mt-3 list-inside list-decimal space-y-1">
+            <li>Aşağıdan kodu kopyala.</li>
+            <li>Scriptable’da Proof’un üstündeki üç noktaya dokun.</li>
+            <li>Eski kodun tamamını seçip sil, yenisini yapıştır ve kapat.</li>
+            <li>Buraya dönüp “Widget’ı güncelle”ye dokun.</li>
+          </ol>
+        </Card>
+      )}
       <Card>
         <h2 className="font-serif text-xl">1. Kodu Scriptable’a koy</h2>
-        <div className="mt-3"><Button wide kind={on ? 'quiet' : 'main'} onClick={copy}>Kodu kopyala</Button></div>
+        <div className="mt-3"><Button wide kind={on && !old ? 'quiet' : 'main'} onClick={copy}>Kodu kopyala</Button></div>
         {copied && <p role="status" className="mt-3">{copied === 'yes' ? 'Kopyalandı.' : 'Kopyalanamadı. Aşağıdaki kutunun içine basılı tut, tümünü seç ve kopyala.'}</p>}
         {copied === 'no' && <textarea readOnly value={code} aria-label="Widget kodu" rows={5} className="mt-3 w-full rounded-xl border border-edge bg-paper p-3 text-base" />}
         <ol className="mt-3 list-inside list-decimal space-y-1">
@@ -65,7 +80,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
       </Card>
       <Card tone="wash">
         <p>Widget, Proof’u kendiliğinden okuyamaz. Adımın ya da mührün değişince Bugün sayfasında “Widget’ı güncelle” çıkar. Ona dokunman yeter.</p>
-        <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü adımın ve mühür sayın.</p>
+        <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü ve yarınki adımın, mühür sayın ve hatırlatma saatlerin.</p>
         {on && <div className="mt-2"><Button kind="quiet" onClick={() => { forgetNews(); setOn(false) }}>Bugün sayfasında artık sorma</Button></div>}
       </Card>
     </Page>

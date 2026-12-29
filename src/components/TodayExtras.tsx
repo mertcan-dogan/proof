@@ -7,6 +7,7 @@ import { currentFocus, doneMissions, openMission } from '../lib/growth'
 import { useNav } from '../lib/nav'
 import { useSeen } from '../lib/seen'
 import { useStore } from '../lib/store'
+import { hasNewestCode, lastNews } from '../lib/widget'
 import type { Entry, Goal } from '../lib/types'
 import { GoodCard, QuestionCard } from '../screens/Self'
 import { HabitList, habitsFor } from './HabitList'
@@ -62,18 +63,20 @@ export function TodayExtras({ day, goal, entries, evening, light, reminders }: {
   const course = run && courseOf(run.course)
   const lesson = run && run.days.at(-1)?.date !== day ? course?.lessons[run.days.length] : undefined
   // A walk that has been left alone for two weeks stops asking.
-  const stop = run && course && lesson && (run.days.at(-1)?.date ?? run.date) >= addDays(day, -14)
+  const stop = !evening && run && course && lesson && (run.days.at(-1)?.date ?? run.date) >= addDays(day, -14)
     ? { id: course.id, title: `Sıradaki durak: ${lesson.title}`, note: `${course.name}, ${run.days.length} / ${course.lessons.length}` } : null
+  // The evening is for closing the day: only what was already begun is shown.
+  const character = focus && trait && (!evening || mission || doneToday)
   return (
     <div className="mt-4 space-y-4">
       {!light && (number > 3 || targetFor(store.of('target'), goal.id, weekOf(day))) && number <= GOAL_DAYS && <TargetCard key={day} goal={goal} day={day} />}
 
       <HabitsCard day={day} evening={evening} />
 
-      {!light && ((focus && trait) || stop) && (
+      {!light && (character || stop) && (
         <Card rows className="divide-y divide-rule">
           <h2 className="sr-only">Bugün için</h2>
-          {focus && trait && <Row
+          {character && <Row
             icon={<TraitIcon id={trait.id} />}
             title={mission ? mission.text : count >= CHAPTER ? `${trait.name} bölümünü tamamla` : doneToday ? `Bugün ${trait.identity} biriydin` : `Bir ${trait.name.toLocaleLowerCase('tr')} görevi seç`}
             note={mission?.when?.trim() || `${trait.name}, ${Math.min(count, CHAPTER)} / ${CHAPTER}`}
@@ -116,6 +119,7 @@ function Suggestion({ day, goalId, entries, reminders: r }: { day: DayKey; goalI
   // What was promised for today comes before what can wait.
   if (nudge && /^(letter|test|decision)-/.test(nudge.id)) return offer
   if (r.sunday && !away('sunday', 1)) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
+  if (lastNews() !== null && !hasNewestCode() && !away('widget-code', 365)) return ask('widget-code', 'Widget’ın artık hatırlatabiliyor', 'Yeni kodu bir kez yapıştır, sabah ve akşam sana kendi adımını hatırlatsın.', 'Nasıl yapılır', () => open('widget'))
   if (r.backup && !away('backup', 7)) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
   return offer
 }

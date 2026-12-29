@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { formatDay } from '../lib/dates'
 import type { Entry } from '../lib/types'
 
@@ -30,6 +30,20 @@ const pictures: ReactNode[] = [
   <path d="M38 18a15 15 0 1 0 8 21 12 12 0 0 1-8-21z" fill="currentColor" />,
   <path d="M32 17l4.6 9.6 10.4 1.4-7.6 7.3 1.9 10.5L32 40.7l-9.3 5.1 1.9-10.5L17 28l10.4-1.4z" fill="currentColor" />,
 ]
+
+/** The ground each ink makes behind a white seal, light and dark. The widget uses the same ones. */
+export const grounds = [
+  'linear-gradient(135deg, light-dark(#3d66ae, #2f528f), light-dark(#2c4c86, #1f3663))',
+  'linear-gradient(135deg, light-dark(#c04a38, #8f3527), light-dark(#a03224, #692519))',
+  'linear-gradient(135deg, light-dark(#35805f, #28614a), light-dark(#246049, #194334))',
+  'linear-gradient(135deg, light-dark(#8c4a92, #69376d), light-dark(#6b3471, #47234b))',
+]
+/** On such a ground everything is written in white, and what was light takes the ink. */
+export const onInk = (row: number) => {
+  const ink = ['#2c4c86', '#a03224', '#246049', '#6b3471'][row % 4]!
+  const white = Object.fromEntries(['ink', 'pen', 'leaf-ink', 'stamp-1', 'stamp-2', 'stamp-3', 'stamp-4'].map((c) => [`--color-${c}`, '#fff']))
+  return { background: grounds[row % 4], color: '#fff', ...white, '--color-soft': '#ffffffe0', '--color-rule': '#ffffff4d', '--color-raised': ink, '--color-on-pen': ink } as CSSProperties
+}
 
 export function Stamp({ number, className = '' }: { number: number; className?: string }) {
   const row = Math.floor(number / 7) % 4

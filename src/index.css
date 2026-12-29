@@ -37,6 +37,14 @@
 
 @layer base {
   :root { color-scheme: light dark; }
+  /* A piece of the page on a coloured ground. */
+  .paper-colours { --color-raised: light-dark(#fdfdfb, #20242d); --color-stamp-1: light-dark(#2c4c86, #a5bbe8); --color-stamp-2: light-dark(#b23c2b, #f0a08f); --color-stamp-4: light-dark(#7a3f7c, #d9a8db); background: var(--color-raised); }
+  /* The sky keeps to pale washes, so writing on it stays readable. */
+  .scene { --sky: light-dark(#dde9f6, #22304a); --glow: light-dark(#f7efdc, #33415c); --hill-far: light-dark(#bcd3c4, #2c4640); --hill-near: light-dark(#8fb79d, #35584b); }
+  .garden { background: linear-gradient(color-mix(in srgb, var(--sky) 60%, var(--color-raised)), color-mix(in srgb, var(--glow) 45%, var(--color-raised)) 60%, var(--color-raised)); }
+  .scene[data-sky='dawn'] { --sky: light-dark(#f6e3da, #35304a); --glow: light-dark(#fbe3bd, #6b4f52); --hill-far: light-dark(#cbd3c0, #35443f); --hill-near: light-dark(#9dba9c, #3a574a); }
+  .scene[data-sky='dusk'] { --sky: light-dark(#e2dcf0, #2c2c4c); --glow: light-dark(#f8d3bd, #6a4656); --hill-far: light-dark(#a9b5bd, #2e3b48); --hill-near: light-dark(#7d9d95, #2f4a48); }
+  .scene[data-sky='night'] { --sky: light-dark(#dbe2f3, #1c2644); --glow: light-dark(#b3bfe0, #2b3a63); --hill-far: light-dark(#8493b3, #253352); --hill-near: light-dark(#637798, #22374a); }
   body {
     background: var(--color-paper);
     color: var(--color-ink);

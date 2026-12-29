@@ -71,7 +71,7 @@ function* found(entries: Entry[], records: AnyRecord[], today: DayKey, goalId?: 
   // One new corner of the app at a time, for someone who has settled in.
   const days = entries.length
   const asked = ofKind(records, 'seen').some((s) => s.hidden.some((h) => h.text === 'new-reminder'))
-  if (!asked && entries.some(isStamped)) yield { id: 'new-reminder', title: 'Yarın sana hatırlatayım mı?', text: 'Telefonunun takvimine sabah ve akşam için iki kısa uyarı ekleyelim.', button: 'Hatırlatıcı kur', page: 'reminder' }
+  if (!asked && entries.some(isStamped)) yield { id: 'new-reminder', title: 'Yarın sana hatırlatayım mı?', text: 'Sabah ve akşam için iki kısa uyarı kuralım.', button: 'Hatırlatıcı kur', page: 'reminder' }
   if (days >= 1 && !ofKind(records, 'habit').length) yield { id: 'new-habit', title: 'Bir tohum ekmeye ne dersin?', text: 'Adımının yanına iki dakikalık bir alışkanlık koy. Yaptıkça büyüsün.', button: 'Alışkanlık ek', page: 'habitForm' }
   if (days >= 2 && !currentFocus(ofKind(records, 'focus')) && !ofKind(records, 'mission').length) yield { id: 'new-trait', title: 'Hangi yanını güçlendirmek istersin?', text: 'Cesaret, sabır, odak… Birini seç, her seferinde küçük bir görevle çalış.', button: 'Özelliklere bak', page: 'traits' }
   // One chapter or walk is over and nothing has taken its place.

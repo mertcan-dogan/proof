@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useQuiet } from '../components/Celebrate'
 import { Unreadable } from '../components/DayFields'
 import { Plant } from '../components/Plant'
-import { Stamp } from '../components/Stamp'
+import { Stamp, onInk } from '../components/Stamp'
 import { Button } from '../components/ui'
 import { formatDay } from '../lib/dates'
 import { stages, tally } from '../lib/habits'
@@ -21,6 +22,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   const today = useToday()
   const { entries, failed, load } = useEntries()
   const [at, setAt] = useState(0)
+  useQuiet(true)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     void window.scrollTo(0, 0)
@@ -58,7 +60,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
         <ul className="space-y-6">
           {s.habits.slice(0, 3).map(({ habit, times: n, before, now }) => (
             <li key={habit.id} className="flex items-center gap-5">
-              <Plant kind={habit.plant} stage={now} close className="size-24 shrink-0 animate-grow" />
+              <Plant kind={habit.plant} stage={now} close className="paper-colours size-24 shrink-0 animate-grow rounded-2xl p-2" />
               <div className="min-w-0">
                 <p className="font-serif text-2xl leading-tight break-words">{habit.name}</p>
                 <p className="text-soft">{tally(habit, n)}</p>
@@ -120,12 +122,13 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
   const toFinal = s.over && goal.status === 'active' && !goal.finalReview?.reached
 
   return (
-    <div className="flex min-h-[calc(100svh-11rem)] flex-col">
+    <div key={at} className="fixed inset-0 z-40 overflow-y-auto" style={onInk(at)}>
+    <div className="mx-auto flex min-h-full max-w-xl flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div role="progressbar" aria-label="Hikâye" aria-valuemin={1} aria-valuemax={slides.length} aria-valuenow={at + 1} className="flex gap-1.5">
         {slides.map((s, i) => <span key={s.title} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= at ? 'bg-pen' : 'bg-rule'}`} />)}
       </div>
       <div className="flex justify-end"><Button kind="quiet" onClick={back}>Kapat</Button></div>
-      <div key={at} className="flex flex-1 animate-rise flex-col justify-center py-6">
+      <div className="flex flex-1 animate-rise flex-col justify-center py-6">
         <h1 ref={heading} tabIndex={-1} className="mb-8 font-serif text-4xl leading-tight break-words outline-none">{slide.title}</h1>
         {slide.body}
       </div>
@@ -133,6 +136,7 @@ export function StoryPage({ goals, id }: { goals: Goal[]; id?: string }) {
         {at > 0 && <Button kind="quiet" onClick={() => setAt(at - 1)}>Geri</Button>}
         <div className="flex-1"><Button wide onClick={() => (!last ? setAt(at + 1) : toFinal ? swap('final') : back())}>{!last ? 'Sonraki' : toFinal ? 'Dileğin ne oldu?' : 'Bitir'}</Button></div>
       </div>
+    </div>
     </div>
   )
 }

@@ -33,21 +33,29 @@ const dayNumber = (key) => Date.parse(key + 'T00:00:00Z') / 86400000
 const now = new Date()
 const { day: today, evening } = clock(now)
 
+/** What is known about a day: its step, and whether it has been closed. */
+const stepOn = (day) => {
+  if (kept && dayNumber(kept.day) === day) return { action: kept.action, sealed: kept.sealed, written: kept.written }
+  // Chosen the evening before.
+  if (kept && kept.next && dayNumber(kept.next.day) === day) return { action: kept.next.action, planned: true }
+  return { action: '' }
+}
+
 const say = () => {
   if (!kept) return { count: 0, sealed: false, day: '', who: '', label: 'Hoş geldin', short: 'Hoş geldin', main: 'Proof’ta “Widget’ı güncelle”ye dokun' }
-  const { count, who, action } = kept
-  const fresh = dayNumber(kept.day) === today
+  const { count, who } = kept
+  const { action, sealed, written } = stepOn(today)
   const number = today - dayNumber(kept.start) + 1
   const day = number < 1 ? 'Yakında' : number > 28 ? 'Tamamlandı' : `${number}. gün`
   const base = { count, who, day, sealed: false }
-  if (fresh && kept.sealed) {
+  if (sealed) {
     const label = count > 0 && count % 28 === 0 ? 'Sayfan doldu: 28 mühür'
       : count > 0 && count % 7 === 0 ? `Bir sıra daha doldu: ${count} mühür`
         : count > 1 ? `Bugün ${count}. mührünü bastın` : 'Bugün ilk mührünü bastın'
     return { ...base, sealed: true, label, short: 'Mühürlendi', main: action || 'Bir adım attın' }
   }
-  if (fresh && kept.written) return { ...base, label: 'Bugünü yazdın', short: 'Bugünü yazdın', main: 'Yarın yeni bir sayfa' }
-  if (fresh && action) return { ...base, label: evening ? 'Mühür vakti' : 'Bugünkü adımın', short: evening ? 'Mühür vakti' : 'Bugünkü adımın', main: action }
+  if (written) return { ...base, label: 'Bugünü yazdın', short: 'Bugünü yazdın', main: 'Yarın yeni bir sayfa' }
+  if (action) return { ...base, label: evening ? 'Mühür vakti' : 'Bugünkü adımın', short: evening ? 'Mühür vakti' : 'Bugünkü adımın', main: action }
   // Nothing chosen yet: who they are becoming comes before what to do.
   const time = evening ? 'Akşam' : 'Sabah'
   return {
@@ -275,9 +283,44 @@ const build = (family) => {
   return w
 }
 
+/** Two reminders a day for the week ahead, each with that day's own step. A closed day stays quiet. */
+const remind = async () => {
+  const times = (kept && kept.remind) || {}
+  const wanted = new Set()
+  for (let i = 0; i < 7; i++) {
+    for (const part of ['morning', 'evening']) {
+      if (!times[part]) continue
+      const [hour, minute] = times[part].split(':').map(Number)
+      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hour, minute)
+      const { day } = clock(at)
+      const number = day - dayNumber(kept.start) + 1
+      if (at <= now || number < 1 || number > 28) continue
+      const { action, planned, sealed, written } = stepOn(day)
+      if (part === 'morning' ? action && !planned : sealed || written) continue
+      const n = new Notification()
+      n.identifier = `proof-${part}-${day}`
+      n.threadIdentifier = 'proof'
+      n.title = part === 'evening' ? 'Mühür vakti' : action ? 'Bugünkü adımın' : 'Günaydın'
+      n.body = action || (part === 'evening' ? 'Bugün nasıl geçti?' : 'Bugünkü küçük adımın ne?')
+      n.sound = 'default'
+      n.setTriggerDate(at)
+      await n.schedule()
+      wanted.add(n.identifier)
+    }
+  }
+  // Only Proof's own reminders are ever taken away.
+  const old = (await Notification.allPending()).map((n) => n.identifier).filter((id) => String(id).startsWith('proof-') && !wanted.has(id))
+  if (old.length) await Notification.removePending(old)
+}
+const tryRemind = async () => {
+  try { await remind() } catch (e) { /* Not allowed to notify: the widget still works. */ }
+}
+
 if (config.runsInWidget) {
   Script.setWidget(build(config.widgetFamily))
+  await tryRemind()
 } else {
+  await tryRemind()
   // Opened from Proof: shows what the widget says now.
   await build('medium').presentMedium()
 }

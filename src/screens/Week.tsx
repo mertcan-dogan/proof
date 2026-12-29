@@ -7,6 +7,7 @@ import {
   getAllEntries, getPlanDraft, getReview, savePlanDraft, saveReview, updateGoal,
 } from '../lib/db'
 import { goalFor } from '../lib/goals'
+import { BackupCard } from '../components/BackupCard'
 import { WeekRecords } from '../components/WeekRecords'
 import { addDays, formatDay, formatWeek, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../lib/dates'
 import { targetFor, targetId } from '../components/Target'
@@ -58,12 +59,13 @@ export function Week({
         <StepButton label="Sonraki hafta" sign="›" disabled={week >= thisWeek} onClick={() => setWeek(addDays(week, 7))} />
       </div>
 
-      <Days week={week} entries={entries} />
+      <Days week={week} entries={entries.filter((e) => e.date <= today)} />
       <Proofs proofs={entries.filter((e) => weekOf(e.date) === week && proofOf(e))} />
       <SummaryList summary={summariseWeek(entries, week)} />
       <WeekRecords week={week} goal={goal} />
       <Questions key={week} week={week} goalId={goal.id} canAim={addDays(week, 7) < goalEnd(goal.startDate)} />
       <PlanSection key={weekGoal.id} goal={weekGoal} onGoalChange={onGoalChange} />
+      <BackupCard />
     </div>
   )
 }

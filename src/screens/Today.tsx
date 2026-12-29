@@ -6,7 +6,9 @@ import { FinishCard } from '../components/FinishCard'
 import { Moon, Sun } from '../components/icons'
 import { MorningPlan } from '../components/MorningPlan'
 import { HabitsCard, TodayExtras, type Reminders } from '../components/TodayExtras'
+import { Scene } from '../components/Scene'
 import { StampCard } from '../components/Stamp'
+import { TomorrowCard } from '../components/TomorrowCard'
 import { WidgetLink } from '../components/WidgetLink'
 import { widgetNews } from '../lib/widget'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
@@ -16,6 +18,7 @@ import { activeGoal, goalFor } from '../lib/goals'
 import { useNav } from '../lib/nav'
 import { isStamped, stampsFor } from '../lib/stamps'
 import { useStore } from '../lib/store'
+import { useEntries } from '../lib/useEntries'
 import { useEntry } from '../lib/useEntry'
 import {
   GOAL_DAYS, addDays, formatDay, goalDayNumber, isSunday, journalDay, phaseFor, weekOf, type DayKey, type Phase,
@@ -72,11 +75,13 @@ export function Today({
   const { open } = useNav()
   const backup = useBackupDue(goals, current)
   const sunday = useSundayReview(day)
+  const { entries } = useEntries()
   const goal = goalFor(goals, day)
   if (!goal) return null
 
   const number = goalDayNumber(goal.startDate, day)
   const coming = activeGoal(goals)
+  const sealed = stampsFor(entries ?? [], goal.id).length
   const progress =
     number < 1
       ? `28 günün ${formatDay(goal.startDate)} günü başlıyor`
@@ -86,6 +91,8 @@ export function Today({
 
   return (
     <div onInput={() => (lastTouched.current = Date.now())} onClick={() => (lastTouched.current = Date.now())}>
+      <div className="relative isolate -mx-5 -mt-[max(2rem,env(safe-area-inset-top))] px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-26">
+      <Scene stars={sealed} />
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl leading-tight">{formatDay(day)}</h1>
@@ -95,6 +102,7 @@ export function Today({
           Zorlanıyorum
         </button>
       </header>
+      </div>
 
       {current !== day && (
         <div className="mt-6 rounded-2xl bg-wash p-4">
@@ -111,7 +119,7 @@ export function Today({
         <FinishCard goal={goal} lastDay={number === GOAL_DAYS} onFinalReview={onFinalReview} />
       )}
 
-      <div role="group" aria-label="Günün bölümü" className="mt-5 flex rounded-xl bg-wash p-1">
+      <div role="group" aria-label="Günün bölümü" className="flex rounded-xl bg-wash p-1">
         {(['morning', 'evening'] as const).map((p) => (
           <button
             key={p}
@@ -129,11 +137,18 @@ export function Today({
 
       <DayPages
         key={`${day} ${goal.id}`}
-        day={day} goal={goal} number={number} late={clock === 'evening' || current !== day} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal} onGoalChange={onGoalChange} onFinalReview={onFinalReview}
+        day={day} goal={goal} nextGoal={goalOn(goals, addDays(day, 1))} number={number} late={clock === 'evening' || current !== day} phase={phase} onPhase={setPhase} onEditGoal={onEditGoal} onGoalChange={onGoalChange} onFinalReview={onFinalReview}
         reminders={{ backup, sunday, onBackup, onReview }}
       />
     </div>
   )
+}
+
+/** The goal whose 28 days cover this day, if any does. */
+function goalOn(goals: Goal[], day: DayKey): Goal | null {
+  const goal = goalFor(goals, day)
+  const number = goal ? goalDayNumber(goal.startDate, day) : 0
+  return number >= 1 && number <= GOAL_DAYS ? goal : null
 }
 
 /** What to say about backing up, or null when nothing is due. */
@@ -161,13 +176,15 @@ function useSundayReview(day: DayKey): boolean {
 }
 
 function DayPages({
-  day, goal, number, late, phase, onPhase, onEditGoal, onGoalChange, onFinalReview, reminders,
+  day, goal, nextGoal, number, late, phase, onPhase, onEditGoal, onGoalChange, onFinalReview, reminders,
 }: {
-  day: DayKey; goal: Goal; number: number; late: boolean; phase: Phase; onPhase: (p: Phase) => void
+  day: DayKey; goal: Goal; nextGoal: Goal | null; number: number; late: boolean; phase: Phase; onPhase: (p: Phase) => void
   onEditGoal: () => void; onGoalChange: () => void; onFinalReview: () => void; reminders: Reminders
 }) {
   const store = useStore()
   const { entry, change, status, retry } = useEntry(day, goal.id)
+  const tomorrow = addDays(day, 1)
+  const next = useEntry(tomorrow, nextGoal?.id ?? goal.id)
   const [others, setOthers] = useState<Entry[]>([])
   // "Yaptım" answers the first evening question.
   const [justDid, setJustDid] = useState<'quick' | 'full' | null>(null)
@@ -189,6 +206,7 @@ function DayPages({
   const small = store.all.filter((r) => r.date === day && (r.type === 'check' || (r.type === 'mission' && r.done))).length
   const back = goal.status === 'active' && number >= 1 && (number > 1 || stamps.length > 0) && number < GOAL_DAYS && entry.did === null && hasBeenAway(others, store.all, day)
   const evening = phase === 'evening'
+  const closed = evening && asking === 'closed' && entry.did !== null
 
   return (
     <div className="mt-5">
@@ -224,12 +242,20 @@ function DayPages({
         />
       )}
       <SaveStatus status={status} retry={retry} />
-      {(entry.action.trim() || entry.did !== null) && !(evening && asking === 'open') && <WidgetLink news={widgetNews(goal, day, entry, stamps.length)} />}
+      {(entry.action.trim() || entry.did !== null) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
+        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry)} />
+      )}
+      {closed && late && nextGoal && next.entry && next.entry.did === null && (
+        <div className="mt-4">
+          <TomorrowCard day={day} today={entry} entry={next.entry} change={next.change} others={others} quiet={entry.did === 'no'} />
+          {next.status === 'failed' && <SaveStatus status={next.status} retry={next.retry} />}
+        </div>
+      )}
       {evening && asking === 'open' ? null : back || (evening && asking === 'first') ? (
         <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
       ) : (
         <>
-          <TodayExtras day={day} goal={goal} entries={others} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
+          <TodayExtras day={day} goal={goal} entries={others.filter((e) => e.date < day)} evening={evening} light={evening && entry.did === 'no'} reminders={reminders} />
           {(evening || stamps.length === 0) && <div className="mt-4"><StampCard stamps={stamps} earlier={others.filter((e) => e.goalId !== goal.id && isStamped(e)).length} /></div>}
         </>
       )}

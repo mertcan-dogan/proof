@@ -17,7 +17,7 @@ journals.
 ## What is in it
 
 - **Bugün** (Today): one small step in the morning, four short questions in the
-  evening, this week's target and today's habits.
+  evening, tomorrow's step chosen the night before, this week's target and today's habits.
 - **Alışkanlık** (Habits): habits to build or leave behind. Each grows a plant
   that never wilts.
 - **Gelişim** (Growth): character missions, tools for weighing thoughts, if-then
@@ -33,7 +33,8 @@ Only Today is needed. Everything else is optional.
 1. In the app: **İlerleme > Yedekleme > Yedek dosyası oluştur**.
 2. On iPhone choose **Dosyalar'a Kaydet** (Save to Files) and pick iCloud Drive.
 
-The app reminds you when 7 days have passed. The file is not encrypted, so
+The weekly review ends with the same button, and the app reminds you when 7 days
+have passed. The file is not encrypted, so
 anyone who opens it can read it. It holds everything in the app. *Okunabilir
 kopya al* makes a text file for reading only; it cannot be restored. Never add it to this project folder's code.
 
@@ -75,5 +76,7 @@ güncelle**. Your entries are kept.
 - `src/lib/records.ts` defines habits, missions, thoughts and the rest. New
   fields need a default, because records already on the phone lack them. A new
   kind needs a new backup format number.
+- `src/widget/scriptable.js` is the widget and reminder script. When it changes, raise
+  `CODE_VERSION` in `src/lib/widget.ts` so the app offers the new code.
 - `src/content/` holds the traits, missions, questions and courses.
 - `src/lib/backup.ts` defines and checks the backup file format.

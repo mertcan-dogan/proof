@@ -3,7 +3,7 @@ import { Button } from '../components/ui'
 import { useNav } from '../lib/nav'
 
 const parts = [
-  ['Bugün', 'Sabah tek bir küçük adım seç. Yapınca “Yaptım!” de. Akşam dört kısa soruyla günü mühürle.'],
+  ['Bugün', 'Sabah tek bir küçük adım seç. Yapınca “Yaptım!” de. Akşam dört kısa soruyla günü mühürle. Üstteki manzara saate göre değişir: alışkanlıkların tepede büyür, akşamları her mührün bir yıldız olur.'],
   ['Alışkanlık', 'Tekrar etmek istediğin küçük şeyler. Her yaptığında çiçeğin büyür, ara verince solmaz.'],
   ['Gelişim', 'Karakter görevleri, düşünce araçları ve yönünü bulmana yardım eden sayfalar. Hepsini kullanman gerekmez.'],
   ['Geçmiş', 'Eski günlerin, arama ve haftalık değerlendirme.'],
@@ -32,7 +32,7 @@ export function Guide() {
         <ul className="mt-2 list-disc space-y-2 pl-5">
           <li>Sabah bir dakika: adımını seç.</li>
           <li>Gün içinde: yapınca işaretle.</li>
-          <li>Akşam iki dakika: günü mühürle.</li>
+          <li>Akşam iki dakika: günü mühürle, istersen yarının adımını seç.</li>
         </ul>
         <p className="mt-3 text-soft">Geri kalan her şey isteğe bağlı. Haftada bir yeni şey eklemek yeterli.</p>
       </Card>

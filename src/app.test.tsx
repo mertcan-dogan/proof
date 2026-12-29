@@ -151,6 +151,33 @@ describe('today', () => {
     expect(screen.getByRole('heading', { name: 'Engel ortaya çıktı mı?' })).toBeTruthy()
   })
 
+  it('lets tomorrow be chosen in the evening, so the morning only begins', async () => {
+    const user = userEvent.setup()
+    const g = (await getActiveGoal())!
+    await saveEntry('2027-01-05', g.id, { action: 'Bir paragraf yaz', whenWhere: 'Masada', did: 'yes' })
+    setClock('2027-01-05T20:00:00Z')
+    render(<App />)
+    expect(await screen.findByText('Yarının adımı ne olsun?')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Bir paragraf yaz' }))
+    expect(await screen.findByText('Yarının adımı hazır')).toBeTruthy()
+    await waitFor(async () => expect(await getEntry('2027-01-06')).toMatchObject({ action: 'Bir paragraf yaz', whenWhere: 'Masada', did: null, goalId: g.id }))
+    cleanup()
+
+    setClock('2027-01-06T08:00:00Z')
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'Yaptım!' })).toBeTruthy()
+    expect(screen.getByText('28 günün 3. günü')).toBeTruthy()
+  })
+
+  it('asks for no step after the last of the 28 days', async () => {
+    const g = (await getActiveGoal())!
+    await saveEntry('2027-01-31', g.id, { action: 'Yaz', did: 'yes' })
+    setClock('2027-01-31T20:00:00Z')
+    render(<App />)
+    expect(await screen.findByText('Bugün yazan biriydin.')).toBeTruthy()
+    expect(screen.queryByText('Yarının adımı ne olsun?')).toBeNull()
+  })
+
   it('never turns a line from a "Hayır" evening into a stamp or a proof', async () => {
     const user = userEvent.setup()
     setClock('2027-01-06T20:00:00Z')

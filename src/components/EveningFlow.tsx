@@ -5,7 +5,7 @@ import type { EntryFields, Goal } from '../lib/types'
 import { PlanLine } from './DayFields'
 import { Face } from './icons'
 import { Moods } from './Moods'
-import { Stamp } from './Stamp'
+import { Stamp, onInk } from './Stamp'
 import { Button, Choice, Field } from './ui'
 
 const LAST = 3
@@ -223,7 +223,8 @@ function Closed({
     ['Notlar', entry.notes.trim(), LAST],
   ]
   return (
-    <section className="rounded-2xl bg-raised p-5 text-center shadow-card">
+    <section className="overflow-hidden rounded-2xl bg-raised px-5 pb-5 text-center shadow-card">
+      <div className={`-mx-5 px-5 ${count > 0 ? 'pt-7 pb-6' : 'pt-2'}`} style={count > 0 ? onInk(Math.floor(stampNumber / 7)) : undefined}>
       {count > 0 && (
         <div className="relative mx-auto mt-2 size-36">
           {pressed && <span aria-hidden className="only-moving absolute inset-0 animate-ripple rounded-full border-4 border-pen" />}
@@ -242,6 +243,13 @@ function Closed({
             ? `Bu ${count}. mührün ve bir sıra daha doldu!`
             : `Bu ${count}. mührün.${proofOf(entry) ? ' Kanıtı aşağıda.' : ''}`}
       </p>
+      {count > 0 && (
+        <p className="mt-4 flex justify-center gap-2">
+          {Array.from({ length: 7 }, (_, i) => <span key={i} aria-hidden className={`size-2.5 rounded-full ${i <= stampNumber % 7 ? 'bg-pen' : 'bg-rule'}`} />)}
+          <span className="sr-only">Bu sırada 7 mühürden {stampNumber % 7 + 1} tanesi dolu.</span>
+        </p>
+      )}
+      </div>
 
       {askMood && (
         <div className="mt-5">
@@ -250,7 +258,7 @@ function Closed({
         </div>
       )}
 
-      <ul className="mt-5 divide-y divide-rule border-t border-rule text-left">
+      <ul className="mt-3 divide-y divide-rule text-left">
         {rows.filter(([, value]) => all || value).map(([label, value, step]) => (
           <li key={label}>
             <button type="button" onClick={() => onFix(step)} className="flex min-h-13 w-full items-center justify-between gap-4 py-3 text-left">
