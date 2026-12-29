@@ -6,8 +6,11 @@ import { Button, Field } from './ui'
 const said = (f: Fetched) =>
   f === 'other' ? 'Panodaki metin kısayoldan gelmemiş. Kısayolu çalıştırıp yeniden dene.'
   : f === 'empty' ? 'Kısayol çalıştı ama içinden sayı çıkmadı.'
-  : f.days === 0 ? 'Uyku geldi ama hangi güne ait olduğu belli değil.'
-  : `${f.days} günün bilgisi alındı.${f.sleepUnclear ? ' Uykunun günü belli olmadığı için o eklenmedi.' : ''}`
+  : [
+      f.days > 0 && `${f.days} günün bilgisi alındı.`,
+      f.sleepUnclear && 'Uykunun günü belli olmadığı için o eklenmedi.',
+      f.skipped.length > 0 && `Okunamayan: ${f.skipped.join(', ')}. Kısayolda bu sayının değeri ve günü aynı aramadan gelmeli.`,
+    ].filter(Boolean).join(' ')
 
 /** Two taps: run the shortcut, then bring in what it copied. */
 export function WatchFetch({ quiet, onUnclear }: { quiet?: boolean; onUnclear?: (unclear: boolean) => void }) {
@@ -34,7 +37,7 @@ export function WatchFetch({ quiet, onUnclear }: { quiet?: boolean; onUnclear?: 
       {ran ? (
         <>
           <Button wide onClick={paste}>Geleni yapıştır</Button>
-          <div className="mt-1 flex justify-between gap-4">{run}{!byHand && <button type="button" onClick={() => setRan(false)} className="min-h-12 text-soft">Vazgeç</button>}</div>
+          <div className="mt-1 flex justify-between gap-4">{run}<button type="button" onClick={() => { setRan(false); setByHand(false) }} className="min-h-12 text-soft">Vazgeç</button></div>
         </>
       ) : <div className="flex flex-wrap items-center justify-between gap-x-6">{run}{!quiet && <Button kind="quiet" onClick={paste}>Geleni yapıştır</Button>}</div>}
       {byHand && (

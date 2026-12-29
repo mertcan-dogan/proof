@@ -1,4 +1,4 @@
-import { addDays, isDayKey, type DayKey } from './dates'
+import { addDays, isDayKey, journalDay, type DayKey } from './dates'
 import type { Fields, RecordOf } from './records'
 
 /** The iPhone shortcut that reads Apple Health goes by this name. */
@@ -48,6 +48,7 @@ export const nameTaken = (name: string, metrics: Metric[]) =>
 
 /** "8.234 adım", "8,234" and "8234.0" are all the same number of steps. */
 export function readNumber(text: string): number | null {
+  if (/^\s*[-−]/.test(text)) return null
   const found = /\d[\d.,\s\u00a0\u202f]*/.exec(text)?.[0].replace(/[\s\u00a0\u202f]/g, '').replace(/[.,]$/, '')
   if (!found) return null
   const n = Number(/^\d{1,3}([.,]\d{3})+$/.test(found) ? found.replace(/[.,]/g, '') : found.replace(/[.,](?=.*[.,])/g, '').replace(',', '.'))
@@ -100,9 +101,12 @@ const APART = 180
 function nights(sleeps: { from: number; to: number }[], firstAt: number): Record<DayKey, number> {
   const out: Record<DayKey, number> = {}
   let night: { from: number; to: number; minutes: number } | null = null
+  let cut = ''
   const close = () => {
-    // The shortcut looks back to a midnight. A night already begun by then arrives without its start.
-    if (night && !(night.from === firstAt && night.from % 1440 < 60)) out[dayAt(night.to)] = (out[dayAt(night.to)] ?? 0) + night.minutes
+    if (!night) return
+    // The shortcut looks back to a midnight. A night already begun by then arrives without its start, and a nap must not stand for it.
+    if (night.from === firstAt && night.from % 1440 < 60) cut = dayAt(night.to)
+    if (dayAt(night.to) !== cut) out[dayAt(night.to)] = (out[dayAt(night.to)] ?? 0) + night.minutes
   }
   for (const s of sleeps.toSorted((a, b) => a.from - b.from)) {
     if (!night || s.from - night.to > APART) { close(); night = { ...s, minutes: s.to - s.from } }
@@ -117,49 +121,77 @@ export interface WatchNews {
   days: Record<DayKey, Record<string, number>>
   /** Sleep came, but not when it was or how long. */
   sleepUnclear: boolean
+  /** Names of numbers that came, but whose lines do not match up. */
+  skipped: string[]
 }
 
 /** Reads what the shortcut copied. Null when it is some other text. */
 export function readWatch(text: string, metrics: Metric[], today: DayKey): WatchNews | null {
-  const wanted = metrics.filter((m) => m.id !== 'sleep').map((m) => ({ id: m.id, value: headingOf(m), day: `${headingOf(m)} GÜNÜ` }))
+  const wanted = metrics.filter((m) => m.id !== 'sleep').map((m) => ({ id: m.id, name: m.name, value: headingOf(m), day: `${headingOf(m)} GÜNÜ` }))
   const headings = new Set<string>([...wanted.flatMap((w) => [w.value, w.day]), ...SLEEP])
   const found = new Map<string, string[]>()
   let part: string | null = null
   for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
     const name = upper(line).replace(/:$/, '')
     if (headings.has(name)) found.set((part = name), [])
-    else if (line && part) found.get(part)!.push(line)
+    else if (line && part) {
+      // A line that belongs to something Proof does not follow ends the part above it, and does not spoil it.
+      if (part === 'UYKU' || (part.endsWith(' GÜNÜ') ? readMoment(line) : /\d/.test(line))) found.get(part)!.push(line)
+      else part = null
+    }
   }
   if (!found.size) return null
   const of = (p: string) => found.get(p) ?? []
 
   const days: WatchNews['days'] = {}
+  const skipped: string[] = []
   const put = (day: DayKey, id: string, value: number) => {
     // Past midnight the phone is already in tomorrow.
     if (day <= addDays(today, 1) && value >= 0 && value <= 1e7) (days[day] ??= {})[id] = value
   }
   for (const w of wanted) {
     const when = of(w.day)
-    if (when.length === of(w.value).length) of(w.value).forEach((raw, i) => {
+    if (when.length !== of(w.value).length) { skipped.push(w.name); continue }
+    // Of several on one day the latest counts, whatever order they come in.
+    of(w.value).flatMap((raw, i) => {
       const value = readNumber(raw), at = readMoment(when[i]!)
-      if (value !== null && at) put(at.day, w.id, value)
-    })
+      return value !== null && at ? [{ value, ...at }] : []
+    }).sort((a, b) => a.at - b.at).forEach(({ day, value }) => put(day, w.id, value))
   }
 
   const [stages, lengths, starts] = SLEEP.map(of) as [string[], string[], string[]]
   const parts = stages.map((stage, i) => ({ stage, from: readMoment(starts[i] ?? '')?.at, minutes: readLength(lengths[i] ?? '') }))
-  const clear = parts.every((p) => p.from !== undefined && p.minutes !== null) && starts.length === stages.length && lengths.length === stages.length
-  if (clear) {
-    const sleeps = parts.filter((p) => !awake.test(p.stage)).map((p) => ({ from: p.from!, to: p.from! + p.minutes! }))
+  const read = starts.length === stages.length && lengths.length === stages.length ? parts.filter((p) => p.from !== undefined && p.minutes !== null) : []
+  if (read.length) {
+    const sleeps = read.filter((p) => !awake.test(p.stage)).map((p) => ({ from: p.from!, to: p.from! + p.minutes! }))
     for (const [day, minutes] of Object.entries(nights(sleeps, Math.min(...sleeps.map((s) => s.from))))) put(day, 'sleep', minutes)
   }
-  return { days, sleepUnclear: stages.length > 0 && !clear }
+  const lost = stages.length > 0 && !read.length
+  // Without its days or lengths the shortcut lacks a line. With them, something in the lines went wrong.
+  const sleepUnclear = lost && (!starts.length || !lengths.length)
+  if (lost && !sleepUnclear) skipped.push(metrics.find((m) => m.id === 'sleep')?.name ?? 'Uyku')
+  return { days, sleepUnclear, skipped }
 }
 
-/** How the mood was on the days with more of something, and with less. Null while there is too little to say. */
+/** Steps go on being walked until the day is over, so a day last read on that day may be missing some. */
+export const isWhole = (id: string, d: RecordOf<'watch'>) => id !== 'steps' || journalDay(new Date(d.updatedAt)) > d.date
+
+/** What a number usually is, over the days that are complete. */
+export function averageOf(id: string, days: RecordOf<'watch'>[]) {
+  const values = days.flatMap((d) => (d.values[id] !== undefined && isWhole(id, d) ? [d.values[id]] : []))
+  return values.length ? { value: values.reduce((a, b) => a + b, 0) / values.length, count: values.length, low: Math.min(...values), high: Math.max(...values) } : null
+}
+
+/** Days needed on each side before the mood is compared. */
+const SIDE = 4
+
+/** How the mood was on the days above and below the middle. Days right on it are on neither side. Null while there is too little to say. */
 export function moodWith(id: string, days: RecordOf<'watch'>[], moods: Map<DayKey, number>) {
-  const both = days.flatMap((d) => (d.values[id] !== undefined && moods.has(d.date) ? [{ value: d.values[id], mood: moods.get(d.date)! }] : [])).sort((a, b) => a.value - b.value)
+  const both = days.flatMap((d) => (d.values[id] !== undefined && isWhole(id, d) && moods.has(d.date) ? [{ value: d.values[id], mood: moods.get(d.date)! }] : [])).sort((a, b) => a.value - b.value)
   if (both.length < 10) return null
-  const half = Math.floor(both.length / 2), mean = (list: typeof both) => list.reduce((n, d) => n + d.mood, 0) / list.length
-  return { less: mean(both.slice(0, half)), more: mean(both.slice(-half)), days: both.length }
+  const half = both.length / 2, middle = (both[Math.ceil(half) - 1]!.value + both[Math.floor(half)]!.value) / 2
+  const low = both.filter((d) => d.value < middle), high = both.filter((d) => d.value > middle)
+  if (low.length < SIDE || high.length < SIDE) return null
+  const mean = (list: typeof both) => list.reduce((n, d) => n + d.mood, 0) / list.length
+  return { less: mean(low), more: mean(high), days: low.length + high.length }
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { LineChart } from '../components/charts'
 import { Card, Page } from '../components/Page'
 import { Button, Choice, Confirm, Field, Fold } from '../components/ui'
@@ -8,7 +8,7 @@ import { useStore } from '../lib/store'
 import { useEntries } from '../lib/useEntries'
 import { useToday } from '../lib/useToday'
 import { useWatch } from '../lib/useWatch'
-import { headingOf, isOwn, moodWith, nameTaken, readNumber, show, SHORTCUT, template, type Metric } from '../lib/watch'
+import { averageOf, headingOf, isOwn, moodWith, nameTaken, readNumber, show, SHORTCUT, template, type Metric } from '../lib/watch'
 
 const En = ({ children }: { children: string }) => <strong lang="en">{children}</strong>
 const one = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -50,13 +50,16 @@ export function WatchPage() {
 
 function MetricCard({ metric: m, range, today, moods }: { metric: Metric; range: number; today: DayKey; moods: Map<DayKey, number> }) {
   const { days, put } = useWatch()
-  const from = addDays(today, 1 - range)
+  // With only a few days so far the line starts at the first of them, and fills the width.
+  const first = days.find((d) => d.values[m.id] !== undefined)?.date
+  const edge = addDays(today, 1 - range), from = first && first > edge && first < today ? first : edge
   const by = new Map(days.map((d) => [d.date, d.values[m.id]]))
-  const values = Array.from({ length: range }, (_, i) => by.get(addDays(from, i)) ?? null)
+  const values = Array.from({ length: range }, (_, i) => i).filter((i) => addDays(from, i) <= today).map((i) => by.get(addDays(from, i)) ?? null)
   const known = values.filter((v) => v !== null)
   const last = days.findLast((d) => d.values[m.id] !== undefined && d.date <= today)
   const own = isOwn(m)
-  if (!known.length && !own) return null
+  if (!last && !own) return null
+  const average = averageOf(m.id, days.filter((d) => d.date >= from && d.date <= today))
   const low = Math.min(...known, ...(m.target !== null ? [m.target] : [])), high = Math.max(...known, ...(m.target !== null ? [m.target] : []))
   const room = Math.max((high - low) * 0.15, high * 0.02, 1)
   const mood = moodWith(m.id, days, moods)
@@ -64,14 +67,15 @@ function MetricCard({ metric: m, range, today, moods }: { metric: Metric; range:
     <Card>
       <h2 className="font-serif text-2xl break-words">{m.name}</h2>
       {last && (
-        <p className="mt-1"><span className="font-serif text-4xl">{show(m, last.values[m.id]!)}</span> <span className="text-soft">{last.date === today ? 'bugün' : dayParts(last.date).date}</span></p>
+        <p className="mt-1"><span className="font-serif text-4xl">{show(m, last.values[m.id]!)}</span> <span className="text-soft">{last.date === today ? (m.id === 'steps' ? 'bugün, son getirdiğinde' : 'bugün') : dayParts(last.date).date}</span></p>
       )}
-      {known.length > 0 && (
-        <p className="text-soft">{known.length} günün ortalaması {show(m, known.reduce((a, b) => a + b, 0) / known.length)}{m.target !== null && `, hedefin ${m.aim === 'least' ? 'en az' : 'en çok'} ${show(m, m.target)}`}</p>
-      )}
+      {average && <p className="text-soft">{average.count} {m.id === 'steps' ? 'tam günün' : 'günün'} ortalaması {show(m, average.value)}</p>}
+      {m.target !== null && <p className="text-soft">Hedefin {m.aim === 'least' ? 'en az' : 'en çok'} {show(m, m.target)}</p>}
+      {last && !known.length && <p className="text-soft">Son {range} günde yeni sayı gelmedi.</p>}
       {known.length > 1 && (
         <div className="mt-4">
           <LineChart values={values} min={Math.max(0, low - room)} max={high + room} goal={m.target} label={`${m.name}, son ${range} gün: en az ${show(m, Math.min(...known))}, en çok ${show(m, Math.max(...known))}`} start={dayParts(from).date} end="Bugün" />
+          {average && average.high > average.low && <p className="mt-2 text-sm text-soft">En düşük {show(m, average.low)}, en yüksek {show(m, average.high)}</p>}
         </div>
       )}
       {own && <div className="mt-4"><NumberBox key={today} label={`Bugünkü ${m.name.toLocaleLowerCase('tr')}`} unit={m.unit} value={by.get(today) ?? null} onChange={(v) => put(today, m.id, v)} /></div>}
@@ -91,6 +95,8 @@ function MetricCard({ metric: m, range, today, moods }: { metric: Metric; range:
 /** A number typed by hand. Kept as soon as it can be read; emptied, it is taken away. */
 function NumberBox({ label, unit, value, onChange }: { label: string; unit?: string; value: number | null; onChange: (value: number | null) => void }) {
   const [text, setText] = useState(value === null ? '' : String(value).replace('.', ','))
+  // The shortcut may bring the same number while the box is open.
+  useEffect(() => { setText((t) => ((t.trim() ? readNumber(t) : null) === value ? t : value === null ? '' : String(value).replace('.', ','))) }, [value])
   const bad = text.trim() !== '' && (readNumber(text) === null || readNumber(text)! > 1e7)
   return (
     <label className="block">
@@ -158,11 +164,11 @@ function Arrange({ onBack }: { onBack: () => void }) {
           <Tick on={m.today} onChange={(today) => metric(m.id, { today })}>Bugün’de göster</Tick>
           {m.today && <Tick on={m.big} onChange={(big) => metric(m.id, { big })}>Büyük göster</Tick>}
           <div className="mt-2 space-y-4">
-            <NumberBox label="Hedefim (isteğe bağlı)" unit={m.id === 'sleep' ? 'saat' : m.unit} value={m.target === null ? null : m.id === 'sleep' ? Math.round((m.target / 60) * 100) / 100 : m.target} onChange={(v) => metric(m.id, { target: v === null ? null : m.id === 'sleep' ? Math.min(v * 60, 1440) : v })} />
+            <NumberBox label="Hedefim (isteğe bağlı)" unit={m.id === 'sleep' ? `saat${m.target === null ? '' : ` (${show(m, m.target)})`}` : m.unit} value={m.target === null ? null : m.id === 'sleep' ? Math.round((m.target / 60) * 100) / 100 : m.target} onChange={(v) => metric(m.id, { target: v === null ? null : m.id === 'sleep' ? Math.min(v * 60, 1440) : v })} />
             {m.target !== null && (
               <>
                 <Choice label="Bu hedef" value={m.aim} options={[{ value: 'least', label: 'En az' }, { value: 'most', label: 'En çok' }]} onChange={(aim) => metric(m.id, { aim })} />
-                {habits.length > 0 && (
+                {habits.length > 0 && settings.card && m.today && (
                   <label className="block">
                     <span className="font-medium">Hedefe ulaşınca işaretlemeyi öner</span>
                     <select value={habits.some((h) => h.id === m.habitId) ? m.habitId : ''} onChange={(e) => metric(m.id, { habitId: e.target.value })} className="mt-2 min-h-12 w-full rounded-xl border border-edge bg-paper px-3 text-base">

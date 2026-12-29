@@ -7,6 +7,7 @@ import { FinishCard } from '../components/FinishCard'
 import { Moon, Sun } from '../components/icons'
 import { MorningPlan } from '../components/MorningPlan'
 import { HabitsCard, TodayExtras, type Reminders } from '../components/TodayExtras'
+import { WatchCard } from '../components/WatchCard'
 import { Scene } from '../components/Scene'
 import { StampCard } from '../components/Stamp'
 import { RunningNote } from '../components/RunningNote'
@@ -284,7 +285,7 @@ function DayPages({
         </div>
       )}
       {evening && asking === 'open' ? null : back || (evening && asking === 'first') ? (
-        <div className="mt-4"><HabitsCard day={day} evening={evening} /></div>
+        <div className="mt-4 space-y-4"><WatchCard day={day} place="top" /><HabitsCard day={day} evening={evening} /><WatchCard day={day} place="bottom" /></div>
       ) : (
         <>
           <TodayExtras

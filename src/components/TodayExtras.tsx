@@ -91,11 +91,12 @@ export function TodayExtras({ day, goal, entries, evening, closed, light, calm, 
       {!(closed && ticked) && <HabitsCard day={day} evening={evening} />}
       {tomorrow}
       {!closed && rows}
-      {!closed && <WatchCard day={day} place="bottom" />}
+      {/* The card was asked for, so it is never folded away. */}
+      {closed ? <WatchCard day={day} /> : <WatchCard day={day} place="bottom" />}
 
       {!light && !calm && <Suggestion day={day} goal={goal} entries={entries} reminders={reminders} />}
 
-      {evening && <More>{target}{closed && <WatchCard day={day} />}{closed && rows}{closed && ticked && <HabitsCard day={day} evening />}<EveningCard day={day} /></More>}
+      {evening && <More>{target}{closed && rows}{closed && ticked && <HabitsCard day={day} evening />}<EveningCard day={day} /></More>}
     </div>
   )
 }

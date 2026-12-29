@@ -102,7 +102,7 @@ export function readableJournal({ goals, entries, reviews, records }: JournalDat
   section('İYİ GİDEN ŞEYLER', byDate(ofKind(records, 'good').filter((g) => g.items.some((t) => t.trim()))), (g) => out.push(`${formatFullDay(g.date)}: ${g.items.map((t) => t.trim()).filter(Boolean).join(' / ')}`))
   section('CEVAPLARIM', byDate(ofKind(records, 'answer').filter((a) => a.text.trim())), (a) => out.push(`${formatFullDay(a.date)}, ${a.question}`, a.text))
   section('YOLCULUK NOTLARIM', ofKind(records, 'course'), (c) => { for (const d of c.days) out.push(`- ${formatFullDay(d.date)}: ${d.text}`) })
-  section('SAATİMDEN', byDate(ofKind(records, 'watch')), (w) => out.push(`${formatFullDay(w.date)}: ${metricsOf(ofKind(records, 'watchset')[0]).filter((m) => w.values[m.id] !== undefined).map((m) => `${m.name} ${show(m, w.values[m.id]!)}`).join(', ')}`))
+  section('SAATİMDEN', byDate(ofKind(records, 'watch').filter((w) => Object.keys(w.values).length > 0)), (w) => out.push(`${formatFullDay(w.date)}: ${metricsOf(ofKind(records, 'watchset')[0]).filter((m) => w.values[m.id] !== undefined).map((m) => `${m.name} ${show(m, w.values[m.id]!)}`).join(', ')}`))
   section('PUSULAM', byDate(ofKind(records, 'compass').filter((c) => c.done)), (c) => {
     out.push(formatFullDay(c.date), areas.map(([id, name]) => `${name}: ${c.scores[id] ?? '-'}`).join(', '))
     line('İlgi isteyen', areas.find(([id]) => id === c.area)?.[1])

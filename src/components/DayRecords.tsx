@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import type { DayKey } from '../lib/dates'
 import { traitOf } from '../content/traits'
 import { useStore } from '../lib/store'
+import { useWatch } from '../lib/useWatch'
+import { show } from '../lib/watch'
 import { HabitList, habitsFor } from './HabitList'
 import { Card } from './Page'
 
@@ -22,7 +24,10 @@ export function DayRecords({ day }: { day: DayKey }) {
     ...store.of('course').flatMap((c) => c.days.filter((d) => d.date === day).map((d) => ['Yolculuk notum', d.text] as [string, ReactNode])),
     ...store.of('session').filter((s) => s.date === day).map((s) => ['Odak süresi', `${s.minutes} dakika${s.label ? `, ${s.label}` : ''}`] as [string, ReactNode]),
   ]
-  if (!habits.length && !notes.length) return null
+  const { settings, days } = useWatch()
+  const values = days.find((d) => d.date === day)?.values ?? {}
+  const numbers = settings.metrics.filter((m) => values[m.id] !== undefined)
+  if (!habits.length && !notes.length && !numbers.length) return null
   return (
     <Card>
       <h2 className="font-serif text-2xl">O gün başka neler vardı?</h2>
@@ -32,6 +37,11 @@ export function DayRecords({ day }: { day: DayKey }) {
           {notes.map(([label, text], i) => (
             <div key={i}><dt className="text-sm text-soft">{label}</dt><dd className="font-serif text-lg break-words whitespace-pre-wrap">{text}</dd></div>
           ))}
+        </dl>
+      )}
+      {numbers.length > 0 && (
+        <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
+          {numbers.map((m) => <div key={m.id} className="min-w-0"><dt className="text-sm break-words text-soft">{m.name}</dt><dd className="font-serif text-xl">{show(m, values[m.id]!)}</dd></div>)}
         </dl>
       )}
     </Card>

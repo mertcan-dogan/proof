@@ -109,7 +109,7 @@ export function Choice<T extends string | number | boolean>({
 }) {
   const id = useId()
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="mb-3 font-medium">{label}</legend>
       <div className={`flex gap-2 ${stacked ? 'flex-col' : ''}`}>
         {options.map((o) => (

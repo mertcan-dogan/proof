@@ -2,6 +2,8 @@ import { addDays, goalEnd, isSunday, journalDay, weekOf, type DayKey } from '../
 import { tally } from '../lib/habits'
 import { useNav } from '../lib/nav'
 import { useStore } from '../lib/store'
+import { averageOf, show } from '../lib/watch'
+import { useWatch } from '../lib/useWatch'
 import type { Goal } from '../lib/types'
 import { targetFor, targetId } from './Target'
 import { Card } from './Page'
@@ -33,7 +35,12 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
   const aimed = targetFor(store.of('target'), goal.id, to)
   const movable = (to === thisWeek || (week === thisWeek && isSunday(journalDay()))) && !aimed && target?.goalId === goal.id && to < goalEnd(goal.startDate)
   const others = counts.filter(([, n]) => n > 0)
-  if (!habits.length && !missions.length && !others.length && !target) return null
+  const { settings, days } = useWatch()
+  const numbers = settings.metrics.flatMap((m) => {
+    const mean = averageOf(m.id, days.filter(within))
+    return mean ? [{ m, ...mean }] : []
+  })
+  if (!habits.length && !missions.length && !others.length && !target && !numbers.length) return null
   return (
     <Card className="mt-4">
       {target && (
@@ -63,6 +70,16 @@ export function WeekRecords({ week, goal }: { week: DayKey; goal: Goal }) {
         </div>
       )}
       {others.length > 0 && <p className="mt-5 text-soft first:mt-0">{others.map(([name, n]) => `${n} ${name}`).join(', ')}</p>}
+      {numbers.length > 0 && (
+        <div className="mt-5 first:mt-0">
+          <h3 className="text-soft">Saatinden, günlük ortalama</h3>
+          <ul className="space-y-1">
+            {numbers.map(({ m, value, count }) => (
+              <li key={m.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{m.name}</span><span className="shrink-0 text-soft">{show(m, value)}{count < 7 && ` (${count} gün)`}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
       {missions.length + others.length > 0 && <Button kind="quiet" onClick={() => open('badges')}>Rozetlerime bak</Button>}
     </Card>
   )

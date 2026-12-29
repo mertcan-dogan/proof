@@ -1,17 +1,19 @@
 import { useState } from 'react'
-import { journalDay, type DayKey } from './dates'
+import { addDays, journalDay, type DayKey } from './dates'
 import type { Fields } from './records'
 import { useStore } from './store'
-import { readWatch, settingsOf, type Metric, type Settings } from './watch'
+import { isWhole, readWatch, settingsOf, type Metric, type Settings } from './watch'
 
-export type Fetched = { days: number; sleepUnclear: boolean } | 'other' | 'empty'
+export type Fetched = { days: number; sleepUnclear: boolean; skipped: string[] } | 'other' | 'empty'
 
 /** What the watch said, how it is shown, and the ways to change both. */
 export function useWatch() {
   const store = useStore()
   const saved = store.of('watchset')[0]
   const settings = settingsOf(saved)
-  const days = store.of('watch').sort((a, b) => a.date.localeCompare(b.date))
+  const all = store.of('watch')
+  // A day whose numbers were all taken away says nothing.
+  const days = all.filter((d) => Object.keys(d.values).length > 0).sort((a, b) => a.date.localeCompare(b.date))
 
   const set = (changes: Partial<Settings>) => {
     const next = { ...settings, ...changes }
@@ -19,7 +21,7 @@ export function useWatch() {
     else store.add('watchset', next, { id: 'watch-settings' })
   }
   const write = (day: DayKey, values: Record<string, number>) => {
-    const before = days.find((d) => d.date === day)
+    const before = all.find((d) => d.date === day)
     if (before) store.patch(before, { values })
     else store.add('watch', { values }, { id: `watch:${day}`, date: day })
   }
@@ -36,14 +38,17 @@ export function useWatch() {
       const news = readWatch(text, settings.metrics, journalDay())
       if (!news) return 'other'
       const found = Object.entries(news.days)
+      const edge = (id: string) => addDays(found.filter(([, v]) => v[id] !== undefined).map(([day]) => day).sort()[0]!, 1)
       for (const [day, values] of found) {
-        const before = days.find((d) => d.date === day)?.values ?? {}
+        const known = days.find((d) => d.date === day), before = known?.values ?? {}
         const next = { ...before, ...values }
-        // Of a night, only the part since midnight may come the second time.
-        if (values.sleep !== undefined && before.sleep !== undefined) next.sleep = Math.max(values.sleep, before.sleep)
-        if (JSON.stringify(next) !== JSON.stringify(before)) write(day, next)
+        // Where the look back begins, only part of a day or a night may come the second time. After that the newest is right.
+        for (const id of ['steps', 'sleep']) {
+          if (values[id] !== undefined && before[id] !== undefined && day <= edge(id)) next[id] = Math.max(values[id], before[id])
+        }
+        if (JSON.stringify(next) !== JSON.stringify(before) || (known && !isWhole('steps', known))) write(day, next)
       }
-      return found.length || news.sleepUnclear ? { days: found.length, sleepUnclear: news.sleepUnclear } : 'empty'
+      return found.length || news.sleepUnclear || news.skipped.length ? { days: found.length, sleepUnclear: news.sleepUnclear, skipped: news.skipped } : 'empty'
     },
   }
 }
