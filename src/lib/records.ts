@@ -24,7 +24,7 @@ const kinds = {
     days: listOf(between(0, 6)),
     /** Which half of the day it belongs to. */
     when: oneOf('any', 'morning', 'evening'),
-    plant: between(0, 3),
+    plant: between(0, 7),
     order: between(0, 1e6),
     archived: flag,
   }),

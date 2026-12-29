@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Bar } from '../components/charts'
 import { CourseIcon } from '../components/CourseIcon'
 import { useCelebrate } from '../components/Celebrate'
 import { Card, Page, Row } from '../components/Page'
+import { Trail } from '../components/Trail'
 import { Stamp } from '../components/Stamp'
 import { Button, Field } from '../components/ui'
 import { courseOf, courses } from '../content/courses'
@@ -69,8 +69,8 @@ export function CoursePage({ id }: { id?: string }) {
   return (
     <Page title={course.name} lead={course.about}>
       <div>
-        <p className="mb-2 text-soft">{done.length} / {course.lessons.length} durak</p>
-        <Bar value={done.length} max={course.lessons.length} />
+        <p className="text-soft">{done.length} / {course.lessons.length} durak</p>
+        <Trail done={done.length} count={course.lessons.length} />
       </div>
       {lesson && (rest ? (
         <Card tone="wash">

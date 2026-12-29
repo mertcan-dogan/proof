@@ -39,7 +39,7 @@ export function Habits() {
         <div className="mt-6 space-y-5">
           <Card className="text-center">
             <div className="flex items-end justify-center gap-1">
-              {[1, 3, 5, 4, 2].map((stage, i) => <Plant key={i} kind={i % 4} stage={stage} className="h-28 w-1/5" />)}
+              {[1, 3, 5, 4, 2].map((stage, i) => <Plant key={i} kind={[7, 5, 4, 6, 0][i]!} stage={stage} className="h-28 w-1/5" />)}
             </div>
             <h2 className="mt-4 font-serif text-2xl">Bahçen boş, toprağı hazır</h2>
             <p className="mt-2 text-soft">

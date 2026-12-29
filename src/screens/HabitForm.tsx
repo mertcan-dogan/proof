@@ -1,5 +1,5 @@
 import { Card, Page, Steps } from '../components/Page'
-import { Plant } from '../components/Plant'
+import { Plant, plantNames } from '../components/Plant'
 import { Button, Chips, Choice, Field } from '../components/ui'
 import { useNav } from '../lib/nav'
 import type { Fields } from '../lib/records'
@@ -31,7 +31,7 @@ export function HabitForm({ id }: { id?: string }) {
   const habit = store.of('habit').find((h) => h.id === id)
   const blank: Draft = {
     name: '', kind: 'build', tiny: '', anchor: '', days: EVERY_DAY, when: 'any',
-    plant: store.of('habit').length % 4, order: store.of('habit').length, archived: false,
+    plant: store.of('habit').length % 8, order: store.of('habit').length, archived: false,
   }
   const [draft, setDraft] = useDraft<Draft>(habit ? null : 'habit', habit ?? blank)
   const change = (changes: Partial<Draft>) => setDraft({ ...draft, ...changes })
@@ -95,9 +95,9 @@ export function HabitForm({ id }: { id?: string }) {
     <fieldset>
       <legend className="font-medium">Tohumunu seç</legend>
       <div className="mt-2 grid grid-cols-4 gap-2">
-        {[0, 1, 2, 3].map((k) => (
+        {plantNames.map((_, k) => (
           <button
-            key={k} type="button" aria-label={`${k + 1}. çiçek`} aria-pressed={draft.plant === k} onClick={() => change({ plant: k })}
+            key={k} type="button" aria-label={plantNames[k]} aria-pressed={draft.plant === k} onClick={() => change({ plant: k })}
             className={`rounded-xl border-2 p-1 ${draft.plant === k ? 'border-pen bg-wash' : 'border-transparent bg-raised'}`}
           >
             <Plant kind={k} stage={4} className="w-full" />

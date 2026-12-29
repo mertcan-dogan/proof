@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Bar, BarRow, LineChart } from '../components/charts'
+import { BarRow, LineChart } from '../components/charts'
+import { Trail } from '../components/Trail'
 import { useCelebrate } from '../components/Celebrate'
 import { Card, More, Page, Row, Slider } from '../components/Page'
 import { Stamp } from '../components/Stamp'
@@ -80,8 +81,8 @@ export function TraitPage({ id }: { id?: string }) {
         <Card>
           <p className="font-serif text-xl text-pen">Ben {trait.identity} biriyim.</p>
           {now.why && <p className="mt-2 break-words">{now.why}</p>}
-          <p className="mt-4 mb-2 text-soft">{Math.min(count, CHAPTER)} / {CHAPTER} görev</p>
-          <Bar value={count} max={CHAPTER} />
+          <p className="mt-4 text-soft">{Math.min(count, CHAPTER)} / {CHAPTER} görev</p>
+          <Trail done={Math.min(count, CHAPTER)} count={CHAPTER} />
           <div className="mt-5">
             <Button
               wide
