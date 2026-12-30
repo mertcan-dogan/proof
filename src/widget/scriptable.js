@@ -69,8 +69,13 @@ const say = () => {
 }
 const s = say()
 
+/** What the widget's Parameter asks for: a design, a colour, or both. Typed on any keyboard, with or without Turkish letters. */
+const asked = String(args.widgetParameter || '').replace(/[İIıâğüşöçÂĞÜŞÖÇ]/g, (c) => 'iiiagusocAGUSOC'['İIıâğüşöçÂĞÜŞÖÇ'.indexOf(c)]).toLowerCase().split(/[^a-z]+/)
+const wants = (names) => names.find((name) => asked.some((word) => word.startsWith(name)))
+const design = wants(['manzara', 'takvim', 'soz', 'halka', 'aliskanlik', 'gun', 'saat', 'saglik'])
+
 /** The watch's numbers, while they are from today or yesterday. A widget of their own shows older ones too, with their age. */
-const onlyWatch = /^\s*(saat|sağlık|saglik)/i.test(String(args.widgetParameter || ''))
+const onlyWatch = design === 'saat' || design === 'saglik'
 const watch = kept && kept.watch && Array.isArray(kept.watch.items) && kept.watch.items.length ? kept.watch : null
 const ago = watch ? today - dayNumber(watch.day) : 0
 const fresh = watch && ago >= 0 && ago < 2 ? watch : null
@@ -87,15 +92,18 @@ const both = (light, dark) => Color.dynamic(new Color(light), new Color(dark))
 /** In dark mode every day is on the same charcoal, where light, grey, blue and clay do the talking. */
 const charcoal = ['#3c3c3c', '#242424']
 /** In light mode: calm blue by day, night blue in the evening. A sealed day takes the ink of its seal. */
-const grounds = (s.sealed
+const colour = {
+  komur: charcoal, gece: ['#26345f', '#0f1732'], orman: ['#2f7257', '#1b4534'], kil: ['#a84a36', '#73291d'], mor: ['#7d4585', '#4d2552'],
+}[wants(['komur', 'gece', 'orman', 'kil', 'mor'])]
+const grounds = colour ? colour.map((c) => new Color(c)) : (s.sealed
   ? [['#3d66ae', '#2c4c86'], ['#c04a38', '#a03224'], ['#35805f', '#246049'], ['#8c4a92', '#6b3471']][Math.floor(which / 7) % 4]
   : evening ? ['#2b3760', '#1b2340'] : ['#4a6fae', '#35578f']).map((c, i) => both(c, charcoal[i]))
 /** Small words beside the ones that matter. */
-const soft = Color.dynamic(white(0.82), white(0.64))
+const soft = colour ? white(0.8) : Color.dynamic(white(0.82), white(0.64))
 /** The line that says what the big words are. On a sealed day it is clay in the dark. */
-const named = s.sealed ? Color.dynamic(white(0.82), new Color('#e39272')) : soft
+const named = s.sealed && !colour ? Color.dynamic(white(0.82), new Color('#e39272')) : soft
 /** Bars, dots and trends. They are drawn in white and tinted afterwards, so they follow the phone when it turns dark. */
-const marks = both('#ffffff', '#64a7f8')
+const marks = colour ? new Color(colour === charcoal ? '#64a7f8' : '#ffffff') : both('#ffffff', '#64a7f8')
 
 /** Proof's seven pictures on a square of 64. f: filled, s: a line, v: a line in the seal's colour, n: filled with no edge. */
 const pictures = [
@@ -110,7 +118,7 @@ const pictures = [
   kind: part[0], points: part.slice(1).split(' ').map((p) => p.split(',').map(Number)),
 })))
 
-const drawSeal = (c, x, y, size, number, pressed) => {
+const drawSeal = (c, x, y, size, number, pressed, /** Its own ink, for a seal pressed on paper. */ body) => {
   const k = size / 64
   const at = ([a, b]) => new Point(x + a * k, y + b * k)
   const round = (a, b, r) => new Rect(x + (a - r) * k, y + (b - r) * k, 2 * r * k, 2 * r * k)
@@ -125,17 +133,17 @@ const drawSeal = (c, x, y, size, number, pressed) => {
     outline.closeSubpath()
   } else outline.addRoundedRect(new Rect(x + 4 * k, y + 4 * k, 56 * k, 56 * k), 16 * k, 16 * k)
   c.addPath(outline)
-  c.setFillColor(white(pressed ? 1 : 0.16))
+  c.setFillColor(body || white(pressed ? 1 : 0.16))
   c.fillPath()
 
-  const ink = pressed ? inks[row] : white(0.9)
+  const ink = body ? white() : pressed ? inks[row] : white(0.9)
   c.setStrokeColor(pressed ? ink : white(0.3))
   c.setLineWidth(1.2 * k)
   c.strokeEllipse(round(32, 32, 22.5))
   for (const { kind, points } of pictures[number % 7]) {
     // The vein of the leaf is cut out of it, so an unpressed seal goes without.
     if (kind === 'v' && !pressed) continue
-    const color = kind === 'v' ? white() : ink
+    const color = kind === 'v' ? body || white() : ink
     const path = () => {
       const p = new Path()
       p.addLines(points.map(at))
@@ -325,11 +333,456 @@ const buildWatch = (w, family) => {
   }
 }
 
+/** The size of each widget on this phone, with its margins. */
+const sizes = screen < 375 ? { small: [141, 141], medium: [292, 141], large: [292, 311] }
+  : screen < 390 ? { small: [148, 148], medium: [321, 148], large: [321, 324] }
+    : screen < 414 ? { small: [158, 158], medium: [338, 158], large: [338, 354] }
+      : { small: [170, 170], medium: [364, 170], large: [364, 382] }
+const inside = (family) => ({ width: sizes[family][0] - 32, height: sizes[family][1] - 32 })
+const number = today - (kept ? dayNumber(goalOn(today).start) : today) + 1
+const left = number < 1 ? 'Yakında' : number > 28 ? 'Tamamlandı' : number === 28 ? 'Son gün' : `${28 - number} gün kaldı`
+
+const ring = (c, x, y, radius, thick, from, part, color) => {
+  const p = new Path()
+  const steps = Math.max(2, Math.ceil(part * 72))
+  const at = (i) => {
+    const a = (from + (part * i) / steps) * Math.PI * 2 - Math.PI / 2
+    return new Point(x + Math.cos(a) * radius, y + Math.sin(a) * radius)
+  }
+  p.addLines(Array.from({ length: steps + 1 }, (_, i) => at(i)))
+  c.addPath(p)
+  c.setStrokeColor(color)
+  c.setLineWidth(thick)
+  c.strokePath()
+  return [at(0), at(steps)]
+}
+
+/** A piece for each of the 28 days, with the day in the middle. */
+const drawDays = (c, size) => {
+  const thick = Math.max(4, size * 0.075)
+  for (let i = 0; i < 28; i++) ring(c, size / 2, size / 2, size / 2 - thick, thick, i / 28 + 0.005, 1 / 28 - 0.01, white(i < number ? 1 : 0.24))
+  const letters = size * 0.36
+  c.setFont(Font.boldRoundedSystemFont(letters))
+  c.setTextColor(white())
+  c.setTextAlignedCenter()
+  c.drawTextInRect(number < 1 ? '–' : number > 28 ? '28' : String(number), new Rect(0, size / 2 - letters * 0.6, size, letters * 1.3))
+}
+
+const lines = [
+  'Her gün yeniden doğar, dünü sormadan.', 'Büyümenin sesi çıkmaz.', 'Çekilen dalga geri gelir.', 'Toprağın altında geçen zaman da sayılır.',
+  'Dağa bakarak değil, yürüyerek çıkılır.', 'Yarımken de aydınlatır.', 'Karanlık yıldızı söndürmez, gösterir.',
+  'Bulutlu günde de oradadır.', 'Rüzgârda eğilmek kırılmak değildir.', 'Kıyıya şeklini tek bir dalga vermez.', 'Açacağı günü takvimden öğrenmez.',
+  'Zirve görünmese de adım yerini bulur.', 'Her gece biraz değişir, yine de aydır.', 'Yön bulmak için ona varmak gerekmez.',
+  'Batmak bitmek değildir.', 'Düşen yaprak toprağı besler.', 'Dalga durmaz, ama üstünde durmak öğrenilir.', 'Her bahar aynı soğandan yeni bir çiçek çıkar.',
+  'Mola vermek inmek değildir.', 'Görünmediği gece de yolundadır.', 'Uzaktan küçük görünür, yakından kocamandır.',
+  'Günü aydınlatan şey acele etmez.', 'Koca ağaç tek tek yapraklardan olur.', 'Küçük dalgalar da denizdir.', 'Bir çiçek açınca bahçe değişir.',
+  'Yolun uzunluğu geriye bakınca görünür.', 'Dolunay bir gecede olmaz.', 'Bu göğü tek tek sen aydınlattın.',
+]
+
+/** The sealed days of the last weeks, one column for each week. Days not sealed are simply places. */
+const drawWeeks = (c, weeks, cell, gap) => {
+  const past = String(kept.past || '')
+  const sealedOn = (day) => (day === dayNumber(kept.day) ? kept.sealed : past[past.length - (dayNumber(kept.day) - day)] === '1')
+  // 1 January 1970 was a Thursday.
+  const row = (((today + 3) % 7) + 7) % 7
+  let found = 0
+  for (let back = 0; back < weeks * 7 - 6 + row; back++) {
+    const day = today - back
+    const place = (weeks - 1) * 7 + row - back
+    const box = new Rect(Math.floor(place / 7) * (cell + gap), (place % 7) * (cell + gap), cell, cell)
+    const p = new Path()
+    p.addRoundedRect(box, cell * 0.28, cell * 0.28)
+    c.addPath(p)
+    const on = sealedOn(day)
+    if (on) found++
+    c.setFillColor(white(on ? 1 : back ? 0.17 : 0.42))
+    c.fillPath()
+  }
+  return found
+}
+
+/** The same hills as on Proof's evening page and wallpaper, with the sky of the hour. */
+const skyNow = () => {
+  const { hour } = clock(now)
+  return hour < 3 || hour >= 20 ? { sky: ['#0c132b', '#1d2a52', '#3f538c'], hills: ['#263459', '#1c2744', '#121a2e'], ink: '#ffffff', late: true }
+    : hour < 8 ? { sky: ['#66769f', '#dba39c', '#fbdcae'], hills: ['#cfb3ae', '#b4bfa8', '#97b19a'], ink: '#1f1c33' }
+      : hour < 17 ? { sky: ['#8ab4de', '#cfe2f2', '#f8edd3'], hills: ['#c4ddcc', '#a6ccb4', '#8abb9d'], ink: '#1f2d47' }
+        : { sky: ['#2f3566', '#8c4f7c', '#eda176'], hills: ['#6c5f86', '#465a78', '#2c4159'], ink: '#ffffff', late: true }
+}
+const mix = (colours, at) => {
+  const place = Math.min(colours.length - 1.0001, at * (colours.length - 1))
+  const [a, b] = [colours[Math.floor(place)], colours[Math.floor(place) + 1]].map((h) => parseInt(h.slice(1), 16))
+  const part = place % 1
+  const one = (shift) => Math.round(((a >> shift) & 255) * (1 - part) + ((b >> shift) & 255) * part)
+  return new Color(`#${((1 << 24) | (one(16) << 16) | (one(8) << 8) | one(0)).toString(16).slice(1)}`)
+}
+const drawLand = (c, width, height, look) => {
+  // From top to bottom, each stripe over the end of the one before, so no seam shows.
+  for (let y = 0; y < height; y += 2) {
+    c.setFillColor(mix(look.sky, Math.min(1, y / (height * 0.7))))
+    c.fillRect(new Rect(0, y, width, height - y))
+  }
+  const sun = new Color(look.late ? '#f0c66a' : '#e0a93b')
+  const r = Math.min(13, height * 0.075)
+  const at = { x: width - 24 - r, y: 20 + r }
+  if (look.late) {
+    for (let i = 0; i < filled; i++) {
+      const x = 14 + ((i * 137) % 359) / 359 * (width - 28)
+      const y = height * 0.13 + ((i * 89) % 83) / 83 * height * 0.27
+      // None behind the moon or the count of seals.
+      if (Math.hypot(x - at.x, y - at.y) < r + 6 || (x < 84 && y < 36)) continue
+      const k = 2 + (i % 3) * 0.7
+      const star = new Path()
+      star.addLines([[0, -1], [0.25, -0.25], [1, 0], [0.25, 0.25], [0, 1], [-0.25, 0.25], [-1, 0], [-0.25, -0.25]].map(([a, b]) => new Point(x + a * k, y + b * k)))
+      star.closeSubpath()
+      c.addPath(star)
+      c.setFillColor(sun)
+      c.fillPath()
+    }
+    const moon = new Path()
+    const side = (radius, dx, dy, from, to) => Array.from({ length: 25 }, (_, i) => {
+      const a = from + ((to - from) * i) / 24
+      return new Point(at.x + dx + Math.cos(a) * radius, at.y + dy + Math.sin(a) * radius)
+    })
+    moon.addLines([...side(r, 0, 0, -1.2, -5.8), ...side(r * 0.84, r * 0.5, -r * 0.28, -5.35, -1.75)])
+    moon.closeSubpath()
+    c.addPath(moon)
+    c.setFillColor(sun)
+    c.fillPath()
+  } else {
+    c.setFillColor(new Color('#e0a93b', 0.28))
+    c.fillEllipse(new Rect(at.x - r * 1.6, at.y - r * 1.6, r * 3.2, r * 3.2))
+    c.setFillColor(sun)
+    c.fillEllipse(new Rect(at.x - r, at.y - r, 2 * r, 2 * r))
+  }
+  look.hills.forEach((hill, i) => {
+    const p = new Path()
+    const top = height * [0.42, 0.49, 0.56][i]
+    p.addLines([...Array.from({ length: 41 }, (_, j) => new Point((j / 40) * width, top - Math.sin((j / 40) * Math.PI * 2 * [0.9, 1.3, 0.8][i] + [0.4, 2.4, 4.4][i]) * height * 0.035)), new Point(width, height), new Point(0, height)])
+    p.closeSubpath()
+    c.addPath(p)
+    c.setFillColor(new Color(hill))
+    c.fillPath()
+  })
+}
+
+/** Habits that belong to today. A tick counts only on the day it was made. */
+const habits = kept && Array.isArray(kept.habits)
+  ? kept.habits.filter((h) => h.w.includes((((today + 3) % 7) + 7) % 7)).map((h) => ({ name: h.q ? `Uzak dur: ${h.n}` : h.n, done: !!h.d && dayNumber(kept.day) === today }))
+  : null
+const drawTick = (c, size, done) => {
+  c.setStrokeColor(white(done ? 1 : 0.55))
+  c.setLineWidth(1.6)
+  c.strokeEllipse(new Rect(1, 1, size - 2, size - 2))
+  if (!done) return
+  const p = new Path()
+  p.addLines([[0.28, 0.52], [0.44, 0.68], [0.73, 0.35]].map(([a, b]) => new Point(a * size, b * size)))
+  c.addPath(p)
+  c.setLineWidth(size * 0.13)
+  c.strokePath()
+}
+const addHabits = (to, list, size, gap) => list.forEach((h, i) => {
+  if (i) to.addSpacer(gap)
+  const row = to.addStack()
+  row.centerAlignContent()
+  addMarks(row, size + 2, size + 2, (c) => drawTick(c, size + 2, h.done))
+  row.addSpacer(7)
+  addText(row, h.name, h.done ? Font.systemFont(size) : Font.semiboldSystemFont(size), h.done ? soft : white())
+  row.addSpacer()
+})
+const habitsSaid = () => {
+  const done = habits.filter((h) => h.done).length
+  return done === habits.length ? 'Hepsi tamam' : done ? `${done} tamam` : ''
+}
+
+const ringColours = ['#8fc1ff', '#ffb695', '#a8e6bf'].map((c) => new Color(c))
+const goals = watch ? watch.items.filter((m) => m.p !== undefined) : []
+const drawRings = (c, size) => {
+  const thick = size * 0.115
+  goals.forEach((m, i) => {
+    const radius = size / 2 - thick / 2 - i * thick * 1.3
+    const color = ringColours[i]
+    ring(c, size / 2, size / 2, radius, thick, 0, 1, white(0.13))
+    if (!m.p) return
+    c.setFillColor(color)
+    for (const e of ring(c, size / 2, size / 2, radius, thick, 0, m.p, color)) c.fillEllipse(new Rect(e.x - thick / 2, e.y - thick / 2, thick, thick))
+  })
+}
+
+/** Designs chosen by the widget's Parameter. Each shows something the first one does not, or shows it another way. */
+const designs = {
+  manzara: {
+    home(w, family) {
+      const look = skyNow()
+      const [width, height] = sizes[family]
+      const c = new DrawContext()
+      c.size = new Size(width, height)
+      c.respectScreenScale = true
+      drawLand(c, width, height, look)
+      w.backgroundImage = c.getImage()
+      const ink = (alpha) => new Color(look.ink, alpha)
+      const large = family === 'large'
+      addLine(w, counted, Font.semiboldSystemFont(12), ink(1))
+      w.addSpacer()
+      if (large && s.who) {
+        addLine(w, s.who, Font.mediumSystemFont(14), ink(0.85), 2)
+        w.addSpacer(6)
+      }
+      addLine(w, s.day && family !== 'small' ? `${s.short}, ${s.day}` : s.short, Font.mediumSystemFont(12), ink(0.85))
+      w.addSpacer(2)
+      addLine(w, s.main, book(large ? 22 : family === 'small' ? 13.5 : 17), ink(1), large || (family === 'small' && !narrow) ? 3 : 2)
+    },
+  },
+  gun: {
+    lock(w, family) {
+      if (family !== 'accessoryCircular') return false
+      addDrawing(w, 58, 58, (c) => drawDays(c, 58))
+      return true
+    },
+    home(w, family) {
+      const { width, height } = inside(family)
+      if (family === 'medium') {
+        const row = w.addStack()
+        row.centerAlignContent()
+        addMarks(row, height - 6, height - 6, (c) => drawDays(c, height - 6))
+        row.addSpacer(16)
+        const words = row.addStack()
+        words.layoutVertically()
+        words.size = new Size(width - height - 10, 0)
+        addLine(words, s.short, Font.mediumSystemFont(13), named)
+        words.addSpacer(3)
+        addLine(words, s.main, book(narrow ? 15 : 18), white(), narrow ? 2 : 3)
+        words.addSpacer(8)
+        addLine(words, `${left}, ${s.count} mühür`, Font.systemFont(12), soft)
+        return
+      }
+      const large = family === 'large'
+      const size = large ? Math.floor(height * 0.52) : height - 24
+      const row = w.addStack()
+      row.addSpacer()
+      addMarks(row, size, size, (c) => drawDays(c, size))
+      row.addSpacer()
+      w.addSpacer()
+      if (large) {
+        addLine(w, s.label, Font.mediumSystemFont(13), named)
+        w.addSpacer(3)
+        addLine(w, s.main, book(19), white(), 2)
+        w.addSpacer()
+      }
+      const foot = w.addStack()
+      if (!large) foot.addSpacer()
+      addText(foot, left, Font.semiboldSystemFont(12), large ? soft : white())
+      foot.addSpacer()
+      if (large) addText(foot, counted, Font.mediumSystemFont(12), soft)
+    },
+  },
+  takvim: {
+    home(w, family) {
+      const { width, height } = inside(family)
+      const large = family === 'large'
+      const gap = large ? 4 : 3
+      const cell = large ? (narrow ? 16 : 19) : Math.floor((height - 20 - 6 * gap) / 7)
+      const weeks = Math.min(20, Math.floor((width + gap) / (cell + gap)))
+      const c = new DrawContext()
+      c.size = new Size(weeks * (cell + gap) - gap, 7 * (cell + gap) - gap)
+      c.opaque = false
+      c.respectScreenScale = true
+      const found = drawWeeks(c, weeks, cell, gap)
+      if (large) {
+        addLine(w, s.label, Font.mediumSystemFont(13), named)
+        w.addSpacer(3)
+        addLine(w, s.main, book(19), white(), 2)
+        w.addSpacer()
+      }
+      const head = w.addStack()
+      addText(head, found ? `${found} mühürlü gün` : 'Mühürlü günlerin', Font.semiboldSystemFont(12), white())
+      head.addSpacer()
+      if (family !== 'small') addText(head, `son ${weeks} hafta`, Font.systemFont(12), soft)
+      if (large) w.addSpacer(8)
+      else w.addSpacer()
+      const row = w.addStack()
+      row.addSpacer()
+      const picture = row.addImage(c.getImage())
+      picture.imageSize = c.size
+      picture.tintColor = marks
+      row.addSpacer()
+    },
+  },
+  soz: {
+    lock(w, family) {
+      if (family !== 'accessoryRectangular') return false
+      addText(w, s.count ? lines[(s.count - 1) % 28] : s.who || s.main, Font.semiboldSystemFont(14), white(), 3)
+      return true
+    },
+    home(w, family) {
+      // A page of the notebook: paper by day, charcoal in the dark.
+      if (!colour) {
+        const paper = new LinearGradient()
+        paper.colors = [both('#fbf8f0', charcoal[0]), both('#f0ebdd', charcoal[1])]
+        paper.locations = [0, 1]
+        w.backgroundGradient = paper
+      }
+      const ink = colour ? white() : both('#23293a', '#ffffff')
+      const quiet = colour ? soft : Color.dynamic(new Color('#5d6373'), white(0.7))
+      const small = family === 'small'
+      const large = family === 'large'
+      const last = s.count - 1
+      const line = s.count ? lines[last % 28] : s.who || s.main
+      const size = small ? 28 : large ? 72 : 40
+      const top = w.addStack()
+      top.centerAlignContent()
+      if (s.count) addDrawing(top, size, size, (c) => drawSeal(c, 0, 0, size, last, true, colour ? undefined : new Color(['#4a6fae', '#c04a38', '#35805f', '#8c4a92'][Math.floor(last / 7) % 4])))
+      top.addSpacer()
+      if (s.day) addText(top, s.day, Font.mediumSystemFont(12), quiet)
+      w.addSpacer()
+      addLine(w, line, book(small ? 15 : large ? 28 : narrow ? 17 : 20), ink, small ? 4 : large ? 4 : 2)
+      w.addSpacer()
+      if (!small && s.count) addLine(w, s.who || counted, Font.systemFont(large ? 14 : 12), quiet, large ? 2 : 1)
+    },
+  },
+  halka: {
+    lock(w, family) {
+      if (family !== 'accessoryCircular' || !goals.length) {
+        buildWatch(w, family)
+        return true
+      }
+      addDrawing(w, 58, 58, (c) => {
+        ring(c, 29, 29, 25, 6, 0, 1, white(0.25))
+        if (goals[0].p) ring(c, 29, 29, 25, 6, 0, goals[0].p, white())
+        c.setFont(Font.boldRoundedSystemFont(14))
+        c.setTextColor(white())
+        c.setTextAlignedCenter()
+        c.drawTextInRect(`%${Math.round(goals[0].p * 100)}`, new Rect(0, 20, 58, 20))
+      })
+      return true
+    },
+    home(w, family) {
+      // The rings have colours of their own, which need a dark ground.
+      if (!colour) {
+        const dark = new LinearGradient()
+        dark.colors = charcoal.map((c) => new Color(c))
+        dark.locations = [0, 1]
+        w.backgroundGradient = dark
+      }
+      if (!goals.length) {
+        addText(w, watch ? 'Halkalar için Proof’ta, Saatin sayfasından bir sayıya hedef koy' : 'Proof’ta saatinin sayılarını getir, sonra “Widget’ı güncelle”ye dokun', book(14), white(), 5)
+        return
+      }
+      const { width, height } = inside(family)
+      const row = (to, m, letters) => {
+        const one = to.addStack()
+        one.centerAlignContent()
+        addDrawing(one, 8, 8, (c) => {
+          c.setFillColor(ringColours[goals.indexOf(m)] || white(0.35))
+          c.fillEllipse(new Rect(0, 0, 8, 8))
+        })
+        one.addSpacer(6)
+        addText(one, m.n, Font.systemFont(letters), white(0.8))
+        one.addSpacer(6)
+        one.addSpacer()
+        addText(one, m.t, Font.semiboldSystemFont(letters), white())
+      }
+      if (family === 'small') {
+        const shown = ago > 0 ? goals.slice(0, 2) : goals
+        const size = height - shown.length * 16 - (ago > 0 ? 16 : 0) - 6
+        const top = w.addStack()
+        top.addSpacer()
+        addDrawing(top, size, size, (c) => drawRings(c, size))
+        top.addSpacer()
+        w.addSpacer()
+        if (ago > 0) addLine(w, whenSaid, Font.systemFont(11), white(0.7))
+        shown.forEach((m) => row(w, m, 12))
+        return
+      }
+      const large = family === 'large'
+      const size = large ? Math.floor(height * 0.56) : height
+      const body = large ? w : w.addStack()
+      if (!large) body.centerAlignContent()
+      if (large) addHeading(w)
+      const top = large ? w.addStack() : body
+      if (large) top.addSpacer()
+      addDrawing(top, size, size, (c) => drawRings(c, size))
+      if (large) top.addSpacer()
+      const list = large ? w : body
+      if (!large) body.addSpacer(16)
+      else w.addSpacer()
+      const words = large ? list : body.addStack()
+      if (!large) {
+        words.layoutVertically()
+        words.size = new Size(width - size - 16, 0)
+        addLine(words, `Saatinden, ${whenSaid}`, Font.mediumSystemFont(12), white(0.7))
+        words.addSpacer(8)
+      }
+      watch.items.forEach((m, i) => {
+        if (i) words.addSpacer(large ? 9 : 7)
+        row(words, m, large ? 15 : 13)
+      })
+    },
+  },
+  aliskanlik: {
+    lock(w, family) {
+      if (family !== 'accessoryRectangular' || !habits || !habits.length) return false
+      const waiting = habits.filter((h) => !h.done)
+      addText(w, waiting.length ? 'Alışkanlıkların' : 'Hepsi tamam', Font.semiboldSystemFont(14), white())
+      for (const h of (waiting.length ? waiting : habits).slice(0, 2)) addText(w, h.name, Font.systemFont(14), white())
+      return true
+    },
+    home(w, family) {
+      if (!habits || !habits.length) {
+        addText(w, habits ? 'Bugüne düşen alışkanlığın yok' : 'Proof’un Widget sayfasında “Alışkanlıklarımı da göster”i aç', book(family === 'small' ? 13 : 16), white(), 7)
+        return
+      }
+      const small = family === 'small'
+      const most = small ? (narrow ? 4 : 5) : family === 'medium' ? 8 : 9
+      // What is still to do comes first, and stays in view.
+      const all = [...habits.filter((h) => !h.done), ...habits.filter((h) => h.done)]
+      const shown = all.slice(0, all.length > most ? most - 1 : most)
+      const more = all.length - shown.length
+      const head = w.addStack()
+      addText(head, small ? 'Bugün' : 'Bugünkü alışkanlıkların', Font.semiboldSystemFont(12), soft)
+      head.addSpacer()
+      addText(head, habitsSaid(), Font.mediumSystemFont(12), soft)
+      w.addSpacer(small ? 7 : 10)
+      if (family === 'medium' && shown.length + (more ? 1 : 0) > 4) {
+        const row = w.addStack()
+        row.topAlignContent()
+        const half = Math.floor((inside(family).width - 14) / 2)
+        for (const second of [false, true]) {
+          const part = second ? shown.slice(4) : shown.slice(0, 4)
+          if (second) row.addSpacer(14)
+          const side = row.addStack()
+          side.layoutVertically()
+          side.size = new Size(half, 0)
+          addHabits(side, part, 13, narrow ? 5 : 8)
+          if (more && second) {
+            side.addSpacer(narrow ? 5 : 8)
+            addLine(side, `ve ${more} tane daha`, Font.systemFont(12), soft)
+          }
+        }
+      } else {
+        addHabits(w, shown, small ? 12 : family === 'large' ? 16 : 14, small ? (narrow ? 5 : 6) : family === 'large' ? 11 : narrow ? 5 : 8)
+        if (more) {
+          w.addSpacer(5)
+          addLine(w, `ve ${more} tane daha`, Font.systemFont(12), soft)
+        }
+      }
+      w.addSpacer()
+      if (family === 'large' && !more && habits.length < 8) {
+        addLine(w, s.short, Font.mediumSystemFont(12), named)
+        w.addSpacer(2)
+        addLine(w, s.main, book(17), white(), 2)
+      }
+    },
+  },
+}
+
 const build = (family) => {
   const w = new ListWidget()
   // Looked at again at the next full hour, so morning and evening change on time.
   w.refreshAfterDate = new Date((Math.floor(now.getTime() / 3600000) + 1) * 3600000 + 5000)
 
+  const page = kept && designs[design]
+  if (page && family.startsWith('accessory') && page.lock && page.lock(w, family)) return w
   const own = onlyWatch && !/^(large|extraLarge)$/i.test(family)
   if (own && family.startsWith('accessory')) {
     buildWatch(w, family)
@@ -358,6 +811,10 @@ const build = (family) => {
   gradient.endPoint = new Point(1, 1)
   w.backgroundGradient = gradient
   w.setPadding(16, 16, 16, 16)
+  if (page && !family.startsWith('accessory')) {
+    page.home(w, family === 'extraLarge' ? 'large' : family)
+    return w
+  }
   if (own) {
     buildWatch(w, family)
     return w

@@ -3,21 +3,94 @@ import { Card, Page } from '../components/Page'
 import { Button } from '../components/ui'
 import { getAllEntries } from '../lib/db'
 import type { Entry } from '../lib/types'
-import { useWidgetWatch } from '../lib/useWatch'
+import { useWidgetHabits, useWidgetWatch } from '../lib/useWatch'
 import { goalFor } from '../lib/goals'
 import { stampsFor } from '../lib/stamps'
 import type { Goal } from '../lib/types'
 import { useToday } from '../lib/useToday'
 import { addDays } from '../lib/dates'
-import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, shareWatch, sharesWatch, widgetLink, widgetNews } from '../lib/widget'
+import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, pastFor, shareHabits, shareWatch, sharesHabits, sharesWatch, widgetLink, widgetNews } from '../lib/widget'
+import { Pick } from '../components/Pick'
+import adim from '../widget/pictures/adim.png'
+import manzara from '../widget/pictures/manzara.png'
+import gun from '../widget/pictures/gun.png'
+import takvim from '../widget/pictures/takvim.png'
+import soz from '../widget/pictures/soz.png'
+import halka from '../widget/pictures/halka.png'
+import aliskanlik from '../widget/pictures/aliskanlik.png'
+import saat from '../widget/pictures/saat.png'
 import code from '../widget/scriptable.js?raw'
+
+const designs = [
+  { value: '', name: 'Adımın', picture: adim, note: 'Bugünkü adımın, mührün ve saatinin sayıları. Kutuya bir şey yazmadan gelen budur.' },
+  { value: 'manzara', name: 'Manzara', picture: manzara, note: 'Saate göre değişen gökyüzü ve bugünkü adımın. Gece her mührün bir yıldız.' },
+  { value: 'gün', name: 'Gün halkası', picture: gun, note: '28 günün kaçıncısındasın ve kaç gün kaldı. Kilit ekranında yuvarlak olanı da var.' },
+  { value: 'takvim', name: 'Takvim', picture: takvim, note: 'Son haftalarda mühürlediğin günler. Orta boyda yirmi hafta görünür.' },
+  { value: 'söz', name: 'Söz', picture: soz, note: 'Son mührün ve sözü. Kilit ekranında dikdörtgen olanı da var.' },
+  { value: 'halka', name: 'Sağlık halkaları', picture: halka, note: 'Saatinin hedefi olan sayıları birer halka olur. Hedefi Saatin sayfasında koyarsın. Kilit ekranında da çalışır.' },
+  { value: 'alışkanlık', name: 'Alışkanlıkların', picture: aliskanlik, note: 'Bugünün alışkanlıkları ve işaretlediklerin. Kilit ekranında dikdörtgen olanı da var.' },
+  { value: 'saat', name: 'Saatinin sayıları', picture: saat, note: 'Yalnız sağlık sayıların. Küçük ve orta boyda, kilit ekranında da çalışır.' },
+]
+const colours = [
+  { value: '', name: 'Kendi', ground: 'linear-gradient(135deg, #4a6fae 50%, #2e2e2e 50%)' },
+  { value: 'kömür', name: 'Kömür', ground: 'linear-gradient(#3c3c3c, #242424)' },
+  { value: 'gece', name: 'Gece', ground: 'linear-gradient(#26345f, #0f1732)' },
+  { value: 'orman', name: 'Orman', ground: 'linear-gradient(#2f7257, #1b4534)' },
+  { value: 'kil', name: 'Kil', ground: 'linear-gradient(#a84a36, #73291d)' },
+]
+
+/** Finds the word that makes a widget look the way it was picked. */
+function Designs({ habitsOn }: { habitsOn: boolean }) {
+  const [design, setDesign] = useState('manzara')
+  const [colour, setColour] = useState('')
+  const [copied, setCopied] = useState('')
+  // The landscape brings the colours of the sky.
+  const word = [design, design === 'manzara' ? '' : colour].filter(Boolean).join(' ')
+  const copy = () => {
+    try { navigator.clipboard.writeText(word).then(() => setCopied(word), () => setCopied('')) } catch { /* It is short enough to type. */ }
+  }
+  return (
+    <Card>
+      <h2 className="font-serif text-xl">4. Tasarımını seç</h2>
+      <p className="mt-1 mb-4 text-soft">Her widget’ın kendi tasarımı olabilir. Ana ekranına istediğin kadar ekle.</p>
+      <Pick
+        label="Tasarım" across={2} value={design} onChange={setDesign}
+        options={designs.map((d) => ({ ...d, picture: <img src={d.picture} alt="" width="158" height="158" className="block w-full" /> }))}
+      />
+      <p className="mt-3 text-soft">{designs.find((d) => d.value === design)!.note}</p>
+      {design === 'alışkanlık' && !habitsOn && <p className="mt-2">Bunun için yukarıdaki “Alışkanlıklarımı da göster”i de aç.</p>}
+      {design !== 'manzara' && (
+        <div className="mt-5">
+          <Pick label="Renk" value={colour} onChange={setColour} options={colours.map((c) => ({ ...c, picture: <span className="block h-12" style={{ background: c.ground }} /> }))} />
+          {colour === '' && <p className="mt-3 text-soft">Kendi rengi telefonunun açık ve koyu moduna uyar.</p>}
+        </div>
+      )}
+      <div aria-live="polite" className="mt-5 rounded-xl bg-wash p-4">
+        <p className="text-soft">Parameter kutusuna yazılacak</p>
+        <p className="font-serif text-2xl">{word || 'Boş bırak'}</p>
+      </div>
+      {word && <div className="mt-3"><Button wide kind="quiet" onClick={copy}>{copied === word ? 'Kopyalandı' : 'Yazıyı kopyala'}</Button></div>}
+      <ol className="mt-4 list-inside list-decimal space-y-1">
+        <li>Ana ekrandaki Proof widget’ına basılı tut, Widget’ı Düzenle’ye dokun.</li>
+        <li>Script için Proof seçili olsun.</li>
+        <li>Parameter kutusuna {word ? <>yapıştır ya da <strong>{word}</strong> yaz</> : 'bir şey yazma'}.</li>
+        <li>Boş bir yere dokun. Yenisini görmen birkaç dakika sürebilir.</li>
+      </ol>
+      <p className="mt-3 text-soft">Türkçe harfler şart değil: “gun” ya da “soz” da olur. Renk olarak “mor” da yazabilirsin.</p>
+    </Card>
+  )
+}
 
 export function WidgetPage({ goals }: { goals: Goal[] }) {
   const today = useToday()
   const goal = goalFor(goals, today)
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [sharing, setSharing] = useState(sharesWatch)
+  const [withHabits, setWithHabits] = useState(sharesHabits)
   const watch = useWidgetWatch(today)
+  const habits = useWidgetHabits(today)
+  // The same list each time, until something in it changes.
+  const habitsSaid = JSON.stringify(habits)
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
   const [on, setOn] = useState(() => lastNews() !== null)
   useEffect(() => {
@@ -27,7 +100,8 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
   }, [today])
   const news = useMemo(() => goal && entries && widgetNews(
     goal, today, entries.find((e) => e.date === today) ?? null, stampsFor(entries, goal.id).length, entries.find((e) => e.date === addDays(today, 1)), undefined, goalFor(goals, addDays(today, 1)), watch,
-  ), [goal, goals, entries, today, watch])
+    { past: pastFor(entries, today), habits: JSON.parse(habitsSaid) },
+  ), [goal, goals, entries, today, watch, habitsSaid])
   const [old, setOld] = useState(() => on && !hasNewestCode())
   const done = () => { keepCode(); setOld(false); setCopied('yes') }
   const copy = () => {
@@ -40,7 +114,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
       {old && (
         <Card tone="wash">
           <h2 className="font-serif text-xl">Widget’ının yeni bir kodu var</h2>
-          <p className="mt-1">Adımının yanında adım sayın, uykun ve nabzın var. Telefonun koyu moddayken de renkleri kömür grisi, beyaz ve mavi.</p>
+          <p className="mt-1">Altı yeni tasarım var: manzara, gün halkası, takvim, söz, sağlık halkaları ve alışkanlıkların. İstersen rengini de seçebilirsin.</p>
           <ol className="mt-3 list-inside list-decimal space-y-1">
             <li>Aşağıdan kodu kopyala.</li>
             <li>Scriptable’da Proof’un üstündeki üç noktaya dokun.</li>
@@ -78,6 +152,11 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
           <input type="checkbox" checked={sharing} onChange={(e) => { shareWatch(e.target.checked); setSharing(e.target.checked) }} className="size-6 shrink-0 accent-pen" />
         </label>
         <p className="text-sm text-soft">Telefonuna bakan herkes bu sayıları görebilir. İlk üçü gösterilir. Hangileri olduğunu ve sırasını Saatin sayfasında, Düzenle’den seçersin.</p>
+        <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-between gap-4">
+          <span>Alışkanlıklarımı da göster</span>
+          <input type="checkbox" checked={withHabits} onChange={(e) => { shareHabits(e.target.checked); setWithHabits(e.target.checked) }} className="size-6 shrink-0 accent-pen" />
+        </label>
+        <p className="text-sm text-soft">Yalnız “alışkanlık” tasarımı için. Açarsan her işaretlediğinde Bugün sayfasında “Widget’ı güncelle” çıkar.</p>
       </Card>
       <Card>
         <h2 className="font-serif text-xl">3. Ana ekrana ekle</h2>
@@ -88,17 +167,10 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
           <li>Eklenen widget’a basılı tut, Widget’ı Düzenle’ye dokun, Script için Proof’u seç.</li>
         </ol>
       </Card>
-      <Card>
-        <h2 className="font-serif text-xl">Yalnız sağlık widget’ı</h2>
-        <p className="mt-1 text-soft">İstersen saatinin sayıları için ayrı bir widget kurabilirsin. Küçük ve orta boyda, kilit ekranında da çalışır.</p>
-        <ol className="mt-3 list-inside list-decimal space-y-1">
-          <li>Bir Scriptable widget’ı daha ekle ve Script için Proof’u seç.</li>
-          <li>Aynı yerde Parameter kutusuna <strong>saat</strong> yaz.</li>
-        </ol>
-      </Card>
+      <Designs habitsOn={withHabits} />
       <Card tone="wash">
         <p>Widget, Proof’u kendiliğinden okuyamaz. Adımın, mührün ya da saatinin sayıları değişince Bugün sayfasında “Widget’ı güncelle” çıkar. Ona dokunman yeter.</p>
-        <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü ve yarınki adımın, mühür sayın, hatırlatma saatlerin ve açıksa saatinin son yedi günü.</p>
+        <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü ve yarınki adımın, mühür sayın, son yirmi haftada mühürlediğin günler, hatırlatma saatlerin ve açıksa saatinin son yedi günü ile alışkanlıkların.</p>
         {on && <div className="mt-2"><Button kind="quiet" onClick={() => { forgetNews(); setOn(false) }}>Bugün sayfasında artık sorma</Button></div>}
       </Card>
     </Page>

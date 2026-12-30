@@ -10,14 +10,15 @@ import { handOver } from '../lib/share'
 import { stampsFor } from '../lib/stamps'
 import type { Entry, Goal } from '../lib/types'
 import { useToday } from '../lib/useToday'
-import { useWidgetWatch } from '../lib/useWatch'
-import { hasNewestCode, keepNews, keepTimes, lastNews, reminderTimes, widgetLink, widgetNews } from '../lib/widget'
+import { useWidgetHabits, useWidgetWatch } from '../lib/useWatch'
+import { hasNewestCode, keepNews, keepTimes, lastNews, pastFor, reminderTimes, widgetLink, widgetNews } from '../lib/widget'
 
 export function ReminderPage({ goals }: { goals: Goal[] }) {
   const today = useToday()
   const goal = goalFor(goals, today)
   const { open } = useNav()
   const onWidget = useWidgetWatch(today)
+  const habitsThere = useWidgetHabits(today)
   const [kept, setKept] = useState(reminderTimes)
   const [morning, setMorning] = useState(kept ? kept.morning : '08:00')
   const [evening, setEvening] = useState(kept ? kept.evening : '21:00')
@@ -31,7 +32,7 @@ export function ReminderPage({ goals }: { goals: Goal[] }) {
   const ready = lastNews() !== null && hasNewestCode()
   const news = (on: boolean) => widgetNews(
     goal!, today, entries!.find((e) => e.date === today) ?? null, stampsFor(entries!, goal!.id).length,
-    entries!.find((e) => e.date === addDays(today, 1)), on ? { morning, evening } : null, goalFor(goals, addDays(today, 1)), onWidget,
+    entries!.find((e) => e.date === addDays(today, 1)), on ? { morning, evening } : null, goalFor(goals, addDays(today, 1)), onWidget, { past: pastFor(entries!, today), habits: habitsThere },
   )
   const send = (on: boolean) => {
     const times = on ? { morning, evening } : null

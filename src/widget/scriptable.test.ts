@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyEntry, type Goal } from '../lib/types'
 import type { RecordOf } from '../lib/records'
 import { settingsOf } from '../lib/watch'
-import { saysAlready, shareWatch, watchFor, widgetLink, widgetNews, type Times } from '../lib/widget'
+import { habitsFor, pastFor, saysAlready, shareHabits, shareWatch, watchFor, widgetLink, widgetNews, type Times } from '../lib/widget'
+import { sealWords } from '../content/seals'
 import code from './scriptable.js?raw'
 
 /** Stands in for the Scriptable app: remembers what is written, and collects the words on the widget. */
@@ -39,7 +40,7 @@ async function run(at: string, { link, family = 'medium', decoded = true, parame
     args: { widgetParameter: parameter, queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
     config: { runsInWidget: !link, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {} },
     Color: Object.assign(function () {}, { dynamic: () => ({}) }), Notification: Notice, ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
-    Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont'].map((n) => [n, () => ({})]))),
+    Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont', 'boldRoundedSystemFont'].map((n) => [n, () => ({})]))),
   }
   await new Function(...Object.keys(parts), `return (async () => {${code}})()`)(...Object.values(parts))
   return texts
@@ -168,6 +169,47 @@ describe('the home screen widget', () => {
     }
     expect(await run('2027-01-05T19:00:00Z', { parameter: 'saat', family: 'accessoryInline' })).toEqual(['Adım 6.000'])
     expect(await run('2027-01-08T19:00:00Z', { parameter: 'saat' })).toContain('3 gün önce')
+  })
+  const habit = (id: string, name: string, more = {}) => ({ id, type: 'habit', date: '2027-01-01', createdAt: id, updatedAt: '', name, kind: 'build', tiny: '', anchor: '', days: [0, 1, 2, 3, 4, 5, 6], when: 'any', plant: 0, order: 0, archived: false, ...more }) as RecordOf<'habit'>
+  const habits = [habit('a', 'Okumak'), habit('b', 'Telefon', { kind: 'quit' }), habit('c', 'Yüzmek', { days: [2] }), habit('d', 'Eski', { archived: true })]
+  const check = { id: 'x', type: 'check', date: '2027-01-05', createdAt: '', updatedAt: '', habitId: 'a', size: 'full' } as RecordOf<'check'>
+  const entry = (date: string, did: 'yes' | 'no') => ({ ...emptyEntry, date, did, goalId: 'g', updatedAt: '' })
+  const all = (day: string, checks: RecordOf<'check'>[], next = '') => widgetNews(goal, day, { ...emptyEntry, action: 'Yaz' }, 2, { ...emptyEntry, action: next }, null, goal, watchFor(settings, days, day), {
+    past: pastFor([entry('2027-01-01', 'yes'), entry('2027-01-02', 'no'), entry('2027-01-04', 'yes'), entry('2027-01-05', 'yes')], day), habits: habitsFor(habits, checks, day),
+  })
+  it('has designs that show other things, typed with or without Turkish letters', async () => {
+    const see = (parameter: string, family = 'medium', at = '2027-01-05T19:00:00Z') => run(at, { parameter, family })
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(all('2027-01-05', [check])) })
+    for (const name of ['alışkanlık', 'ALISKANLIK mor', 'Alışkanlık']) expect(await see(name)).toEqual([expect.stringContaining('Alışkanlıklarımı da göster')])
+    shareHabits(true)
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(all('2027-01-05', [check])) })
+    expect(await see('alışkanlık')).toEqual(['Bugünkü alışkanlıkların', '1 tamam', 'Uzak dur: Telefon', 'Okumak'])
+    // The next day has its own habits, and no ticks yet.
+    expect(await see('aliskanlik kömür', 'medium', '2027-01-06T09:00:00Z')).toEqual(['Bugünkü alışkanlıkların', '', 'Okumak', 'Uzak dur: Telefon', 'Yüzmek'])
+    expect(await see('takvim')).toEqual(['2 mühürlü gün', 'son 20 hafta'])
+    expect(await see('GÜN', 'small')).toEqual(['26 gün kaldı'])
+    expect(await see('söz')).toContain(sealWords(1).line)
+    expect(await see('manzara', 'large')).toEqual(expect.arrayContaining(['Yaz', '2 mühür']))
+    expect(await see('halka')).toEqual(expect.arrayContaining(['Adım', '6.000', '7 sa 35 dk']))
+    expect(await see('kömür')).toContain('Yaz')
+    for (const name of ['manzara', 'gun', 'takvim', 'soz', 'halka', 'aliskanlik', 'gece']) {
+      for (const family of ['small', 'medium', 'large', 'extraLarge', 'accessoryRectangular', 'accessoryCircular', 'accessoryInline']) await see(name, family)
+    }
+    shareHabits(false)
+  })
+  it('has the same words for each seal as Proof', async () => {
+    for (let i = 0; i < 28; i++) {
+      await run('2027-01-05T19:00:00Z', { link: news('2027-01-05', { action: 'Yaz' }, i + 1) })
+      expect(await run('2027-01-05T19:00:00Z', { parameter: 'soz' })).toContain(sealWords(i).line)
+    }
+  })
+  it('moves the calendar and the habits to the next day without being told', () => {
+    shareHabits(true)
+    expect(pastFor([entry('2027-01-01', 'yes'), entry('2027-01-04', 'yes')], '2027-01-06')).toBe('10010')
+    expect(saysAlready(all('2027-01-05', [check], 'Yaz'), all('2027-01-06', []))).toBe(true)
+    expect(saysAlready(all('2027-01-05', [], 'Yaz'), all('2027-01-05', [check], 'Yaz'))).toBe(false)
+    expect(saysAlready(all('2027-01-05', [], 'Yaz'), all('2027-01-06', [{ ...check, date: '2027-01-06' }]))).toBe(false)
+    shareHabits(false)
   })
   it('asks for an update when a number changes, not when a day has simply passed', () => {
     const evening = told('2027-01-05', { action: 'Yaz', did: 'yes' }, 'Oku')

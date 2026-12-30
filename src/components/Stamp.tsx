@@ -46,6 +46,18 @@ export const onInk = (row: number) => {
   return { background: grounds[row % 4], color: '#fff', ...white, '--color-soft': '#fffffff7', '--color-rule': '#ffffff4d', '--color-edge': '#ffffffb3', '--color-raised': ink, '--color-on-pen': ink } as CSSProperties
 }
 
+/** A seal to stand in a larger drawing, on a square of 64. */
+export function StampParts({ number }: { number: number }) {
+  const row = Math.floor(number / 7) % 4
+  return (
+    <g className={inks[row]} transform={`rotate(${((number * 37) % 17) - 8} 32 32)`} style={{ ['--stamp-ink' as string]: `var(--color-stamp-${row + 1})` }}>
+      <g fill="currentColor">{outlines[row]}</g>
+      <circle cx="32" cy="32" r="22.5" fill="none" stroke="var(--color-raised)" strokeWidth="1.2" opacity=".75" />
+      <g fill="none" className="text-raised" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">{pictures[number % 7]}</g>
+    </g>
+  )
+}
+
 export function Stamp({ number, className = '' }: { number: number; className?: string }) {
   const row = Math.floor(number / 7) % 4
   return (

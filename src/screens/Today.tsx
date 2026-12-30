@@ -14,8 +14,8 @@ import { RunningNote } from '../components/RunningNote'
 import { TomorrowCard } from '../components/TomorrowCard'
 import { Yesterday } from '../components/Yesterday'
 import { WidgetLink } from '../components/WidgetLink'
-import { useWidgetWatch } from '../lib/useWatch'
-import { widgetNews } from '../lib/widget'
+import { useWidgetHabits, useWidgetWatch } from '../lib/useWatch'
+import { pastFor, widgetNews } from '../lib/widget'
 import { WelcomeBack, hasBeenAway } from '../components/WelcomeBack'
 import { backupDue } from '../lib/backup'
 import { getAllEntries, getLastBackup, getReview, updateGoal } from '../lib/db'
@@ -188,6 +188,7 @@ function DayPages({
 }) {
   const store = useStore()
   const onWidget = useWidgetWatch(day)
+  const habitsThere = useWidgetHabits(day)
   const { entry, change, status, retry } = useEntry(day, goal.id)
   const tomorrow = addDays(day, 1)
   const next = useEntry(tomorrow, nextGoal?.id ?? goal.id)
@@ -273,8 +274,8 @@ function DayPages({
         />
       )}
       <SaveStatus status={status} retry={retry} />
-      {(entry.action.trim() || entry.did !== null || onWidget) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
-        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal, onWidget)} />
+      {(entry.action.trim() || entry.did !== null || onWidget || habitsThere?.length) && !(evening && asking === 'open') && next.status !== 'unreadable' && next.entry && (
+        <WidgetLink news={widgetNews(goal, day, entry, stamps.length, nextGoal && next.entry, undefined, nextGoal, onWidget, { past: pastFor(others, day), habits: habitsThere })} />
       )}
       {!before && finish}
       {goal.status === 'active' && goal.finalReview?.reached === 'yes' && number < GOAL_DAYS && !(evening && asking === 'open') && (

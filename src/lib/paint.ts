@@ -7,17 +7,25 @@ function strength(el: Element, top: Element): number {
 
 function outline(el: Element): Path2D | null {
   const n = (name: string) => Number(el.getAttribute(name) ?? 0)
+  if (el.tagName === 'rect') {
+    const box = new Path2D()
+    box.roundRect(n('x'), n('y'), n('width'), n('height'), n('rx'))
+    return box
+  }
   const path = new Path2D(el.tagName === 'path' ? el.getAttribute('d') ?? '' : undefined)
   if (el.tagName === 'circle') path.arc(n('cx'), n('cy'), n('r'), 0, Math.PI * 2)
   else if (el.tagName === 'ellipse') path.ellipse(n('cx'), n('cy'), n('rx'), n('ry'), 0, 0, Math.PI * 2)
-  else if (el.tagName !== 'path') return null
+  else if (el.tagName === 'line') {
+    path.moveTo(n('x1'), n('y1'))
+    path.lineTo(n('x2'), n('y2'))
+  } else if (el.tagName !== 'path') return null
   return path
 }
 
 /**
  * Paints a drawing that is on the page into a picture, with the colours it has
- * there. Knows paths, circles, ellipses and lines of text. Whatever is marked
- * data-sky is filled from top to bottom with the given colours.
+ * there. Knows paths, circles, ellipses, lines, boxes and lines of text. The
+ * ground is filled from top to bottom with the given colours.
  */
 export function paint(svg: SVGSVGElement, sky: string[], width: number, height: number): Promise<Blob> {
   const canvas = document.createElement('canvas')
@@ -36,7 +44,7 @@ export function paint(svg: SVGSVGElement, sky: string[], width: number, height: 
   c.fillStyle = air
   c.fillRect(0, 0, width, height)
 
-  for (const el of svg.querySelectorAll<SVGGraphicsElement>('path, circle, ellipse, text')) {
+  for (const el of svg.querySelectorAll<SVGGraphicsElement>('path, circle, ellipse, line, rect, text')) {
     const style = getComputedStyle(el)
     const m = base.multiply(el.getScreenCTM()!)
     c.setTransform(k * m.a, k * m.b, k * m.c, k * m.d, left + k * m.e, top + k * m.f)
@@ -77,8 +85,8 @@ export function wrap(text: string, size: number, width: number, measure: (t: str
 }
 
 /** The largest letters with which a sentence fits, or the smallest ones and an end cut short. */
-export function fitWords(text: string, width: number, height: number, measureAt: (size: number) => (t: string) => number = measureSerif) {
-  for (const size of [27, 24, 21, 18, 16, 14]) {
+export function fitWords(text: string, width: number, height: number, measureAt: (size: number) => (t: string) => number = measureSerif, sizes = [27, 24, 21, 18, 16, 14]) {
+  for (const size of sizes) {
     const measure = measureAt(size)
     const lines = wrap(text, size, width, measure)
     if (lines.length * size * 1.37 <= height && lines.every((l) => measure(l) <= width)) return { size, lines, cut: false }
