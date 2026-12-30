@@ -81,7 +81,7 @@ export function Progress({
         <ul className="divide-y divide-rule">
           <li><Row icon={<Bell />} title="Hatırlatıcı" note="Sabah ve akşam kısa bir uyarı" onClick={() => open('reminder')} /></li>
           <li><Row icon={<Moon />} title="Kilit ekranın" note="Yolundan beş ayrı duvar kâğıdı" onClick={() => open('wallpaper')} /></li>
-          <li><Row icon={<Tiles />} title="Widget" note="Ana ekranın için sekiz tasarım" onClick={() => open('widget')} /></li>
+          <li><Row icon={<Tiles />} title="Widget" note="Ana ekranın için dokuz tasarım" onClick={() => open('widget')} /></li>
           <li><Row icon={<Timer />} title="Saatin" note="Adım, uyku ve nabız" onClick={() => open('watch')} /></li>
         </ul>
       </Card>

@@ -192,7 +192,10 @@ describe('the home screen widget', () => {
     expect(await see('manzara', 'large')).toEqual(expect.arrayContaining(['Yaz', '2 mühür']))
     expect(await see('halka')).toEqual(expect.arrayContaining(['Adım', '6.000', '7 sa 35 dk']))
     expect(await see('kömür')).toContain('Yaz')
-    for (const name of ['manzara', 'gun', 'takvim', 'soz', 'halka', 'aliskanlik', 'gece']) {
+    // The full page brings it all together. In the small sizes it is the first design.
+    expect(await see('pano', 'extraLarge')).toEqual(expect.arrayContaining(['Yaz', 'Ben her gün yazan biriyim.', '26 gün kaldı', 'Adım %75', '6.000', '7 sa 35 dk', `“${sealWords(1).line}”`, 'Bugün 1 alışkanlık tamam']))
+    expect(await see('pano', 'small')).toEqual(await see('', 'small'))
+    for (const name of ['pano', 'manzara', 'gun', 'takvim', 'soz', 'halka', 'aliskanlik', 'gece']) {
       for (const family of ['small', 'medium', 'large', 'extraLarge', 'accessoryRectangular', 'accessoryCircular', 'accessoryInline']) await see(name, family)
     }
     shareHabits(false)

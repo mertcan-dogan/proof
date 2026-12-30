@@ -176,7 +176,7 @@ function Suggestion({ day, goal, entries, reminders: r }: { day: DayKey; goal: G
   const looksBack = r.sunday && !away('sunday', 1)
   if (nudge?.due && (nudge.due === day || !looksBack)) return offer
   if (looksBack) return ask('sunday', 'Bugün pazar', 'Haftana kısaca bakmak için iyi bir gün.', 'Haftama bak', r.onReview)
-  if (lastNews() !== null && !hasNewestCode() && !away('widget-code-7', 365)) return ask('widget-code-7', 'Yeni widget’ların var', 'Kodu bir kez yapıştır, altı yeni tasarımdan seç: manzara, halka, takvim ve dahası.', 'Nasıl yapılır', () => open('widget'))
+  if (lastNews() !== null && !hasNewestCode() && !away('widget-code-8', 365)) return ask('widget-code-8', 'Tam sayfa widget’ın hazır', 'Kodu bir kez yapıştır: halkaların, kalan günlerin, sayıların ve sözün tek yerde.', 'Nasıl yapılır', () => open('widget'))
   if (r.backup && !away('backup', 7) && !resting('backup', day)) return ask('backup', 'Günlüğünün yedeğini al', r.backup, 'Yedek al', r.onBackup)
   return offer
 }

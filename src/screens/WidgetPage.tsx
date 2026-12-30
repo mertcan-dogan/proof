@@ -11,6 +11,7 @@ import { useToday } from '../lib/useToday'
 import { addDays } from '../lib/dates'
 import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, pastFor, shareHabits, shareWatch, sharesHabits, sharesWatch, widgetLink, widgetNews } from '../lib/widget'
 import { Pick } from '../components/Pick'
+import pano from '../widget/pictures/pano.png'
 import adim from '../widget/pictures/adim.png'
 import manzara from '../widget/pictures/manzara.png'
 import gun from '../widget/pictures/gun.png'
@@ -23,6 +24,7 @@ import code from '../widget/scriptable.js?raw'
 
 const designs = [
   { value: '', name: 'Adımın', picture: adim, note: 'Bugünkü adımın, mührün ve saatinin sayıları. Kutuya bir şey yazmadan gelen budur.' },
+  { value: 'pano', name: 'Tam sayfa', picture: pano, note: 'Halkaların, kalan günlerin, sayıların, son yedi günün ve sözün bir arada. En büyük boy için, büyük boyda biraz daha kısa.' },
   { value: 'manzara', name: 'Manzara', picture: manzara, note: 'Saate göre değişen gökyüzü ve bugünkü adımın. Gece her mührün bir yıldız.' },
   { value: 'gün', name: 'Gün halkası', picture: gun, note: '28 günün kaçıncısındasın ve kaç gün kaldı. Kilit ekranında yuvarlak olanı da var.' },
   { value: 'takvim', name: 'Takvim', picture: takvim, note: 'Son haftalarda mühürlediğin günler. Orta boyda yirmi hafta görünür.' },
@@ -41,7 +43,7 @@ const colours = [
 
 /** Finds the word that makes a widget look the way it was picked. */
 function Designs({ habitsOn }: { habitsOn: boolean }) {
-  const [design, setDesign] = useState('manzara')
+  const [design, setDesign] = useState('pano')
   const [colour, setColour] = useState('')
   const [copied, setCopied] = useState('')
   // The landscape brings the colours of the sky.
@@ -55,14 +57,14 @@ function Designs({ habitsOn }: { habitsOn: boolean }) {
       <p className="mt-1 mb-4 text-soft">Her widget’ın kendi tasarımı olabilir. Ana ekranına istediğin kadar ekle.</p>
       <Pick
         label="Tasarım" across={2} value={design} onChange={setDesign}
-        options={designs.map((d) => ({ ...d, picture: <img src={d.picture} alt="" width="158" height="158" className="block w-full" /> }))}
+        options={designs.map((d) => ({ ...d, picture: <img src={d.picture} alt="" width="158" height="158" className={`block aspect-square w-full ${d.value === 'pano' ? 'bg-[#1c1c1c] object-contain py-1.5' : ''}`} /> }))}
       />
       <p className="mt-3 text-soft">{designs.find((d) => d.value === design)!.note}</p>
       {design === 'alışkanlık' && !habitsOn && <p className="mt-2">Bunun için yukarıdaki “Alışkanlıklarımı da göster”i de aç.</p>}
       {design !== 'manzara' && (
         <div className="mt-5">
           <Pick label="Renk" value={colour} onChange={setColour} options={colours.map((c) => ({ ...c, picture: <span className="block h-12" style={{ background: c.ground }} /> }))} />
-          {colour === '' && <p className="mt-3 text-soft">Kendi rengi telefonunun açık ve koyu moduna uyar.</p>}
+          {colour === '' && <p className="mt-3 text-soft">{design === 'pano' || design === 'halka' ? 'Kendi rengi hep kömür grisi.' : 'Kendi rengi telefonunun açık ve koyu moduna uyar.'}</p>}
         </div>
       )}
       <div aria-live="polite" className="mt-5 rounded-xl bg-wash p-4">
@@ -114,7 +116,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
       {old && (
         <Card tone="wash">
           <h2 className="font-serif text-xl">Widget’ının yeni bir kodu var</h2>
-          <p className="mt-1">Altı yeni tasarım var: manzara, gün halkası, takvim, söz, sağlık halkaları ve alışkanlıkların. İstersen rengini de seçebilirsin.</p>
+          <p className="mt-1">En büyük boy için yeni bir tam sayfa tasarımı var: halkaların, kalan günlerin, sayıların, son yedi günün ve sözün bir arada.</p>
           <ol className="mt-3 list-inside list-decimal space-y-1">
             <li>Aşağıdan kodu kopyala.</li>
             <li>Scriptable’da Proof’un üstündeki üç noktaya dokun.</li>

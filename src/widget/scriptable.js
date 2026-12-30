@@ -72,7 +72,7 @@ const s = say()
 /** What the widget's Parameter asks for: a design, a colour, or both. Typed on any keyboard, with or without Turkish letters. */
 const asked = String(args.widgetParameter || '').replace(/[İIıâğüşöçÂĞÜŞÖÇ]/g, (c) => 'iiiagusocAGUSOC'['İIıâğüşöçÂĞÜŞÖÇ'.indexOf(c)]).toLowerCase().split(/[^a-z]+/)
 const wants = (names) => names.find((name) => asked.some((word) => word.startsWith(name)))
-const design = wants(['manzara', 'takvim', 'soz', 'halka', 'aliskanlik', 'gun', 'saat', 'saglik'])
+const design = wants(['pano', 'manzara', 'takvim', 'soz', 'halka', 'aliskanlik', 'gun', 'saat', 'saglik'])
 
 /** The watch's numbers, while they are from today or yesterday. A widget of their own shows older ones too, with their age. */
 const onlyWatch = design === 'saat' || design === 'saglik'
@@ -221,7 +221,7 @@ const counted = s.count ? `${s.count} mühür` : 'İlk mührün'
 const screen = Device.screenSize().width
 // Up to the iPhone mini there is less height as well.
 const narrow = screen < 390
-const wide = (screen < 375 ? 292 : screen < 390 ? 321 : screen < 414 ? 338 : 360) - 32
+const wide = (screen < 375 ? 292 : screen < 390 ? 321 : screen < 402 ? 338 : screen < 414 ? 345 : 360) - 32
 
 /** One line of its own, held to the left. */
 const addLine = (to, text, font, color, lines = 1) => {
@@ -259,10 +259,10 @@ const addTrend = (to, width, height, week) => addMarks(to, width, height, (c) =>
   })
 })
 /** The numbers side by side, each with its name, and its trend or how much of its target is there. */
-const addNumbers = (to, items, width, { size, trend }) => {
+const addNumbers = (to, items, width, { size, trend, plain }) => {
   const gap = 12
   const each = Math.floor((width - gap * (items.length - 1)) / items.length)
-  const bars = items.some((m) => m.p !== undefined)
+  const bars = !plain && items.some((m) => m.p !== undefined)
   const row = to.addStack()
   row.topAlignContent()
   items.forEach((m, i) => {
@@ -334,10 +334,14 @@ const buildWatch = (w, family) => {
 }
 
 /** The size of each widget on this phone, with its margins. */
-const sizes = screen < 375 ? { small: [141, 141], medium: [292, 141], large: [292, 311] }
-  : screen < 390 ? { small: [148, 148], medium: [321, 148], large: [321, 324] }
-    : screen < 414 ? { small: [158, 158], medium: [338, 158], large: [338, 354] }
-      : { small: [170, 170], medium: [364, 170], large: [364, 382] }
+const sizes = screen < 375 ? { small: [141, 141], medium: [292, 141], large: [292, 311], tall: [292, 470] }
+  : screen < 390 ? { small: [148, 148], medium: [321, 148], large: [321, 324], tall: [321, 492] }
+    : screen < 402 ? { small: [158, 158], medium: [338, 158], large: [338, 354], tall: [338, 546] }
+      : screen < 414 ? { small: [162, 162], medium: [345, 162], large: [345, 360], tall: [345, 556] }
+      : { small: [170, 170], medium: [364, 170], large: [364, 382], tall: [364, 590] }
+// The full page holds what the large one does, with more room for it.
+const tall = config.widgetFamily === 'extraLarge'
+if (tall) sizes.large = sizes.tall
 const inside = (family) => ({ width: sizes[family][0] - 32, height: sizes[family][1] - 32 })
 const number = today - (kept ? dayNumber(goalOn(today).start) : today) + 1
 const left = number < 1 ? 'Yakında' : number > 28 ? 'Tamamlandı' : number === 28 ? 'Son gün' : `${28 - number} gün kaldı`
@@ -379,10 +383,11 @@ const lines = [
   'Yolun uzunluğu geriye bakınca görünür.', 'Dolunay bir gecede olmaz.', 'Bu göğü tek tek sen aydınlattın.',
 ]
 
+const past = String((kept && kept.past) || '')
+const sealedOn = (day) => (day === dayNumber(kept.day) ? kept.sealed : past[past.length - (dayNumber(kept.day) - day)] === '1')
+
 /** The sealed days of the last weeks, one column for each week. Days not sealed are simply places. */
 const drawWeeks = (c, weeks, cell, gap) => {
-  const past = String(kept.past || '')
-  const sealedOn = (day) => (day === dayNumber(kept.day) ? kept.sealed : past[past.length - (dayNumber(kept.day) - day)] === '1')
   // 1 January 1970 was a Thursday.
   const row = (((today + 3) % 7) + 7) % 7
   let found = 0
@@ -511,6 +516,144 @@ const drawRings = (c, size) => {
 
 /** Designs chosen by the widget's Parameter. Each shows something the first one does not, or shows it another way. */
 const designs = {
+  /** Everything at a glance, for the largest sizes. */
+  pano: {
+    home(w, family) {
+      if (!colour) {
+        const dark = new LinearGradient()
+        dark.colors = charcoal.map((c) => new Color(c))
+        dark.locations = [0, 1]
+        w.backgroundGradient = dark
+      }
+      const { width } = inside(family)
+      const gap = narrow ? 8 : 10
+      const card = (to) => {
+        const box = to.addStack()
+        box.layoutVertically()
+        box.backgroundColor = white(0.08)
+        box.cornerRadius = 16
+        return box
+      }
+      const between = () => (tall ? w.addSpacer() : w.addSpacer(gap))
+
+      // Today: the seal, the step, and who it is for.
+      const top = w.addStack()
+      top.centerAlignContent()
+      addSeal(top, narrow ? 46 : 56)
+      top.addSpacer(12)
+      const words = top.addStack()
+      words.layoutVertically()
+      const label = s.label === s.who ? s.short : s.label
+      addLine(words, label, Font.mediumSystemFont(12), named)
+      words.addSpacer(2)
+      addLine(words, s.main, book(narrow ? 15 : 18), white(), 2)
+      if (tall && s.who && s.main !== s.who) {
+        words.addSpacer(3)
+        addLine(words, s.who, Font.systemFont(12), soft)
+      }
+      between()
+
+      // The rings beside the days that are left.
+      const pair = w.addStack()
+      const half = Math.floor((width - gap) / 2)
+      const high = narrow ? (tall ? 122 : 104) : tall ? 142 : 116
+      const middle = (to, fill) => {
+        const row = to.addStack()
+        row.addSpacer()
+        fill(row)
+        row.addSpacer()
+      }
+      // A set size and margins do not mix, so these two keep their distance with spacers.
+      const square = () => {
+        const box = card(pair)
+        box.size = new Size(half, high)
+        box.addSpacer(10)
+        return box
+      }
+      const first = square()
+      const under = goals.length ? 14 : 16
+      const size = high - 20 - under - 8
+      if (goals.length) middle(first, (row) => addDrawing(row, size, size, (c) => drawRings(c, size)))
+      else {
+        first.addSpacer()
+        const seal = Math.floor((half - 24 - 6 * 3) / 7)
+        middle(first, (row) => addPage(row, seal, 3, 5))
+        first.addSpacer()
+      }
+      if (goals.length) first.addSpacer()
+      // Names only while they fit beside each other. They stand with the numbers below as well, in the same order.
+      const namesFit = goals.length < 2 || (!narrow && goals.map((m) => m.n).join('').length < 11)
+      middle(first, (row) => {
+        if (!goals.length) return addText(row, counted, Font.semiboldSystemFont(12), white())
+        goals.forEach((m, i) => {
+          if (i) row.addSpacer(8)
+          row.centerAlignContent()
+          addDrawing(row, 7, 7, (c) => {
+            c.setFillColor(ringColours[i])
+            c.fillEllipse(new Rect(0, 0, 7, 7))
+          })
+          row.addSpacer(4)
+          addText(row, namesFit ? `${m.n} %${Math.round(m.p * 100)}` : `%${Math.round(m.p * 100)}`, Font.semiboldSystemFont(goals.length < 2 ? 12 : 11), white())
+        })
+      })
+      first.addSpacer(10)
+      pair.addSpacer(gap)
+      const second = square()
+      middle(second, (row) => addMarks(row, size, size, (c) => drawDays(c, size)))
+      second.addSpacer()
+      middle(second, (row) => addText(row, left, Font.semiboldSystemFont(12), white()))
+      second.addSpacer(10)
+
+      if (watch) {
+        between()
+        const box = card(w)
+        box.setPadding(10, 12, 10, 12)
+        addHeading(box)
+        box.addSpacer(5)
+        addNumbers(box, watch.items, width - 24, { size: narrow ? 14 : watch.items.length > 2 ? 17 : 21, trend: narrow ? 18 : 26, plain: goals.length > 0 })
+      }
+      if (!tall && watch) return
+      between()
+
+      // The last seven days, today at the end.
+      const week = card(w)
+      week.setPadding(10, 12, 10, 12)
+      const row = week.addStack()
+      for (let i = 6; i >= 0; i--) {
+        if (i < 6) row.addSpacer()
+        const day = row.addStack()
+        day.layoutVertically()
+        const on = sealedOn(today - i)
+        const dot = narrow ? 20 : 24
+        const name = day.addStack()
+        name.size = new Size(dot, 13)
+        name.addSpacer()
+        addText(name, 'PSÇPCCP'[(((today - i + 3) % 7) + 7) % 7], i ? Font.systemFont(10) : Font.boldSystemFont(10), i ? soft : white())
+        name.addSpacer()
+        day.addSpacer(3)
+        addMarks(day, dot, dot, (c) => {
+          c.setFillColor(white(on ? 1 : 0.17))
+          c.fillEllipse(new Rect(2, 2, dot - 4, dot - 4))
+          if (i || on) return
+          c.setStrokeColor(white(0.8))
+          c.setLineWidth(1.5)
+          c.strokeEllipse(new Rect(2, 2, dot - 4, dot - 4))
+        })
+      }
+      if (!tall) return
+      between()
+
+      // The words of the last seal, and what comes next.
+      if (s.count) middle(w, (one) => addText(one, `“${lines[(s.count - 1) % 28]}”`, new Font('Georgia-Italic', narrow ? 14 : 16), white(), 2).centerAlignText())
+      const next = stepOn(today + 1)
+      const more = [
+        next.action && (s.sealed || s.main !== next.action) ? `Yarın: ${next.action}` : '',
+        !next.action && habits && habits.length ? (habits.some((h) => h.done) ? `Bugün ${habits.filter((h) => h.done).length} alışkanlık tamam` : `Bugün ${habits.length} alışkanlığın var`) : '',
+      ].find(Boolean) || counted
+      w.addSpacer(6)
+      middle(w, (one) => addText(one, more, Font.systemFont(12), soft))
+    },
+  },
   manzara: {
     home(w, family) {
       const look = skyNow()
@@ -581,7 +724,7 @@ const designs = {
       const { width, height } = inside(family)
       const large = family === 'large'
       const gap = large ? 4 : 3
-      const cell = large ? (narrow ? 16 : 19) : Math.floor((height - 20 - 6 * gap) / 7)
+      const cell = tall ? (narrow ? 24 : 29) : large ? (narrow ? 16 : 19) : Math.floor((height - 20 - 6 * gap) / 7)
       const weeks = Math.min(20, Math.floor((width + gap) / (cell + gap)))
       const c = new DrawContext()
       c.size = new Size(weeks * (cell + gap) - gap, 7 * (cell + gap) - gap)
@@ -733,7 +876,7 @@ const designs = {
         return
       }
       const small = family === 'small'
-      const most = small ? (narrow ? 4 : 5) : family === 'medium' ? 8 : 9
+      const most = small ? (narrow ? 4 : 5) : family === 'medium' ? 8 : tall ? 12 : 9
       // What is still to do comes first, and stays in view.
       const all = [...habits.filter((h) => !h.done), ...habits.filter((h) => h.done)]
       const shown = all.slice(0, all.length > most ? most - 1 : most)
@@ -811,7 +954,7 @@ const build = (family) => {
   gradient.endPoint = new Point(1, 1)
   w.backgroundGradient = gradient
   w.setPadding(16, 16, 16, 16)
-  if (page && !family.startsWith('accessory')) {
+  if (page && !family.startsWith('accessory') && !(design === 'pano' && /^(small|medium)$/.test(family))) {
     page.home(w, family === 'extraLarge' ? 'large' : family)
     return w
   }
@@ -875,7 +1018,7 @@ const build = (family) => {
     }
     const top = w.addStack()
     top.centerAlignContent()
-    addSeal(top, large ? (narrow ? 50 : 62) : narrow ? 42 : 50)
+    addSeal(top, large ? (narrow ? 50 : 62) + (tall ? 14 : 0) : narrow ? 42 : 50)
     top.addSpacer(12)
     const words = top.addStack()
     words.layoutVertically()
@@ -894,12 +1037,12 @@ const build = (family) => {
       panel.setPadding(9, 11, 9, 11)
       addHeading(panel)
       panel.addSpacer(5)
-      addNumbers(panel, fresh.items, wide - 22, { size: narrow ? 14 : fresh.items.length > 2 ? 17 : 22, trend: narrow ? 18 : 24 })
+      addNumbers(panel, fresh.items, wide - 22, { size: narrow ? 14 : fresh.items.length > 2 ? 17 : 22, trend: (narrow ? 18 : 24) + (tall ? 20 : 0) })
       w.addSpacer()
-      const size = narrow ? 18 : long ? 20 : 23
+      const size = tall ? (narrow ? 27 : 32) : narrow ? 18 : long ? 20 : 23
       const page = w.addStack()
       page.addSpacer()
-      addPage(page, size, (wide - 7 * size) / 6 > 18 ? 18 : (wide - 7 * size) / 6, narrow ? 3 : 4)
+      addPage(page, size, (wide - 7 * size) / 6 > 18 ? 18 : (wide - 7 * size) / 6, tall ? 9 : narrow ? 3 : 4)
       page.addSpacer()
     } else {
       addHeading(w)
