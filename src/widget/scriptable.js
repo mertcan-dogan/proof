@@ -84,13 +84,18 @@ const white = (alpha = 1) => new Color('#ffffff', alpha)
 /** One ink for each row of seven, as in Proof. */
 const inks = ['#2c4c86', '#a83526', '#276650', '#74397a'].map((c) => new Color(c))
 const both = (light, dark) => Color.dynamic(new Color(light), new Color(dark))
-/** Calm blue by day, night blue in the evening. A sealed day takes the ink of its seal. */
-const grounds = s.sealed
-  ? [
-      [both('#3d66ae', '#2f528f'), both('#2c4c86', '#1f3663')], [both('#c04a38', '#8f3527'), both('#a03224', '#692519')],
-      [both('#35805f', '#28614a'), both('#246049', '#194334')], [both('#8c4a92', '#69376d'), both('#6b3471', '#47234b')],
-    ][Math.floor(which / 7) % 4]
-  : evening ? [both('#2b3760', '#222c4d'), both('#1b2340', '#141a30')] : [both('#4a6fae', '#2b4170'), both('#35578f', '#1c2b4c')]
+/** In dark mode every day is on the same charcoal, where light, grey, blue and clay do the talking. */
+const charcoal = ['#3c3c3c', '#242424']
+/** In light mode: calm blue by day, night blue in the evening. A sealed day takes the ink of its seal. */
+const grounds = (s.sealed
+  ? [['#3d66ae', '#2c4c86'], ['#c04a38', '#a03224'], ['#35805f', '#246049'], ['#8c4a92', '#6b3471']][Math.floor(which / 7) % 4]
+  : evening ? ['#2b3760', '#1b2340'] : ['#4a6fae', '#35578f']).map((c, i) => both(c, charcoal[i]))
+/** Small words beside the ones that matter. */
+const soft = Color.dynamic(white(0.82), white(0.64))
+/** The line that says what the big words are. On a sealed day it is clay in the dark. */
+const named = s.sealed ? Color.dynamic(white(0.82), new Color('#e39272')) : soft
+/** Bars, dots and trends. They are drawn in white and tinted afterwards, so they follow the phone when it turns dark. */
+const marks = both('#ffffff', '#64a7f8')
 
 /** Proof's seven pictures on a square of 64. f: filled, s: a line, v: a line in the seal's colour, n: filled with no edge. */
 const pictures = [
@@ -164,13 +169,16 @@ const addDrawing = (to, width, height, paint) => {
   picture.imageSize = new Size(width, height)
   return picture
 }
+const addMarks = (to, width, height, paint) => {
+  addDrawing(to, width, height, paint).tintColor = marks
+}
 const addSeal = (to, size) => addDrawing(to, size, size, (c) => drawSeal(c, 0, 0, size, which, s.sealed))
 
 /** The 28 places as two lines of dots, with a breath after each seven. */
 const addDots = (to, size) => {
   const gap = size * 0.45
   const left = (i) => (i % 14) * (size + gap) + (i % 14 > 6 ? gap * 2 : 0)
-  addDrawing(to, left(13) + size, size * 2 + gap * 1.4, (c) => {
+  addMarks(to, left(13) + size, size * 2 + gap * 1.4, (c) => {
     for (let i = 0; i < 28; i++) {
       c.setFillColor(white(i < filled ? 1 : 0.22))
       c.fillEllipse(new Rect(left(i), i < 14 ? 0 : size + gap * 1.4, size, size))
@@ -214,7 +222,7 @@ const addLine = (to, text, font, color, lines = 1) => {
   row.addSpacer()
   return t
 }
-const addBar = (to, width, part) => addDrawing(to, width, 4, (c) => {
+const addBar = (to, width, part) => addMarks(to, width, 4, (c) => {
   const piece = (w, color) => {
     const p = new Path()
     p.addRoundedRect(new Rect(0, 0, w, 4), 2, 2)
@@ -226,7 +234,7 @@ const addBar = (to, width, part) => addDrawing(to, width, 4, (c) => {
   if (part > 0) piece(Math.max(4, width * part), white())
 })
 /** The last seven days as one quiet line, the newest marked. Days without a number are passed over. */
-const addTrend = (to, width, height, week) => addDrawing(to, width, height, (c) => {
+const addTrend = (to, width, height, week) => addMarks(to, width, height, (c) => {
   const points = (week || []).map((v, i) => (v === null ? null : new Point(4 + (i / 6) * (width - 8), height - 4 - v * (height - 8)))).filter(Boolean)
   if (points.length > 1) {
     const p = new Path()
@@ -254,7 +262,7 @@ const addNumbers = (to, items, width, { size, trend }) => {
     const one = row.addStack()
     one.layoutVertically()
     one.size = new Size(each, 0)
-    addLine(one, m.n, Font.systemFont(11), white(0.8))
+    addLine(one, m.n, Font.systemFont(11), soft)
     one.addSpacer(1)
     addLine(one, m.t, book(size), white())
     if (trend) {
@@ -270,9 +278,9 @@ const addNumbers = (to, items, width, { size, trend }) => {
 }
 const addHeading = (to) => {
   const row = to.addStack()
-  addText(row, 'Saatinden', Font.mediumSystemFont(12), white(0.82))
+  addText(row, 'Saatinden', Font.mediumSystemFont(12), soft)
   row.addSpacer()
-  addText(row, whenSaid, Font.systemFont(12), white(0.7))
+  addText(row, whenSaid, Font.systemFont(12), soft)
 }
 
 /** Only the watch, for a widget whose Parameter says "saat". */
@@ -295,7 +303,7 @@ const buildWatch = (w, family) => {
       addText(row, m.t, Font.semiboldSystemFont(13), white())
     }
   } else if (family === 'small') {
-    addLine(w, `${first.n}, ${whenSaid}`, Font.mediumSystemFont(11), white(0.82))
+    addLine(w, `${first.n}, ${whenSaid}`, Font.mediumSystemFont(11), soft)
     w.addSpacer(1)
     addLine(w, first.t, book(narrow ? 24 : 28), white())
     w.addSpacer(3)
@@ -304,7 +312,7 @@ const buildWatch = (w, family) => {
     rest.forEach((m, i) => {
       if (i) w.addSpacer(3)
       const row = w.addStack()
-      addText(row, m.n, Font.systemFont(12), white(0.8))
+      addText(row, m.n, Font.systemFont(12), soft)
       row.addSpacer(6)
       row.addSpacer()
       addText(row, m.t, Font.semiboldSystemFont(12), white())
@@ -364,9 +372,9 @@ const build = (family) => {
     const side = top.addStack()
     side.layoutVertically()
     addText(side, counted, Font.semiboldSystemFont(12), white())
-    if (s.day) addText(side, s.day, Font.systemFont(11), white(0.8))
+    if (s.day) addText(side, s.day, Font.systemFont(11), soft)
     w.addSpacer()
-    addText(w, s.short, Font.mediumSystemFont(11), white(0.82))
+    addText(w, s.short, Font.mediumSystemFont(11), named)
     w.addSpacer(1)
     addText(w, s.main, book(14), white(), narrow ? 1 : 2)
     w.addSpacer()
@@ -378,7 +386,7 @@ const build = (family) => {
       }
       const one = row.addStack()
       one.layoutVertically()
-      addText(one, ago === 1 ? `${m.n}, dün` : m.n, Font.systemFont(10), white(0.8))
+      addText(one, ago === 1 ? `${m.n}, dün` : m.n, Font.systemFont(10), soft)
       addText(one, m.t, Font.semiboldSystemFont(13), white())
     })
     if (fresh.items.length === 1) row.addSpacer()
@@ -393,9 +401,9 @@ const build = (family) => {
     const side = top.addStack()
     side.layoutVertically()
     addText(side, counted, Font.semiboldSystemFont(13), white())
-    if (s.day) addText(side, s.day, Font.systemFont(12), white(0.8))
+    if (s.day) addText(side, s.day, Font.systemFont(12), soft)
     w.addSpacer()
-    addText(w, s.short, Font.mediumSystemFont(12), white(0.82))
+    addText(w, s.short, Font.mediumSystemFont(12), named)
     w.addSpacer(2)
     addText(w, s.main, book(narrow ? 14 : 15), white(), 3)
     return w
@@ -416,7 +424,7 @@ const build = (family) => {
     words.layoutVertically()
     // In the medium size who they are becoming gives way to the numbers.
     const label = s.label === s.who ? s.short : s.label
-    addText(words, s.day ? `${label}, ${s.day}` : label, Font.mediumSystemFont(12), white(0.82))
+    addText(words, s.day ? `${label}, ${s.day}` : label, Font.mediumSystemFont(12), named)
     words.addSpacer(2)
     addText(words, s.main, book(narrow ? 15 : large ? 18 : 16), white(), narrow && !large ? 1 : 2)
     top.addSpacer()
@@ -460,14 +468,14 @@ const build = (family) => {
     const under = left.addStack()
     under.size = new Size(size, 16)
     under.addSpacer()
-    addText(under, s.day, Font.mediumSystemFont(13), white(0.85))
+    addText(under, s.day, Font.mediumSystemFont(13), soft)
     under.addSpacer()
   }
   row.addSpacer(16)
   const words = row.addStack()
   words.layoutVertically()
   const identity = !s.sealed && s.label === s.who
-  addText(words, large && identity ? s.short : s.label, Font.mediumSystemFont(13), white(0.82), identity ? 2 : 1)
+  addText(words, large && identity ? s.short : s.label, Font.mediumSystemFont(13), named, identity ? 2 : 1)
   words.addSpacer(3)
   addText(words, s.main, book(narrow ? 16 : 19), white(), 3)
   if (!large) {
@@ -480,9 +488,9 @@ const build = (family) => {
     addPage(w, narrow ? 29 : 34, narrow ? 8 : 10, 6)
     w.addSpacer()
     const foot = w.addStack()
-    addText(foot, counted, Font.mediumSystemFont(13), white(0.85))
+    addText(foot, counted, Font.mediumSystemFont(13), soft)
     foot.addSpacer()
-    if (s.day) addText(foot, s.day, Font.mediumSystemFont(13), white(0.85))
+    if (s.day) addText(foot, s.day, Font.mediumSystemFont(13), soft)
   }
   return w
 }

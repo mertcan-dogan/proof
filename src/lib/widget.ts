@@ -10,7 +10,7 @@ const CODE = 'proof-widget-code'
 const TOLD = 'proof-widget-told'
 const HEALTH = 'proof-widget-watch'
 /** Goes up whenever the script can do something new, so Proof knows an older copy is on the phone. */
-export const CODE_VERSION = '5'
+export const CODE_VERSION = '6'
 
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string | null) => {

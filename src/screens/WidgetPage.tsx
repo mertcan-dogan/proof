@@ -40,7 +40,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
       {old && (
         <Card tone="wash">
           <h2 className="font-serif text-xl">Widget’ının yeni bir kodu var</h2>
-          <p className="mt-1">Yeni görünümde adımının yanında adım sayın, uykun ve nabzın da var.</p>
+          <p className="mt-1">Adımının yanında adım sayın, uykun ve nabzın var. Telefonun koyu moddayken de renkleri kömür grisi, beyaz ve mavi.</p>
           <ol className="mt-3 list-inside list-decimal space-y-1">
             <li>Aşağıdan kodu kopyala.</li>
             <li>Scriptable’da Proof’un üstündeki üç noktaya dokun.</li>
