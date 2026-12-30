@@ -172,10 +172,11 @@ if (sent && !metrics) {
 }
 
 /** Text from the shortcut. Null when the script was started in some other way. */
+const handed = [args.shortcutParameter, args.plainTexts]
+  // Newer versions of Scriptable hand over a list of texts.
+  .map((value) => typeof value === 'string' ? value : Array.isArray(value) ? value.filter((t) => typeof t === 'string').join('\n') : null)
 const given = config.runsInWidget || sent ? null
-  : typeof args.shortcutParameter === 'string' ? args.shortcutParameter
-    : args.plainTexts && args.plainTexts.length ? args.plainTexts.join('\n')
-      : config.runsWithSiri ? '' : null
+  : handed[0] || handed[1] || (config.runsWithSiri || typeof handed[0] === 'string' ? '' : null)
 let answer = ''
 if (given !== null) {
   const days = metrics ? readShortcut(given, metrics) : {}

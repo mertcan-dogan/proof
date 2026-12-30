@@ -96,8 +96,10 @@ function ByItself() {
       <ol className="mt-1 list-inside list-decimal space-y-1">
         <li>Kısayollar’da {SHORTCUT}’e basılı tut, <En>Duplicate</En> seç. Kopyanın adını <strong>Proof Otomatik</strong> yap.</li>
         <li>Kopyayı aç, en alttaki <En>Copy to Clipboard</En> kutusunu sil.</li>
-        <li>Yerine Scriptable’ın <En>Run Script</En> eylemini ekle, <En>Script</En> için Proof’u seç.</li>
-        <li>Kutunun okuna dokun. <En>Parameter</En> için <En>Select Variable</En> ile <En>Text</En> kutusunun sonucunu seç. <En>Run In App</En> kapalı olsun.</li>
+        <li>Yerine Scriptable’ın <En>Run Script</En> eylemini ekle. <En>saved script</En> seçili olsun, adı için Proof’u seç.</li>
+        <li>Kutunun okuna dokun. <En>Input Type</En> için listeden <En>Text</En> seç.</li>
+        <li>Altında çıkan satıra <En>Select Variable</En> ile büyük <En>Text</En> kutusunun sonucunu koy.</li>
+        <li><En>Allow Long Running</En>, <En>Show When Run</En> ve <En>Open When Run</En> kapalı olsun.</li>
         <li>Bir kez çalıştır, izin sorarsa <En>Always Allow</En> seç.</li>
       </ol>
       <h3 className="mt-4 font-medium">Her gün kendi çalışsın</h3>

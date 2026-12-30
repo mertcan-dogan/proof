@@ -28,7 +28,7 @@ const anything = (texts: string[]): never => new Proxy({}, {
   get: (_, key) => key === 'then' ? undefined : key === 'addText' ? (t: string) => (texts.push(t), anything(texts)) : () => anything(texts),
   set: () => true,
 }) as never
-async function run(at: string, { link, family = 'medium', decoded = true, parameter = '', shortcut, siri = false }: { shortcut?: string; siri?: boolean; link?: string; family?: string; decoded?: boolean; parameter?: string } = {}) {
+async function run(at: string, { link, family = 'medium', decoded = true, parameter = '', shortcut, texts: many = [], siri = false }: { shortcut?: string | string[]; texts?: string[]; siri?: boolean; link?: string; family?: string; decoded?: boolean; parameter?: string } = {}) {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) })
   const texts: string[] = []
   const raw = link?.split('?d=')[1]
@@ -38,8 +38,8 @@ async function run(at: string, { link, family = 'medium', decoded = true, parame
       documentsDirectory: () => '/d', joinPath: (a: string, b: string) => `${a}/${b}`, fileExists: (p: string) => phone.has(p),
       readString: (p: string) => phone.get(p), writeString: (p: string, t: string) => phone.set(p, t), remove: (p: string) => phone.delete(p),
     }) },
-    args: { widgetParameter: parameter, shortcutParameter: shortcut ?? null, plainTexts: [], queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
-    config: { runsInWidget: !link && shortcut === undefined && !siri, runsWithSiri: siri, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {}, setShortcutOutput: (t: string) => { answer = t } },
+    args: { widgetParameter: parameter, shortcutParameter: shortcut ?? null, plainTexts: many, queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
+    config: { runsInWidget: !link && shortcut === undefined && !many.length && !siri, runsWithSiri: siri, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {}, setShortcutOutput: (t: string) => { answer = t } },
     Color: Object.assign(function () {}, { dynamic: () => ({}) }), Notification: Notice, ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
     Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont', 'boldRoundedSystemFont'].map((n) => [n, () => ({})]))),
   }
@@ -246,6 +246,17 @@ describe('the home screen widget', () => {
       const kept = Object.fromEntries(Object.entries(JSON.parse(phone.get('/d/proof-health.json')!).days).filter(([, v]) => Object.keys(v as object).length))
       expect(kept).toEqual(readWatch(sample, settings.metrics, '2027-01-06')!.days)
     }
+  })
+  it('takes the text in every way Scriptable may hand it over', async () => {
+    const kept: (string | undefined)[] = []
+    for (const how of [{ shortcut: text }, { shortcut: [text] }, { texts: [text] }, { shortcut: [], texts: [text] }]) {
+      phone.clear()
+      await run('2027-01-06T19:00:00Z', { link: widgetLink(wake('2027-01-06')) })
+      await run('2027-01-06T20:00:00Z', how)
+      expect(answer).toContain('günün sayıları geldi')
+      kept.push(phone.get('/d/proof-health.json'))
+    }
+    expect(new Set(kept).size).toBe(1)
   })
   it('keeps what it has when the shortcut brings nothing, and forgets it all when asked to', async () => {
     await run('2027-01-05T19:00:00Z', { shortcut: text })
