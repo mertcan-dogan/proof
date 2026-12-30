@@ -33,6 +33,199 @@ const dayNumber = (key) => Date.parse(key + 'T00:00:00Z') / 86400000
 const now = new Date()
 const { day: today, evening } = clock(now)
 
+// The watch's numbers. Proof hands them over, and a shortcut can bring newer ones by itself, without Proof being opened.
+const healthPlace = files.joinPath(files.documentsDirectory(), 'proof-health.json')
+const keyOf = (day) => new Date(day * 86400000).toISOString().slice(0, 10)
+const upper = (text) => text.trim().toLocaleUpperCase('tr')
+
+/** These read what the phone wrote in the same way as Proof does. */
+const readNumber = (text) => {
+  if (/^\s*[-−]/.test(text)) return null
+  const match = /\d[\d.,\s\u00a0\u202f]*/.exec(text)
+  const found = match && match[0].replace(/[\s\u00a0\u202f]/g, '').replace(/[.,]$/, '')
+  if (!found) return null
+  const n = Number(/^\d{1,3}([.,]\d{3})+$/.test(found) ? found.replace(/[.,]/g, '') : found.replace(/[.,](?=.*[.,])/g, '').replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+const readLength = (text) => {
+  const c = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text.trim())
+  if (c) return Number(c[1] || 0) * 60 + Number(c[2]) + Number(c[3]) / 60
+  const of = (unit) => {
+    const m = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(?:${unit})`, 'i').exec(text)
+    return m ? Number(m[1].replace(',', '.')) : null
+  }
+  const h = of('h|sa'), m = of('m|dk|dak'), s = of('s(?!a)|sn')
+  return h === null && m === null && s === null ? null : (h || 0) * 60 + (m || 0) + (s || 0) / 60
+}
+const months = [['jan', 'oca'], ['feb', 'şub'], ['mar'], ['apr', 'nis'], ['may'], ['jun', 'haz'], ['jul', 'tem'], ['aug', 'ağu'], ['sep', 'eyl'], ['oct', 'eki'], ['nov', 'kas'], ['dec', 'ara']]
+const readMoment = (text) => {
+  const t = text.replace(/[\u00a0\u202f]/g, ' ').toLocaleLowerCase('en')
+  let y, m, d
+  let found = /(\d{4})-(\d{2})-(\d{2})/.exec(t)
+  if (found) [, y, m, d] = found
+  else if ((found = /(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(t))) [, d, m, y] = found
+  else {
+    let name
+    if ((found = /(\d{1,2})\.? ([a-zçğıöşü]{3,})\.?,? (\d{4})/.exec(t))) [, d, name, y] = found
+    else if ((found = /([a-zçğıöşü]{3,})\.? (\d{1,2}),? (\d{4})/.exec(t))) [, name, d, y] = found
+    else return null
+    m = months.findIndex((names) => names.some((n) => name.startsWith(n))) + 1
+  }
+  const start = Date.UTC(Number(y), Number(m) - 1, Number(d))
+  // A day that does not exist would have rolled over into another.
+  if (new Date(start).getUTCDate() !== Number(d) || new Date(start).getUTCMonth() !== Number(m) - 1) return null
+  const c = /(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(am|pm)?/.exec(t.slice(found.index + found[0].length))
+  let hour = c ? Number(c[1]) : 0
+  if (c && c[3]) hour = (hour % 12) + (c[3] === 'pm' ? 12 : 0)
+  return { day: start / 86400000, at: start / 60000 + hour * 60 + (c ? Number(c[2]) : 0) }
+}
+/** Minutes asleep, by the day of waking. */
+const readNights = (sleeps) => {
+  const out = {}
+  const first = Math.min(...sleeps.map((p) => p.from))
+  const dayAt = (at) => Math.floor(at / 1440)
+  let night = null, cut = null
+  const close = () => {
+    if (!night) return
+    if (night.from === first && night.from % 1440 < 60) cut = dayAt(night.to)
+    if (dayAt(night.to) !== cut) out[dayAt(night.to)] = (out[dayAt(night.to)] || 0) + night.minutes
+  }
+  for (const p of sleeps.slice().sort((a, b) => a.from - b.from)) {
+    if (!night || p.from - night.to > 180) {
+      close()
+      night = { from: p.from, to: p.to, minutes: p.to - p.from }
+    } else if (p.to > night.to) {
+      night.minutes += p.to - Math.max(p.from, night.to)
+      night.to = p.to
+    }
+  }
+  close()
+  return out
+}
+/** What the shortcut's text says, by day and then by number. */
+const readShortcut = (text, metrics) => {
+  const named = metrics.filter((m) => m.id !== 'sleep')
+  const sleepNames = ['UYKU', 'UYKU SÜRESİ', 'UYKU GÜNÜ']
+  const headings = new Set(sleepNames)
+  for (const m of named) headings.add(m.h).add(`${m.h} GÜNÜ`)
+  const found = {}
+  let part = null
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(), name = upper(line).replace(/:$/, '')
+    if (headings.has(name)) found[(part = name)] = []
+    else if (line && part) {
+      if (part === 'UYKU' || (part.endsWith(' GÜNÜ') ? readMoment(line) : /\d/.test(line))) found[part].push(line)
+      else part = null
+    }
+  }
+  const of = (name) => found[name] || []
+  const days = {}
+  const put = (day, id, value) => {
+    if (day > today + 1 || !(value >= 0 && value <= 1e7)) return
+    const key = keyOf(day)
+    days[key] = { ...days[key], [id]: value }
+  }
+  for (const m of named) {
+    const values = of(m.h), when = of(`${m.h} GÜNÜ`)
+    if (values.length !== when.length) continue
+    values.map((raw, i) => ({ value: readNumber(raw), ...readMoment(when[i]) })).filter((x) => x.value !== null && x.at !== undefined)
+      .sort((a, b) => a.at - b.at).forEach((x) => put(x.day, m.id, x.value))
+  }
+  const [stages, lengths, starts] = sleepNames.map(of)
+  if (metrics.some((m) => m.id === 'sleep') && stages.length === lengths.length && stages.length === starts.length) {
+    const sleeps = stages.map((stage, i) => ({ stage, from: (readMoment(starts[i]) || {}).at, minutes: readLength(lengths[i]) }))
+      .filter((p) => p.from !== undefined && p.minutes !== null && !/awake|in bed|uyanık|yatakta/i.test(p.stage)).map((p) => ({ from: p.from, to: p.from + p.minutes }))
+    const nights = readNights(sleeps)
+    for (const day of Object.keys(nights)) put(Number(day), 'sleep', Math.round(nights[day]))
+  }
+  return days
+}
+
+const loadHealth = () => {
+  try {
+    const found = files.fileExists(healthPlace) ? JSON.parse(files.readString(healthPlace)) : null
+    if (found && found.v === 1 && found.days) return found
+  } catch (e) { /* Begun again. */ }
+  return { v: 1, at: 0, days: {} }
+}
+const health = loadHealth()
+const saveHealth = () => {
+  // A month is more than the widget ever shows.
+  for (const key of Object.keys(health.days)) if (dayNumber(key) < today - 30) delete health.days[key]
+  files.writeString(healthPlace, JSON.stringify(health))
+}
+const metrics = kept && kept.health && Array.isArray(kept.health.m) ? kept.health.m : null
+
+if (sent && !metrics) {
+  // Kept off the widget in Proof: nothing of them stays here either.
+  if (files.fileExists(healthPlace)) files.remove(healthPlace)
+} else if (sent) {
+  // Whichever was read last is right. What only one of them knows is kept.
+  const newer = sent.health.s >= health.at
+  for (let day = dayNumber(sent.day) - 7; day <= dayNumber(sent.day); day++) {
+    const key = keyOf(day), theirs = sent.health.r[key] || {}, mine = { ...health.days[key] }
+    if (newer) for (const m of metrics) delete mine[m.id]
+    health.days[key] = newer ? { ...mine, ...theirs } : { ...theirs, ...mine }
+  }
+  if (newer) health.at = sent.health.s
+  saveHealth()
+}
+
+/** Text from the shortcut. Null when the script was started in some other way. */
+const given = config.runsInWidget || sent ? null
+  : typeof args.shortcutParameter === 'string' ? args.shortcutParameter
+    : args.plainTexts && args.plainTexts.length ? args.plainTexts.join('\n')
+      : config.runsWithSiri ? '' : null
+let answer = ''
+if (given !== null) {
+  const days = metrics ? readShortcut(given, metrics) : {}
+  const keys = Object.keys(days).sort()
+  for (const id of ['steps', 'sleep']) {
+    // Where the look back begins, only part of a day or a night may come.
+    const first = keys.find((key) => days[key][id] !== undefined)
+    for (const key of keys) {
+      const before = health.days[key] && health.days[key][id]
+      if (before !== undefined && days[key][id] !== undefined && dayNumber(key) <= dayNumber(first) + 1) days[key][id] = Math.max(before, days[key][id])
+    }
+  }
+  for (const key of keys) health.days[key] = { ...health.days[key], ...days[key] }
+  if (keys.length) {
+    health.at = now.getTime()
+    saveHealth()
+  }
+  answer = !metrics ? 'Önce Proof’ta “Widget’ı güncelle”ye dokun.'
+    : keys.length ? `Widget’a ${keys.length} günün sayıları geldi.` : 'Kısayoldan sayı gelmedi.'
+}
+
+const inTurkish = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
+const showNumber = (m, value) => {
+  if (m.id !== 'sleep') return `${inTurkish.format(value >= 100 ? Math.round(value) : value)}${m.u ? ` ${m.u}` : ''}`
+  const all = Math.round(value), h = Math.floor(all / 60)
+  return [h > 0 && `${h} sa`, (all % 60 > 0 || h === 0) && `${all % 60} dk`].filter(Boolean).join(' ')
+}
+/** The newest day that is known, with the week that led to it. */
+const newestWatch = () => {
+  const has = (key, m) => health.days[key] && health.days[key][m.id] !== undefined
+  const last = Object.keys(health.days).sort().reverse().find((key) => dayNumber(key) <= today && metrics.some((m) => has(key, m)))
+  if (!last) return null
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return {
+    day: last, at: time.format(new Date(health.at)).replace(':', '.'),
+    items: metrics.filter((m) => has(last, m)).slice(0, 3).map((m) => {
+      const value = health.days[last][m.id]
+      const week = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+        const key = keyOf(dayNumber(last) - back)
+        return has(key, m) ? health.days[key][m.id] : null
+      })
+      const known = week.filter((v) => v !== null), low = Math.min(...known), high = Math.max(...known)
+      const item = { n: m.n, t: showNumber(m, value).slice(0, 40), w: week.map((v) => (v === null ? null : high > low ? (v - low) / (high - low) : 0.5)) }
+      if (m.g && !m.most) item.p = Math.min(1, value / m.g)
+      if (m.g && (m.most ? value <= m.g : value >= m.g)) item.ok = true
+      return item
+    }),
+  }
+}
+
 /** What is known about a day: its step, and whether it has been closed. */
 const stepOn = (day) => {
   if (kept && dayNumber(kept.day) === day) return { action: kept.action, sealed: kept.sealed, written: kept.written }
@@ -76,7 +269,7 @@ const design = wants(['pano', 'manzara', 'takvim', 'soz', 'halka', 'aliskanlik',
 
 /** The watch's numbers, while they are from today or yesterday. A widget of their own shows older ones too, with their age. */
 const onlyWatch = design === 'saat' || design === 'saglik'
-const watch = kept && kept.watch && Array.isArray(kept.watch.items) && kept.watch.items.length ? kept.watch : null
+const watch = metrics ? newestWatch() : kept && kept.watch && Array.isArray(kept.watch.items) && kept.watch.items.length ? kept.watch : null
 const ago = watch ? today - dayNumber(watch.day) : 0
 const fresh = watch && ago >= 0 && ago < 2 ? watch : null
 const whenSaid = !watch ? '' : ago <= 0 ? `bugün ${watch.at}` : ago === 1 ? 'dün' : `${ago} gün önce`
@@ -1135,6 +1328,10 @@ const tryRemind = async () => {
 if (config.runsInWidget) {
   Script.setWidget(build(config.widgetFamily))
   await tryRemind()
+} else if (given !== null) {
+  // Started by the shortcut: it keeps the numbers and stays out of the way.
+  Script.setWidget(build('medium'))
+  Script.setShortcutOutput(answer)
 } else {
   await tryRemind()
   // Opened from Proof: shows what the widget says now.

@@ -2,7 +2,7 @@ import { isStamped } from './stamps'
 import { addDays, type DayKey } from './dates'
 import type { RecordOf } from './records'
 import { inOrder, type Check, type Habit } from './habits'
-import { reached, show, type Settings } from './watch'
+import { headingOf, reached, show, type Settings } from './watch'
 import { emptyEntry, type Entry, type EntryFields, type Goal } from './types'
 
 const SENT = 'proof-widget'
@@ -12,7 +12,7 @@ const TOLD = 'proof-widget-told'
 const HEALTH = 'proof-widget-watch'
 const HABITS = 'proof-widget-habits'
 /** Goes up whenever the script can do something new, so Proof knows an older copy is on the phone. */
-export const CODE_VERSION = '9'
+export const CODE_VERSION = '10'
 
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string | null) => {
@@ -88,12 +88,25 @@ export function watchFor(settings: Settings, days: RecordOf<'watch'>[], today: D
   }
 }
 
+/** What the widget needs to read the shortcut by itself: the numbers wanted, and the days it already has. */
+export interface WidgetHealth { m: { id: string; n: string; /** Its line in the shortcut. */ h: string; u?: string; g?: number; most?: true }[]; /** When the newest was read. */ s: number; r: Record<DayKey, Record<string, number>> }
+export function healthFor(settings: Settings, days: RecordOf<'watch'>[], today: DayKey): WidgetHealth | null {
+  const chosen = settings.metrics.filter((m) => m.today).slice(0, 8)
+  if (!sharesWatch() || !chosen.length) return null
+  const recent = days.filter((d) => d.date <= today && d.date >= addDays(today, -7))
+  return {
+    m: chosen.map((m) => ({ id: m.id, n: m.name.slice(0, 40), h: headingOf(m), ...(m.unit ? { u: m.unit } : {}), ...(m.target ? { g: m.target } : {}), ...(m.aim === 'most' ? { most: true as const } : {}) })),
+    s: Math.max(0, ...recent.map((d) => Date.parse(d.updatedAt))),
+    r: Object.fromEntries(recent.map((d) => [d.date, Object.fromEntries(chosen.flatMap((m) => (d.values[m.id] === undefined ? [] : [[m.id, d.values[m.id]!]])))])),
+  }
+}
+
 /** The few lines the home screen widget shows. Nothing else leaves Proof. */
 export function widgetNews(
   goal: Goal, day: DayKey, entry: EntryFields | null, count: number, next?: EntryFields | null, times = reminderTimes(),
   /** The goal tomorrow belongs to, when it is known. */ nextGoal: Goal | null = goal,
   watch: WidgetWatch | null = null,
-  { past = '', habits = null }: { past?: string; habits?: WidgetHabit[] | null } = {},
+  { past = '', habits = null, health = null }: { past?: string; habits?: WidgetHabit[] | null; health?: WidgetHealth | null } = {},
 ): string {
   const e = entry ?? emptyEntry
   const tomorrow = next?.action.trim().slice(0, 200) ?? ''
@@ -109,18 +122,22 @@ export function widgetNews(
     ...(watch ? { watch } : {}),
     ...(past ? { past } : {}),
     ...(habits ? { habits } : {}),
+    ...(health ? { health } : {}),
   })
     // Only plain letters and numbers inside, so it reads the same however often the address is decoded.
     .replace(/[^\x20-\x7e]|[%+&#?]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
-type News = { day: DayKey; action: string; sealed: boolean; written: boolean; next?: { day: DayKey; action: string; start?: DayKey; who?: string }; watch?: WidgetWatch; past?: string; habits?: WidgetHabit[] }
+type News = { day: DayKey; action: string; sealed: boolean; written: boolean; next?: { day: DayKey; action: string; start?: DayKey; who?: string }; watch?: WidgetWatch; past?: string; habits?: WidgetHabit[]; health?: Partial<WidgetHealth> }
 
 /** True when the widget already says this by itself, as on a morning whose step was chosen the evening before. */
 export function saysAlready(last: string, news: string): boolean {
   if (last === news) return true
   try {
     const a = JSON.parse(last) as News, b = JSON.parse(news) as News
+    // Which numbers are wanted matters here. The numbers themselves are compared as they are shown.
+    for (const n of [a, b]) if (n.health) n.health = { m: n.health.m }
+    if (JSON.stringify(a) === JSON.stringify(b)) return true
     if (a.next?.day !== b.day || b.sealed || b.written || b.next) return false
     const { next, ...before } = a
     // Numbers grown old are left out by the widget too.

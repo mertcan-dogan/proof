@@ -3,7 +3,7 @@ import { addDays, journalDay, type DayKey } from './dates'
 import type { Fields } from './records'
 import { useStore } from './store'
 import { isWhole, readWatch, settingsOf, type Metric, type Settings } from './watch'
-import { habitsFor, watchFor } from './widget'
+import { habitsFor, healthFor, watchFor } from './widget'
 
 export type Fetched = { days: number; sleepUnclear: boolean; skipped: string[] } | 'other' | 'empty'
 
@@ -58,6 +58,12 @@ export function useWatch() {
 export function useWidgetWatch(day: DayKey) {
   const { settings, days } = useWatch()
   return watchFor(settings, days, day)
+}
+
+/** What it needs to go on by itself, when a shortcut brings newer numbers. */
+export function useWidgetHealth(day: DayKey) {
+  const { settings, days } = useWatch()
+  return healthFor(settings, days, day)
 }
 
 /** And of the habits, for those who want them there. */

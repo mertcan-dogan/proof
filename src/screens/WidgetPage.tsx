@@ -3,10 +3,11 @@ import { Card, Page } from '../components/Page'
 import { Button } from '../components/ui'
 import { getAllEntries } from '../lib/db'
 import type { Entry } from '../lib/types'
-import { useWidgetHabits, useWidgetWatch } from '../lib/useWatch'
+import { useWidgetHabits, useWidgetHealth, useWidgetWatch } from '../lib/useWatch'
 import { goalFor } from '../lib/goals'
 import { stampsFor } from '../lib/stamps'
 import type { Goal } from '../lib/types'
+import { SHORTCUT } from '../lib/watch'
 import { useToday } from '../lib/useToday'
 import { addDays } from '../lib/dates'
 import { forgetNews, hasNewestCode, keepCode, keepNews, lastNews, pastFor, shareHabits, shareWatch, sharesHabits, sharesWatch, widgetLink, widgetNews } from '../lib/widget'
@@ -21,6 +22,8 @@ import halka from '../widget/pictures/halka.png'
 import aliskanlik from '../widget/pictures/aliskanlik.png'
 import saat from '../widget/pictures/saat.png'
 import code from '../widget/scriptable.js?raw'
+
+const En = ({ children }: { children: string }) => <strong lang="en">{children}</strong>
 
 const designs = [
   { value: '', name: 'Adımın', picture: adim, note: 'Bugünkü adımın, mührün ve saatinin sayıları. Kutuya bir şey yazmadan gelen budur.' },
@@ -83,6 +86,32 @@ function Designs({ habitsOn }: { habitsOn: boolean }) {
   )
 }
 
+/** The numbers of the watch can reach the widget without Proof. Its own pages cannot be filled that way. */
+function ByItself() {
+  return (
+    <Card>
+      <h2 className="font-serif text-xl">5. Sayılar kendiliğinden gelsin</h2>
+      <p className="mt-1 text-soft">İstersen bir kez kur. Sağlık sayıların Proof’u açmadan widget’ına gelir. Önce “{SHORTCUT}” kısayolun çalışıyor ve yeni kod Scriptable’da olmalı.</p>
+      <h3 className="mt-4 font-medium">Kısayolun bir kopyası</h3>
+      <ol className="mt-1 list-inside list-decimal space-y-1">
+        <li>Kısayollar’da {SHORTCUT}’e basılı tut, <En>Duplicate</En> seç. Kopyanın adını <strong>Proof Otomatik</strong> yap.</li>
+        <li>Kopyayı aç, en alttaki <En>Copy to Clipboard</En> kutusunu sil.</li>
+        <li>Yerine Scriptable’ın <En>Run Script</En> eylemini ekle, <En>Script</En> için Proof’u seç.</li>
+        <li>Kutunun okuna dokun. <En>Parameter</En> için <En>Select Variable</En> ile <En>Text</En> kutusunun sonucunu seç. <En>Run In App</En> kapalı olsun.</li>
+        <li>Bir kez çalıştır, izin sorarsa <En>Always Allow</En> seç.</li>
+      </ol>
+      <h3 className="mt-4 font-medium">Her gün kendi çalışsın</h3>
+      <ol className="mt-1 list-inside list-decimal space-y-1">
+        <li>Kısayollar’da <En>Automation</En> sayfasını aç, + işaretine dokun, <En>App</En> seç.</li>
+        <li>Her gün açtığın bir uygulamayı seç. <En>Is Opened</En> ve <En>Run Immediately</En> işaretli olsun.</li>
+        <li><En>Next</En>’e dokun ve Proof Otomatik’i seç.</li>
+      </ol>
+      <p className="mt-3 text-soft">iPhone kilitliyken Sağlık okunamaz. Bu yüzden saat yerine, bir uygulamayı açman başlatır. Widget’ın yenilenmesi bir saati bulabilir.</p>
+      <p className="mt-3 text-soft">Bu yalnız widget içindir. Proof’taki grafiklerin için birkaç günde bir “Saatimden getir”e dokunmayı sürdür.</p>
+    </Card>
+  )
+}
+
 export function WidgetPage({ goals }: { goals: Goal[] }) {
   const today = useToday()
   const goal = goalFor(goals, today)
@@ -91,6 +120,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
   const [withHabits, setWithHabits] = useState(sharesHabits)
   const watch = useWidgetWatch(today)
   const habits = useWidgetHabits(today)
+  const healthSaid = JSON.stringify(useWidgetHealth(today))
   // The same list each time, until something in it changes.
   const habitsSaid = JSON.stringify(habits)
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
@@ -102,8 +132,8 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
   }, [today])
   const news = useMemo(() => goal && entries && widgetNews(
     goal, today, entries.find((e) => e.date === today) ?? null, stampsFor(entries, goal.id).length, entries.find((e) => e.date === addDays(today, 1)), undefined, goalFor(goals, addDays(today, 1)), watch,
-    { past: pastFor(entries, today), habits: JSON.parse(habitsSaid) },
-  ), [goal, goals, entries, today, watch, habitsSaid])
+    { past: pastFor(entries, today), habits: JSON.parse(habitsSaid), health: JSON.parse(healthSaid) },
+  ), [goal, goals, entries, today, watch, habitsSaid, healthSaid])
   const [old, setOld] = useState(() => on && !hasNewestCode())
   const done = () => { keepCode(); setOld(false); setCopied('yes') }
   const copy = () => {
@@ -116,7 +146,7 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
       {old && (
         <Card tone="wash">
           <h2 className="font-serif text-xl">Widget’ının yeni bir kodu var</h2>
-          <p className="mt-1">En büyük boy için yeni bir tam sayfa tasarımı var: halkaların, kalan günlerin, sayıların, son yedi günün ve sözün bir arada.</p>
+          <p className="mt-1">Artık sağlık sayılarını kendi alabilir. Önce kodu yenile, sonra aşağıdaki 5. adımı yap.</p>
           <ol className="mt-3 list-inside list-decimal space-y-1">
             <li>Aşağıdan kodu kopyala.</li>
             <li>Scriptable’da Proof’un üstündeki üç noktaya dokun.</li>
@@ -170,8 +200,9 @@ export function WidgetPage({ goals }: { goals: Goal[] }) {
         </ol>
       </Card>
       <Designs habitsOn={withHabits} />
+      <ByItself />
       <Card tone="wash">
-        <p>Widget, Proof’u kendiliğinden okuyamaz. Adımın, mührün ya da saatinin sayıları değişince Bugün sayfasında “Widget’ı güncelle” çıkar. Ona dokunman yeter.</p>
+        <p>Widget, Proof’u kendiliğinden okuyamaz. Adımın ya da mührün değişince Bugün sayfasında “Widget’ı güncelle” çıkar. Ona dokunman yeter.</p>
         <p className="mt-3">Widget’a giden bilgiler yalnızca bu telefonda durur: kimlik cümlen, bugünkü ve yarınki adımın, mühür sayın, son yirmi haftada mühürlediğin günler, hatırlatma saatlerin ve açıksa saatinin son yedi günü ile alışkanlıkların.</p>
         {on && <div className="mt-2"><Button kind="quiet" onClick={() => { forgetNews(); setOn(false) }}>Bugün sayfasında artık sorma</Button></div>}
       </Card>

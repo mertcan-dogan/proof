@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyEntry, type Goal } from '../lib/types'
 import type { RecordOf } from '../lib/records'
-import { settingsOf } from '../lib/watch'
-import { habitsFor, pastFor, saysAlready, shareHabits, shareWatch, watchFor, widgetLink, widgetNews, type Times } from '../lib/widget'
+import { readWatch, settingsOf } from '../lib/watch'
+import { habitsFor, healthFor, pastFor, saysAlready, shareHabits, shareWatch, watchFor, widgetLink, widgetNews, type Times } from '../lib/widget'
 import { sealWords } from '../content/seals'
 import code from './scriptable.js?raw'
 
@@ -11,6 +11,7 @@ const phone = new Map<string, string>()
 /** Reminders waiting on the phone, some of them from other scripts. */
 let waiting: { identifier: string; title: string; body: string; at: Date }[] = []
 let refused = false
+let answer = ''
 class Notice {
   identifier = ''; title = ''; body = ''; at = new Date(0)
   setTriggerDate(at: Date) { this.at = at }
@@ -27,7 +28,7 @@ const anything = (texts: string[]): never => new Proxy({}, {
   get: (_, key) => key === 'then' ? undefined : key === 'addText' ? (t: string) => (texts.push(t), anything(texts)) : () => anything(texts),
   set: () => true,
 }) as never
-async function run(at: string, { link, family = 'medium', decoded = true, parameter = '' }: { link?: string; family?: string; decoded?: boolean; parameter?: string } = {}) {
+async function run(at: string, { link, family = 'medium', decoded = true, parameter = '', shortcut, siri = false }: { shortcut?: string; siri?: boolean; link?: string; family?: string; decoded?: boolean; parameter?: string } = {}) {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) })
   const texts: string[] = []
   const raw = link?.split('?d=')[1]
@@ -35,10 +36,10 @@ async function run(at: string, { link, family = 'medium', decoded = true, parame
   const parts = {
     FileManager: { local: () => ({
       documentsDirectory: () => '/d', joinPath: (a: string, b: string) => `${a}/${b}`, fileExists: (p: string) => phone.has(p),
-      readString: (p: string) => phone.get(p), writeString: (p: string, t: string) => phone.set(p, t),
+      readString: (p: string) => phone.get(p), writeString: (p: string, t: string) => phone.set(p, t), remove: (p: string) => phone.delete(p),
     }) },
-    args: { widgetParameter: parameter, queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
-    config: { runsInWidget: !link, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {} },
+    args: { widgetParameter: parameter, shortcutParameter: shortcut ?? null, plainTexts: [], queryParameters: raw ? { d: decoded ? decodeURIComponent(raw) : raw } : {} },
+    config: { runsInWidget: !link && shortcut === undefined && !siri, runsWithSiri: siri, widgetFamily: family }, Script: { setWidget: () => {}, complete: () => {}, setShortcutOutput: (t: string) => { answer = t } },
     Color: Object.assign(function () {}, { dynamic: () => ({}) }), Notification: Notice, ListWidget: make, DrawContext: make, Path: make, Point: Any, Size: Any, Rect: Any, LinearGradient: Any, Device: { screenSize: () => ({ width: 390 }) },
     Font: Object.assign(function () {}, Object.fromEntries(['systemFont', 'boldSystemFont', 'mediumSystemFont', 'semiboldSystemFont', 'boldRoundedSystemFont'].map((n) => [n, () => ({})]))),
   }
@@ -209,6 +210,64 @@ describe('the home screen widget', () => {
         expect(await run('2027-01-05T19:00:00Z', { parameter, family })).toEqual(said)
       }
     }
+  })
+  const wake = (day: string, health = healthFor(settings, days, day)) => widgetNews(goal, day, { ...emptyEntry, action: 'Yaz' }, 1, null, null, goal, watchFor(settings, days, day), { health })
+  const text = `PROOF SAAT\nADIM\n5000\n9.120\nADIM GÜNÜ\n5 Jan 2027 at 00:00\n6 Jan 2027 at 00:00\nNABIZ\n51\nNABIZ GÜNÜ\n6 Jan 2027 at 00:00\nUYKU\nCore\nAwake\nREM\nUYKU SÜRESİ\n4:00:00\n10:00\n3:20:00\nUYKU GÜNÜ\n5 Jan 2027 at 23:30\n6 Jan 2027 at 03:30\n6 Jan 2027 at 03:40`
+  it('takes the numbers from the shortcut by itself, and says the same as Proof would', async () => {
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(wake('2027-01-05')) })
+    const before = await run('2027-01-05T19:00:00Z')
+    expect(before).toEqual(expect.arrayContaining(['6.000', '7 sa 35 dk', '52', 'bugün 18.50']))
+    expect(await run('2027-01-06T20:15:00Z', { shortcut: text })).not.toContain('Hoş geldin')
+    expect(answer).toBe('Widget’a 2 günün sayıları geldi.')
+    const said = await run('2027-01-06T20:20:00Z')
+    expect(said).toEqual(expect.arrayContaining(['9.120', '7 sa 20 dk', '51', 'bugün 20.15']))
+    // The full look back begins on the 5th, so its smaller number does not take steps away.
+    expect(JSON.parse(phone.get('/d/proof-health.json')!).days['2027-01-05'].steps).toBe(6000)
+    // Older news from Proof does not undo it. Newer news does.
+    await run('2027-01-06T20:30:00Z', { link: widgetLink(wake('2027-01-06')) })
+    expect(await run('2027-01-06T20:30:00Z')).toContain('9.120')
+    const later = { ...seen('2027-01-06', { steps: 9500 }), updatedAt: '2027-01-06T21:00:00Z' }
+    await run('2027-01-06T21:01:00Z', { link: widgetLink(wake('2027-01-06', healthFor(settings, [...days, later], '2027-01-06'))) })
+    expect(await run('2027-01-06T21:01:00Z')).toEqual(expect.arrayContaining(['9.500', 'bugün 21.00']))
+    for (const parameter of ['pano', 'halka', 'saat']) expect(await run('2027-01-06T21:01:00Z', { parameter, family: parameter === 'pano' ? 'x' : 'medium' })).toContain('9.500')
+  })
+  it('reads the shortcut exactly as Proof does', async () => {
+    const night = (parts: string[][]) => ['UYKU', 'UYKU SÜRESİ', 'UYKU GÜNÜ'].map((h, i) => [h, ...parts.map((p) => p[i])].join('\n')).join('\n')
+    const samples = [
+      text, text.replaceAll('5 Jan 2027 at 00:00', 'Jan 5, 2027 at 12:00\u202fAM'), text.replaceAll('6 Jan 2027 at 00:00', '06/01/2027, 00:00'), text.replace('9.120', '9,120 count'),
+      'ADIM\n1\n2\nADIM GÜNÜ\n6 Jan 2027 at 00:00', 'NABIZ\n49\n58,5\nNABIZ GÜNÜ\n6 Oca 2027 12:00\n2027-01-06T00:05:00Z', 'KİLO\n70\nADIM:\n12\nADIM GÜNÜ\n31 Feb 2027 at 10:00', 'UYKU\nCore\nUYKU SÜRESİ\n3:00:00',
+      night([['Core', '6:00:00', '5 Jan 2027 at 00:05'], ['Core', '1 hr 5 min', '5 Jan 2027 at 16:00'], ['Asleep', '7:30:00', '5 Jan 2027 at 23:20'], ['Core', '8:00:00', '5 Jan 2027 at 23:00'], ['In Bed', '9:00:00', '5 Jan 2027 at 22:00']]),
+      night([['Core', '4:00:00', '4 Jan 2027 at 23:30'], ['Awake', '20:00', '5 Jan 2027 at 03:30'], ['REM', '2 sa 10 dk', '5 Jan 2027 at 03:50'], ['Core', '59:59', '9 Jan 2027 at 22:00']]),
+    ]
+    for (const sample of samples) {
+      phone.clear()
+      await run('2027-01-06T19:00:00Z', { link: widgetLink(wake('2027-01-06', { ...healthFor(settings, [], '2027-01-06')!, s: 0 })) })
+      await run('2027-01-06T20:00:00Z', { shortcut: sample })
+      const kept = Object.fromEntries(Object.entries(JSON.parse(phone.get('/d/proof-health.json')!).days).filter(([, v]) => Object.keys(v as object).length))
+      expect(kept).toEqual(readWatch(sample, settings.metrics, '2027-01-06')!.days)
+    }
+  })
+  it('keeps what it has when the shortcut brings nothing, and forgets it all when asked to', async () => {
+    await run('2027-01-05T19:00:00Z', { shortcut: text })
+    expect(answer).toContain('Önce Proof’ta')
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(wake('2027-01-05')) })
+    for (const how of [{ shortcut: '' }, { shortcut: 'kedi' }, { siri: true }]) {
+      await run('2027-01-05T20:00:00Z', how)
+      expect(answer).toBe('Kısayoldan sayı gelmedi.')
+    }
+    expect(await run('2027-01-05T20:00:00Z')).toEqual(expect.arrayContaining(['6.000', 'bugün 18.50']))
+    shareWatch(false)
+    await run('2027-01-05T21:00:00Z', { link: widgetLink(widgetNews(goal, '2027-01-05', { ...emptyEntry, action: 'Yaz' }, 1, null, null, goal, watchFor(settings, days, '2027-01-05'), { health: healthFor(settings, days, '2027-01-05') })) })
+    shareWatch(true)
+    expect(phone.has('/d/proof-health.json')).toBe(false)
+    expect(await run('2027-01-05T21:00:00Z')).not.toContain('6.000')
+  })
+  it('does not ask for an update only because the days behind it moved', () => {
+    const tomorrow = widgetNews(goal, '2027-01-05', { ...emptyEntry, action: 'Yaz' }, 1, { ...emptyEntry, action: 'Oku' }, null, goal, watchFor(settings, days, '2027-01-05'), { health: healthFor(settings, days, '2027-01-05') })
+    const then = widgetNews(goal, '2027-01-06', { ...emptyEntry, action: 'Oku' }, 1, null, null, goal, watchFor(settings, days, '2027-01-06'), { health: healthFor(settings, days, '2027-01-06') })
+    expect(saysAlready(tomorrow, then)).toBe(true)
+    const other = { ...settings, metrics: settings.metrics.map((m) => ({ ...m, target: null })) }
+    expect(saysAlready(wake('2027-01-05'), wake('2027-01-05', healthFor(other, days, '2027-01-05')))).toBe(false)
   })
   it('has the same words for each seal as Proof', async () => {
     for (let i = 0; i < 28; i++) {
