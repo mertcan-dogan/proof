@@ -340,7 +340,9 @@ const sizes = screen < 375 ? { small: [141, 141], medium: [292, 141], large: [29
       : screen < 414 ? { small: [162, 162], medium: [345, 162], large: [345, 360], tall: [345, 556] }
       : { small: [170, 170], medium: [364, 170], large: [364, 382], tall: [364, 590] }
 // The full page holds what the large one does, with more room for it.
-const tall = config.widgetFamily === 'extraLarge'
+// Phones do not agree on its name, so it is whichever size has none of the names known here.
+const known = /^(small|medium|large|accessory.*)$/
+const tall = !!config.runsInWidget && !known.test(String(config.widgetFamily))
 if (tall) sizes.large = sizes.tall
 const inside = (family) => ({ width: sizes[family][0] - 32, height: sizes[family][1] - 32 })
 const number = today - (kept ? dayNumber(goalOn(today).start) : today) + 1
@@ -919,14 +921,15 @@ const designs = {
   },
 }
 
-const build = (family) => {
+const build = (asking) => {
+  const family = known.test(String(asking)) ? asking : 'large'
   const w = new ListWidget()
   // Looked at again at the next full hour, so morning and evening change on time.
   w.refreshAfterDate = new Date((Math.floor(now.getTime() / 3600000) + 1) * 3600000 + 5000)
 
   const page = kept && designs[design]
   if (page && family.startsWith('accessory') && page.lock && page.lock(w, family)) return w
-  const own = onlyWatch && !/^(large|extraLarge)$/i.test(family)
+  const own = onlyWatch && family !== 'large'
   if (own && family.startsWith('accessory')) {
     buildWatch(w, family)
     return w
@@ -955,7 +958,7 @@ const build = (family) => {
   w.backgroundGradient = gradient
   w.setPadding(16, 16, 16, 16)
   if (page && !family.startsWith('accessory') && !(design === 'pano' && /^(small|medium)$/.test(family))) {
-    page.home(w, family === 'extraLarge' ? 'large' : family)
+    page.home(w, family)
     return w
   }
   if (own) {

@@ -200,6 +200,16 @@ describe('the home screen widget', () => {
     }
     shareHabits(false)
   })
+  it('fills the full page whatever the phone calls that size', async () => {
+    await run('2027-01-05T19:00:00Z', { link: widgetLink(all('2027-01-05', [])) })
+    for (const parameter of ['pano', '', 'manzara', 'gun', 'takvim', 'soz', 'halka', 'aliskanlik', 'saat']) {
+      const said = await run('2027-01-05T19:00:00Z', { parameter, family: 'extraLarge' })
+      expect(said.length).toBeGreaterThan(0)
+      for (const family of ['extraLargePortrait', 'systemExtraLargePortrait', 'unknown', '', null as unknown as string]) {
+        expect(await run('2027-01-05T19:00:00Z', { parameter, family })).toEqual(said)
+      }
+    }
+  })
   it('has the same words for each seal as Proof', async () => {
     for (let i = 0; i < 28; i++) {
       await run('2027-01-05T19:00:00Z', { link: news('2027-01-05', { action: 'Yaz' }, i + 1) })
