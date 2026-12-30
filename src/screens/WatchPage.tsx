@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { LineChart } from '../components/charts'
+import { DayPeek } from '../components/DayPeek'
 import { Card, Page } from '../components/Page'
 import { Button, Choice, Confirm, Field, Fold } from '../components/ui'
 import { WatchFetch } from '../components/WatchFetch'
-import { addDays, dayParts, type DayKey } from '../lib/dates'
+import { addDays, dayParts, daysBetween, type DayKey } from '../lib/dates'
 import { useStore } from '../lib/store'
 import { useEntries } from '../lib/useEntries'
 import { useToday } from '../lib/useToday'
 import { useWatch } from '../lib/useWatch'
+import type { Entry } from '../lib/types'
 import { averageOf, headingOf, isOwn, moodWith, nameTaken, readNumber, show, SHORTCUT, template, type Metric } from '../lib/watch'
 
 const En = ({ children }: { children: string }) => <strong lang="en">{children}</strong>
@@ -39,7 +41,7 @@ export function WatchPage() {
             label="Ne kadarını göreyim?" value={range} options={[{ value: 7, label: '7 gün' }, { value: 28, label: '28 gün' }, { value: 90, label: '90 gün' }]}
             onChange={(n) => { setRange(n); try { localStorage.setItem(RANGE, String(n)) } catch { /* A week again next time. */ } }}
           />
-          {settings.metrics.map((m) => <MetricCard key={m.id} metric={m} range={range} today={today} moods={moods} />)}
+          {settings.metrics.map((m) => <MetricCard key={m.id} metric={m} range={range} today={today} moods={moods} entries={entries ?? []} />)}
         </>
       )}
       {none ? <Setup /> : <Fold label="Kurulum" open={false}><Setup /></Fold>}
@@ -48,13 +50,16 @@ export function WatchPage() {
   )
 }
 
-function MetricCard({ metric: m, range, today, moods }: { metric: Metric; range: number; today: DayKey; moods: Map<DayKey, number> }) {
+function MetricCard({ metric: m, range, today, moods, entries }: { metric: Metric; range: number; today: DayKey; entries: Entry[]; moods: Map<DayKey, number> }) {
   const { days, put } = useWatch()
+  const [day, setDay] = useState<DayKey | null>(null)
   // With only a few days so far the line starts at the first of them, and fills the width.
   const first = days.find((d) => d.values[m.id] !== undefined)?.date
   const edge = addDays(today, 1 - range), from = first && first > edge && first < today ? first : edge
   const by = new Map(days.map((d) => [d.date, d.values[m.id]]))
   const values = Array.from({ length: range }, (_, i) => i).filter((i) => addDays(from, i) <= today).map((i) => by.get(addDays(from, i)) ?? null)
+  // A shorter range may leave the chosen day outside.
+  const chosen = day && day >= from && day <= today ? day : null
   const known = values.filter((v) => v !== null)
   const last = days.findLast((d) => d.values[m.id] !== undefined && d.date <= today)
   const own = isOwn(m)
@@ -74,7 +79,11 @@ function MetricCard({ metric: m, range, today, moods }: { metric: Metric; range:
       {last && !known.length && <p className="text-soft">Son {range} günde yeni sayı gelmedi.</p>}
       {known.length > 1 && (
         <div className="mt-4">
-          <LineChart values={values} min={Math.max(0, low - room)} max={high + room} goal={m.target} label={`${m.name}, son ${range} gün: en az ${show(m, Math.min(...known))}, en çok ${show(m, Math.max(...known))}`} start={dayParts(from).date} end="Bugün" />
+          <LineChart values={values} min={Math.max(0, low - room)} max={high + room} goal={m.target} label={`${m.name}, son ${range} gün: en az ${show(m, Math.min(...known))}, en çok ${show(m, Math.max(...known))}`} start={dayParts(from).date} end="Bugün"
+            picked={chosen ? daysBetween(from, chosen) : null} onPick={(i) => setDay(addDays(from, i))} />
+          {chosen
+            ? <DayPeek day={chosen} first={from} last={today} today={today} entries={entries} lead={m.id} onDay={setDay} onClose={() => setDay(null)} />
+            : <p className="mt-1 text-sm text-soft">Bir güne dokun, o günü gör.</p>}
           {average && average.high > average.low && <p className="mt-2 text-sm text-soft">En düşük {show(m, average.low)}, en yüksek {show(m, average.high)}</p>}
         </div>
       )}

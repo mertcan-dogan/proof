@@ -1,11 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BadgeArt } from '../components/BadgeArt'
 import { useCelebrate } from '../components/Celebrate'
 import { Bar, LineChart } from '../components/charts'
+import { DayPeek } from '../components/DayPeek'
 import { Unreadable } from '../components/DayFields'
 import { Card, Empty, Page } from '../components/Page'
 import { activeDays, badgesFor, earned, isEarned } from '../lib/badges'
-import { addDays, formatDay } from '../lib/dates'
+import { addDays, daysBetween, formatDay, type DayKey } from '../lib/dates'
 import { insightsFor, moodDays } from '../lib/insights'
 import { useSettledTimer } from '../lib/focusTimer'
 import { useSeen } from '../lib/seen'
@@ -84,8 +85,10 @@ export function InsightsPage() {
   const store = useStore()
   const today = useToday()
   const { entries, failed, load } = useEntries()
+  const [picked, setPicked] = useState<DayKey | null>(null)
   if (failed) return <Unreadable retry={load} />
   if (!entries) return null
+  const day = picked && picked >= addDays(today, -27) ? picked : null
   const found = insightsFor(entries, store.all)
   const moods = moodDays(entries, today, 28)
   const noted = moods.filter((m) => m !== null).length
@@ -106,7 +109,11 @@ export function InsightsPage() {
       {noted >= 2 && (
         <Card>
           <h2 className="font-serif text-2xl">Ruh hâlin</h2>
-          <div className="mt-3"><LineChart values={moods} min={1} max={5} label={`Son 28 günde ${noted} günün ruh hâli`} start={formatDay(addDays(today, -27))} end="Bugün" /></div>
+          <div className="mt-3"><LineChart values={moods} min={1} max={5} label={`Son 28 günde ${noted} günün ruh hâli`} start={formatDay(addDays(today, -27))} end="Bugün"
+            picked={day ? 27 - daysBetween(day, today) : null} onPick={(i) => setPicked(addDays(today, i - 27))} /></div>
+          {day
+            ? <DayPeek day={day} first={addDays(today, -27)} last={today} today={today} entries={entries} onDay={setPicked} onClose={() => setPicked(null)} />
+            : <p className="mt-1 text-sm text-soft">Bir güne dokun, o günü gör.</p>}
         </Card>
       )}
       {found.map((i) => (
